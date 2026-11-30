@@ -128,7 +128,7 @@ function AppContent() {
       ) : activeSection === 'Roadmap' ? (
         <RoadmapWorkspace />
       ) : activeSection === 'Interviews' ? (
-        <InterviewWorkspace />
+        <InterviewWorkspace defaultTab="take" />
       ) : activeSection === 'Account' || activeSection === 'Sign In' ? (
         <div className="py-6">
           <AuthPage initialMode="login" />

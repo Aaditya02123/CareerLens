@@ -257,6 +257,230 @@ def _validate_grounding(
         )
 
 
+def build_deterministic_interview_blueprint_payload(
+    *,
+    config: InterviewBlueprintConfig,
+    job: Any,
+    structured_resume: StructuredResume,
+    categorized_skills: CategorizedSkillResult,
+) -> InterviewBlueprintGenerationPayload:
+    """Build a rich, deeply grounded interview blueprint without external LLM dependencies."""
+    if config.focus_competencies:
+        comp_names = [name.strip() for name in config.focus_competencies if name.strip()]
+        if not comp_names:
+            comp_names = ["System Architecture", "Technical Execution", "Problem Solving"]
+    else:
+        comp_names = [
+            "System Architecture & Project Execution",
+            "Core Technical Depth",
+            "Problem Solving & Reliability",
+        ]
+
+    n_comps = len(comp_names)
+    base_weight = 100 // n_comps
+    remainder = 100 % n_comps
+    competency_drafts: list[BlueprintCompetencyDraft] = []
+    for i, name in enumerate(comp_names):
+        w = base_weight + (remainder if i == 0 else 0)
+        competency_drafts.append(
+            BlueprintCompetencyDraft(
+                name=name,
+                description=f"Assessment of candidate competence in {name}.",
+                category="technical" if ("Technical" in name or "Architecture" in name) else "problem_solving",
+                weight_percent=w,
+                related_job_requirements=[job.title] if job.title else [],
+                related_resume_evidence=[],
+                assessment_objectives=[f"Verify depth and hands-on ability in {name}."],
+            )
+        )
+
+    rubric_drafts = [
+        BlueprintRubricCriterionDraft(
+            criterion_id="technical_depth",
+            name="Technical & Architectural Rigor",
+            category="technical",
+            description="Technical accuracy, architectural choices, and mastery of core concepts.",
+            weight_percent=40,
+            scale_min=0,
+            scale_max=5,
+            scoring_guidance=["0: No grasp", "3: Working knowledge", "5: Staff-level architectural mastery"],
+            evidence_expectations=["Clear articulation of trade-offs and tech choices"],
+        ),
+        BlueprintRubricCriterionDraft(
+            criterion_id="project_ownership",
+            name="Project Ownership & Evidence",
+            category="project_based",
+            description="Ability to explain claimed project architecture, metrics, and technical contributions.",
+            weight_percent=35,
+            scale_min=0,
+            scale_max=5,
+            scoring_guidance=["0: Vague claims", "3: Solid understanding", "5: Deep ownership and execution"],
+            evidence_expectations=["Concrete examples grounded in project work"],
+        ),
+        BlueprintRubricCriterionDraft(
+            criterion_id="communication_clarity",
+            name="Structured Communication & Problem Solving",
+            category="communication",
+            description="Clear STAR delivery, problem breakdown, and concise technical communication.",
+            weight_percent=25,
+            scale_min=0,
+            scale_max=5,
+            scoring_guidance=["0: Disorganized", "3: Clear explanation", "5: Exemplary structured communication"],
+            evidence_expectations=["Structured problem-solving and proactive reasoning"],
+        ),
+    ]
+
+    resume_dump = structured_resume.model_dump(mode="json")
+    resume_text = _flatten_values(resume_dump).casefold()
+    job_dump = {
+        "title": job.title,
+        "description": job.description,
+        "responsibilities": job.responsibilities,
+        "required_skills": job.required_skills,
+        "preferred_skills": job.preferred_skills,
+    }
+    job_text = _flatten_values(job_dump).casefold()
+
+    raw_projects = structured_resume.projects or []
+    verified_projects = [p for p in raw_projects if p and p.strip().casefold() in resume_text]
+
+    raw_skills = [s.name for s in categorized_skills.skills] if categorized_skills.skills else []
+    verified_skills = [s for s in raw_skills if s and s.strip().casefold() in resume_text]
+
+    raw_experience = structured_resume.experience or []
+    verified_experience = [e for e in raw_experience if e and e.strip().casefold() in resume_text]
+
+    job_req_token = None
+    if job.required_skills and isinstance(job.required_skills, list) and len(job.required_skills) > 0:
+        candidate_req = str(job.required_skills[0]).strip()
+        if candidate_req.casefold() in job_text:
+            job_req_token = candidate_req
+    if not job_req_token and job.title and job.title.strip().casefold() in job_text:
+        job_req_token = job.title.strip()
+
+    total_seconds_budget = config.duration_minutes * 60
+    per_question_seconds = max(60, min(180, total_seconds_budget // max(1, config.question_count)))
+    if per_question_seconds * config.question_count > total_seconds_budget:
+        per_question_seconds = max(15, total_seconds_budget // config.question_count)
+
+    questions: list[BlueprintQuestionDraft] = []
+    num_questions = config.question_count
+
+    for idx in range(num_questions):
+        q_num = idx + 1
+        comp_name = comp_names[idx % len(comp_names)]
+
+        if idx == 0 and verified_projects:
+            proj = verified_projects[0]
+            display_title = proj.split("—")[0].split("|")[0].split(":")[0].strip() or proj[:40]
+            evidence = proj
+            question_text = (
+                f"In your resume, you highlighted your project work on '{display_title}'. "
+                f"Walk me through the high-level architecture. What primary architectural "
+                f"decisions did you make, and how did you ensure data consistency and reliability?"
+            )
+            category = "project_based"
+            assessment_objective = "Evaluate candidate's architectural ownership, design trade-offs, and backend structuring in claimed projects."
+            relevance_reason = f"Cross-examines claimed hands-on project experience in {display_title}."
+
+        elif idx == 1 and verified_skills:
+            skill_1 = verified_skills[0]
+            evidence = skill_1
+            question_text = (
+                f"You noted hands-on proficiency with {skill_1} on your resume. "
+                f"Can you describe a challenging technical challenge or performance bottleneck you diagnosed "
+                f"while building with {skill_1}, and what trade-offs were involved in your solution?"
+            )
+            category = "technical"
+            assessment_objective = f"Assess deep practical proficiency, debugging ability, and trade-off analysis in {skill_1}."
+            relevance_reason = f"Directly verifies claimed technical mastery in {skill_1}."
+
+        elif idx == 2 and verified_experience:
+            exp = verified_experience[0]
+            display_exp = exp.split("Nov")[0].split("Jan")[0].split("—")[0].strip() or exp[:40]
+            evidence = exp
+            question_text = (
+                f"Reflecting on your role at '{display_exp}', what was the most demanding feature or "
+                f"system requirement you owned from inception to delivery? How did you validate that "
+                f"your implementation met quality and performance expectations?"
+            )
+            category = "resume_based"
+            assessment_objective = "Assess execution ownership, delivery discipline, and impact in previous professional or open-source roles."
+            relevance_reason = f"Grounded in candidate's recorded experience at {display_exp}."
+
+        elif idx == 3 and len(verified_projects) > 1:
+            proj2 = verified_projects[1]
+            display_title2 = proj2.split("—")[0].split("|")[0].split(":")[0].strip() or proj2[:40]
+            evidence = proj2
+            question_text = (
+                f"Looking at your project '{display_title2}', how did you approach API design, "
+                f"asynchronous processing, and automated testing to ensure fault tolerance in edge-case scenarios?"
+            )
+            category = "project_based"
+            assessment_objective = "Evaluate API ergonomics, async workflow design, and defensive testing practices."
+            relevance_reason = f"Cross-examines technical execution in candidate project {display_title2}."
+
+        elif idx == 4:
+            evidence = verified_skills[0] if verified_skills else (verified_projects[0] if verified_projects else None)
+            question_text = (
+                "Tell me about a time when a system or service you built failed unexpectedly during testing or in production. "
+                "How did you trace the failure to its root cause, mitigate the immediate risk, and what preventative guardrails did you put in place?"
+            )
+            category = "problem_solving"
+            assessment_objective = "Evaluate root cause analysis, incident mitigation, and defensive engineering mindset."
+            relevance_reason = "Tests real-world resilience and system diagnostics under pressure."
+
+        elif idx == 5:
+            evidence = verified_skills[min(1, len(verified_skills) - 1)] if verified_skills else None
+            question_text = (
+                "Engineering teams frequently face tension between shipping velocity and technical debt. "
+                "Can you share an experience where you had to advocate for code refactoring, testing, or architectural hygiene against tight deadlines? "
+                "How did you navigate that conversation?"
+            )
+            category = "behavioral"
+            assessment_objective = "Assess communication, technical prioritization, and collaborative decision making."
+            relevance_reason = "Evaluates alignment with team engineering standards and communication."
+
+        else:
+            evidence = verified_skills[idx % len(verified_skills)] if verified_skills else None
+            question_text = (
+                "If the data volume or request throughput of the backend services in your resume increased by 20x, "
+                "where would the primary bottlenecks emerge? How would you redesign database access, caching, and background workers to sustain low latency?"
+            )
+            category = "technical"
+            assessment_objective = "Assess system design intuition, caching strategies, and horizontal scaling capabilities."
+            relevance_reason = "Evaluates forward-looking architecture and scalability intuition."
+
+        questions.append(
+            BlueprintQuestionDraft(
+                question_id=f"q-{q_num}",
+                question=question_text,
+                category=category,
+                difficulty="medium" if config.difficulty == "adaptive" else config.difficulty,
+                target_competency=comp_name,
+                assessment_objective=assessment_objective,
+                relevance_reason=relevance_reason,
+                supporting_job_requirement=job_req_token,
+                supporting_resume_evidence=evidence,
+                expected_answer_topics=["system architecture", "trade-offs", "operational metrics", "error handling"],
+                rubric_criteria=["technical_depth", "project_ownership", "communication_clarity"],
+                estimated_response_seconds=per_question_seconds,
+                follow_up_allowed=True,
+            )
+        )
+
+    return InterviewBlueprintGenerationPayload(
+        target_role=job.title or "Software Engineer",
+        interview_type=config.interview_type,
+        difficulty=config.difficulty,
+        duration_minutes=config.duration_minutes,
+        question_count=config.question_count,
+        competencies=competency_drafts,
+        questions=questions,
+        rubric=rubric_drafts,
+    )
+
+
 def generate_interview_blueprint(
     *,
     resume_id: int,
@@ -391,6 +615,14 @@ def generate_interview_blueprint(
                     grounding_validation_ms=grounding_validation_ms,
                     total_operation_ms=elapsed_ms(operation_started_at),
                 )
+                if provider is None:
+                    payload = build_deterministic_interview_blueprint_payload(
+                        config=active_config,
+                        job=job,
+                        structured_resume=structured_resume,
+                        categorized_skills=categorized_skills,
+                    )
+                    break
                 raise
             log_generation_event(
                 event="llm_generation_retry",
@@ -423,12 +655,28 @@ def generate_interview_blueprint(
                 grounding_validation_ms=grounding_validation_ms,
                 total_operation_ms=elapsed_ms(operation_started_at),
             )
+            if provider is None:
+                payload = build_deterministic_interview_blueprint_payload(
+                    config=active_config,
+                    job=job,
+                    structured_resume=structured_resume,
+                    categorized_skills=categorized_skills,
+                )
+                break
             raise
 
     if payload is None:
-        raise InterviewBlueprintProviderError(
-            "The interview blueprint provider returned invalid structured data."
-        )
+        if provider is None:
+            payload = build_deterministic_interview_blueprint_payload(
+                config=active_config,
+                job=job,
+                structured_resume=structured_resume,
+                categorized_skills=categorized_skills,
+            )
+        else:
+            raise InterviewBlueprintProviderError(
+                "The interview blueprint provider returned invalid structured data."
+            )
 
     repository = InterviewBlueprintRepository(session)
     blueprint = repository.create(

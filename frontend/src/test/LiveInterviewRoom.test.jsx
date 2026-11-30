@@ -1,0 +1,276 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import LiveInterviewRoom from '../components/interview/LiveInterviewRoom'
+import { submitInterviewAnswer, fetchModelAnswerComparison } from '../services/api/interviewProctoring'
+
+vi.mock('../services/api/interviewProctoring', () => ({
+  submitInterviewAnswer: vi.fn(),
+  fetchModelAnswerComparison: vi.fn(),
+  recordProctoringEvent: vi.fn().mockResolvedValue({}),
+}))
+
+let speechMockState = {
+  isListening: true,
+  transcript: '',
+  interimTranscript: '',
+  startListening: vi.fn(),
+  stopListening: vi.fn(),
+  resetTranscript: vi.fn(),
+  setTranscript: vi.fn(),
+  onFinalChunk: null,
+}
+
+vi.mock('../hooks/useSpeechRecognition', () => ({
+  useSpeechRecognition: (options) => {
+    speechMockState.onFinalChunk = options?.onFinalChunk
+    return speechMockState
+  },
+}))
+
+vi.mock('../hooks/useSpeechSynthesis', () => ({
+  useSpeechSynthesis: () => ({
+    isSpeaking: false,
+    speak: vi.fn(),
+    cancel: vi.fn(),
+  }),
+}))
+
+vi.mock('../hooks/useAudioMeter', () => ({
+  useAudioMeter: () => ({
+    audioLevel: 45,
+    isSpeaking: true,
+    stopMeter: vi.fn(),
+  }),
+}))
+
+let faceDetectionMockState = {
+  faceCount: 1,
+  isFaceAligned: true,
+  faceBoxes: [{ x: 30, y: 20, width: 40, height: 60 }],
+  isRegistered: true,
+  registeredProfile: { verified: true },
+}
+
+vi.mock('../hooks/useFaceDetection', () => ({
+  useFaceDetection: () => faceDetectionMockState,
+}))
+
+const mockSession = {
+  id: 42,
+  questions: [
+    {
+      id: 101,
+      question_order: 1,
+      question: 'Walk me through how you built Plugs with FastAPI and Playwright.',
+      target_competency: 'System Architecture',
+      assessment_objective: 'Evaluate architecture and concurrency trade-offs.',
+      supporting_resume_evidence: 'Plugs — LinkedIn Outreach Assistant | FastAPI / Playwright / MongoDB',
+    },
+    {
+      id: 102,
+      question_order: 2,
+      question: 'How do you handle rate-limiting and session rotation?',
+      target_competency: 'Reliability Engineering',
+      assessment_objective: 'Evaluate resiliency patterns under rate limits.',
+      supporting_resume_evidence: 'Outreach Assistant integration',
+    },
+  ],
+}
+
+describe('LiveInterviewRoom', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue()
+    speechMockState = {
+      isListening: true,
+      transcript: '',
+      interimTranscript: '',
+      startListening: vi.fn(),
+      stopListening: vi.fn(),
+      resetTranscript: vi.fn(),
+      setTranscript: vi.fn(),
+      onFinalChunk: null,
+    }
+    faceDetectionMockState = {
+      faceCount: 1,
+      isFaceAligned: true,
+      faceBoxes: [{ x: 30, y: 20, width: 40, height: 60 }],
+      isRegistered: true,
+      registeredProfile: { verified: true },
+    }
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('renders question, competency, resume evidence, and live audio indicator', () => {
+    render(<LiveInterviewRoom session={mockSession} resumeTitle="Plugs Full Stack Resume" />)
+
+    expect(screen.getByText('Live AI Interview Room')).toBeInTheDocument()
+    expect(screen.getByText('Plugs Full Stack Resume')).toBeInTheDocument()
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument()
+    expect(
+      screen.getByText('"Walk me through how you built Plugs with FastAPI and Playwright."')
+    ).toBeInTheDocument()
+    expect(screen.getByText('System Architecture')).toBeInTheDocument()
+    expect(
+      screen.getByText('Plugs — LinkedIn Outreach Assistant | FastAPI / Playwright / MongoDB')
+    ).toBeInTheDocument()
+    expect(screen.getByText('Hearing Your Voice (Speaking)')).toBeInTheDocument()
+    expect(screen.getByText('45%')).toBeInTheDocument()
+  })
+
+  it('displays spoken words in real time in the dialogue box as user speaks', () => {
+    speechMockState.interimTranscript = 'In Plugs I designed the scraper'
+    render(<LiveInterviewRoom session={mockSession} mode="practice" />)
+
+    const textarea = screen.getByPlaceholderText(
+      /Speak clearly into your microphone, or type and edit your answer directly here/i
+    )
+    expect(textarea.value).toBe('In Plugs I designed the scraper')
+    expect(screen.getByText(/Live Voice Stream:/i)).toBeInTheDocument()
+    expect(screen.getByText(/"In Plugs I designed the scraper"/i)).toBeInTheDocument()
+  })
+
+  it('allows candidate to type/edit response and submit successfully to next question', async () => {
+    const user = userEvent.setup()
+
+    submitInterviewAnswer.mockResolvedValueOnce({
+      id: 42,
+      status: 'in_progress',
+      answers: [{ id: 999, question_order: 1, answer: 'I architected Plugs using modular FastAPI routers.' }],
+    })
+    fetchModelAnswerComparison.mockResolvedValueOnce({
+      sample_model_answer: 'In Plugs, I isolated browser drivers in worker pools...',
+      key_rubric_points: ['Driver pool pooling', 'Backoff retries'],
+    })
+
+    render(<LiveInterviewRoom session={mockSession} mode="practice" />)
+
+    const textarea = screen.getByPlaceholderText(
+      /Speak clearly into your microphone, or type and edit your answer directly here/i
+    )
+    fireEvent.change(textarea, { target: { value: 'I architected Plugs using modular FastAPI routers.' } })
+
+    expect(textarea.value).toBe('I architected Plugs using modular FastAPI routers.')
+    expect(screen.getByText(/7 words/i)).toBeInTheDocument()
+
+    const submitBtn = screen.getByRole('button', { name: /Submit Answer/i })
+    await user.click(submitBtn)
+
+    await waitFor(() => {
+      expect(submitInterviewAnswer).toHaveBeenCalledWith(
+        42,
+        101,
+        1,
+        'I architected Plugs using modular FastAPI routers.'
+      )
+      expect(fetchModelAnswerComparison).toHaveBeenCalledWith(42, 999, expect.any(Number))
+    })
+
+    // Confirms acceptance feedback toast was shown and advanced to Question 2
+    await waitFor(() => {
+      expect(screen.getByText(/Question 1 Accepted!/i)).toBeInTheDocument()
+      expect(screen.getByText('Question 2 of 2')).toBeInTheDocument()
+      expect(
+        screen.getByText('"How do you handle rate-limiting and session rotation?"')
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('shows proctor warning modal upon tab switch in proctored mode', async () => {
+    const user = userEvent.setup()
+    render(<LiveInterviewRoom session={mockSession} mode="proctored" />)
+
+    expect(screen.getByText(/Verified Clean \(0\/3 Warnings\)/i)).toBeInTheDocument()
+
+    // Trigger tab switch (document hidden)
+    act(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect(screen.getByText(/Proctor Warning 1 of 3/i)).toBeInTheDocument()
+    expect(screen.getByText(/You navigated away from the assessment window/i)).toBeInTheDocument()
+
+    // Dismiss warning
+    const dismissBtn = screen.getByRole('button', { name: /I Understand — Return to Interview/i })
+    await user.click(dismissBtn)
+
+    expect(screen.queryByText(/Proctor Warning 1 of 3/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/1 \/ 3 Warnings Used/i)).toBeInTheDocument()
+  })
+
+  it('ejects and disqualifies candidate when violations exceed 3 times in proctored mode', () => {
+    render(<LiveInterviewRoom session={mockSession} mode="proctored" />)
+
+    // Simulate 4 tab switches spaced past the 1200ms debounce
+    const dateNowSpy = vi.spyOn(Date, 'now')
+    let mockTime = 1000000
+
+    for (let i = 1; i <= 4; i++) {
+      mockTime += 1500
+      dateNowSpy.mockReturnValue(mockTime)
+      act(() => {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+
+    // Verify disqualification screen is presented with explicit reason & violation audit trail
+    expect(screen.getByText('Live Assessment Terminated')).toBeInTheDocument()
+    expect(screen.getByText(/You violated assessment integrity policies more than 3 times/i)).toBeInTheDocument()
+    expect(screen.getByText(/Recorded Violation Audit Trail:/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/Tab Switch Detected/i).length).toBe(5)
+
+    dateNowSpy.mockRestore()
+  })
+
+  it('triggers multiple faces warning and proctoring alert when extra persons are in view', () => {
+    faceDetectionMockState.faceCount = 2
+    render(<LiveInterviewRoom session={mockSession} mode="proctored" />)
+
+    expect(screen.getByText(/ALERT: Multiple Faces \(2\)/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/⚠️ INTEGRITY ALERT: Multiple Faces Detected in Camera Frame!/i)
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Proctor Warning 1 of 3/i)).toBeInTheDocument()
+    expect(screen.getByText(/Multiple individuals were detected in your camera frame/i)).toBeInTheDocument()
+  })
+
+  it('triggers fullscreen exit security lockdown in proctored mode', async () => {
+    const user = userEvent.setup()
+    render(<LiveInterviewRoom session={mockSession} mode="proctored" />)
+
+    // Simulate exiting fullscreen
+    act(() => {
+      Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true })
+      document.dispatchEvent(new Event('fullscreenchange'))
+    })
+
+    expect(screen.getByText(/Fullscreen Mode Required/i)).toBeInTheDocument()
+    expect(screen.getByText(/Security Lockdown Required/i)).toBeInTheDocument()
+    expect(screen.getByText(/Proctor Warning 1 of 3/i)).toBeInTheDocument()
+
+    // Clicking Enter Fullscreen & Resume re-requests fullscreen
+    const resumeBtn = screen.getByRole('button', { name: /Enter Fullscreen & Resume/i })
+    await user.click(resumeBtn)
+  })
+
+  it('detects window shortening and screen resizing in proctored mode', () => {
+    render(<LiveInterviewRoom session={mockSession} mode="proctored" />)
+
+    // Simulate window resizing below allowed threshold
+    act(() => {
+      Object.defineProperty(window, 'innerWidth', { value: 700, configurable: true })
+      Object.defineProperty(window, 'innerHeight', { value: 500, configurable: true })
+      window.dispatchEvent(new Event('resize'))
+    })
+
+    expect(screen.getByText(/Fullscreen Mode Required/i)).toBeInTheDocument()
+    expect(screen.getByText(/Window Shortened \/ Split-Screen Detected/i)).toBeInTheDocument()
+  })
+})

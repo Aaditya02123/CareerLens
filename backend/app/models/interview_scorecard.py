@@ -83,6 +83,8 @@ class AnswerEvaluationResponse(BaseModel):
     actionable_feedback: list[str] = Field(default_factory=list)
     evaluation_status: EvaluationStatus
     criteria: list[CriterionEvaluationResponse] = Field(default_factory=list)
+    better_answer: str | None = None
+    missing_nuances: list[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
     provider_name: str

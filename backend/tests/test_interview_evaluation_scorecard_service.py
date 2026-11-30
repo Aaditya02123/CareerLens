@@ -390,3 +390,33 @@ def test_scorecard_is_partial_and_tracks_pending_answers(evaluation_context):
     assert scorecard.pending_answer_ids == [102]
     assert scorecard.overall_score == pytest.approx(3.2)
     assert len(scorecard.answer_evaluations) == 1
+
+
+def test_evaluation_falls_back_deterministically_when_provider_is_none_and_ollama_fails(
+    evaluation_context,
+    monkeypatch,
+):
+    import app.services.interview_evaluation_scorecard_service as scorecard_service
+
+    def fail_ollama():
+        raise OllamaProviderUnavailableError("Ollama is offline")
+
+    monkeypatch.setattr(
+        scorecard_service, "get_ollama_generation_provider", fail_ollama
+    )
+
+    result = scorecard_service.InterviewEvaluationScorecardService(
+        object()
+    ).evaluate_answer(
+        session_id=7,
+        answer_id=101,
+        provider=None,
+    )
+
+    assert result.answer_id == 101
+    assert result.weighted_score > 0
+    assert result.evaluation_status == "complete"
+    assert result.better_answer is not None
+    assert "Situation & Task:" in result.better_answer
+    assert isinstance(result.missing_nuances, list)
+

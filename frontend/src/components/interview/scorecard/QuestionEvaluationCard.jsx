@@ -118,6 +118,48 @@ export default function QuestionEvaluationCard({
           </p>
         </div>
 
+        {/* Better Answer Candidate Could Have Given */}
+        {evaluation?.better_answer && (
+          <div className="mt-4 rounded-xl border border-[var(--cl-accent)]/30 bg-[var(--cl-accent)]/5 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-[var(--cl-accent)]/20 text-[var(--cl-accent)]">
+                  <Sparkles className="h-3 w-3" />
+                </span>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]">
+                  Better Answer You Could Have Given (STAR Exemplar)
+                </p>
+              </div>
+
+              <span className="rounded-full bg-[var(--cl-accent)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--cl-accent)]">
+                Exemplar Benchmark
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-3.5 text-xs leading-relaxed text-[var(--cl-text)] whitespace-pre-wrap">
+              {evaluation.better_answer}
+            </div>
+
+            {Array.isArray(evaluation.missing_nuances) && evaluation.missing_nuances.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
+                  Key Nuances to Include Next Time:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {evaluation.missing_nuances.map((nuance, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 leading-snug"
+                    >
+                      • {nuance}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {isPending && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--cl-accent-soft)] bg-[var(--cl-accent-soft)] p-4">
             <p className="text-xs leading-5 text-[var(--cl-accent)]">

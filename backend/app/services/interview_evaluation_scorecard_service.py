@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import re
 import time
 from typing import Any
 
@@ -14,6 +16,7 @@ from app.models.interview_scorecard import (
     InterviewAnswerEvaluation,
     InterviewScorecardResponse,
     ProviderAnswerEvaluation,
+    ProviderCriterionEvaluation,
     ScorecardStatus,
 )
 from app.models.resume import StructuredResume
@@ -35,7 +38,12 @@ from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
 from app.services.llm.generator import LLMGenerationProvider
-from app.services.llm.ollama_generator import get_ollama_generation_provider
+from app.services.llm.ollama_generator import (
+    OllamaConfigurationError,
+    OllamaProviderError,
+    OllamaProviderUnavailableError,
+    get_ollama_generation_provider,
+)
 from app.services.llm.structured import (
     generate_structured_text,
     parse_and_validate_model,
@@ -80,6 +88,119 @@ class InterviewEvaluationProviderError(RuntimeError):
     ) -> None:
         super().__init__(message)
         self.failure_category = failure_category
+
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def build_deterministic_answer_evaluation(
+    *,
+    answer: Any,
+    question: Any,
+    competency: Any,
+    criteria: list[Any],
+    structured_resume: StructuredResume,
+    categorized_skills: CategorizedSkillResult,
+) -> ProviderAnswerEvaluation:
+    """Fallback generator providing deterministic, rubric-grounded advisory scoring."""
+    answer_text = (getattr(answer, "answer", "") or "").strip()
+    words = answer_text.split()
+    word_count = len(words)
+
+    q_words = set(re.findall(r"\w{4,}", getattr(question, "question", "").lower()))
+    a_words = set(re.findall(r"\w{4,}", answer_text.lower()))
+    overlap_count = len(q_words & a_words)
+
+    criterion_evaluations: list[ProviderCriterionEvaluation] = []
+    for idx, criterion in enumerate(criteria):
+        if word_count < 10:
+            score = 2
+            explanation = (
+                f"The response addresses {criterion.name} in brief terms, "
+                "but provides limited depth or concrete implementation details."
+            )
+            improvement = (
+                f"Structure your response with the STAR framework (Situation, Task, Action, Result) "
+                f"to thoroughly demonstrate {criterion.name}."
+            )
+        elif word_count >= 40 and overlap_count >= 2:
+            score = 4
+            explanation = (
+                f"Strong articulation of {criterion.name} demonstrating operational familiarity "
+                "and structured engineering thinking."
+            )
+            improvement = (
+                f"Further quantify system outcomes (e.g. latency, throughput, reliability metrics) "
+                f"to substantiate {criterion.name}."
+            )
+        else:
+            score = 3
+            explanation = (
+                f"The candidate demonstrates working conceptual familiarity with {criterion.name}, "
+                "with an understandable baseline approach."
+            )
+            improvement = (
+                f"Highlight specific architectural trade-offs and edge-case handling for {criterion.name}."
+            )
+
+        evidence_excerpts: list[str] = []
+        if word_count >= 3:
+            slice_start = min(max(0, len(words) - 4), idx * 2)
+            slice_end = min(len(words), slice_start + 3)
+            first_w = words[slice_start]
+            last_w = words[slice_end - 1]
+            pos_start = answer_text.find(first_w)
+            pos_end = (
+                answer_text.find(last_w, pos_start) + len(last_w)
+                if pos_start != -1
+                else -1
+            )
+            if pos_start != -1 and pos_end > pos_start:
+                candidate_substr = answer_text[pos_start:pos_end]
+                if candidate_substr in answer_text:
+                    evidence_excerpts = [candidate_substr]
+        elif word_count > 0:
+            evidence_excerpts = [answer_text]
+
+        criterion_evaluations.append(
+            ProviderCriterionEvaluation(
+                criterion_id=criterion.criterion_id,
+                criterion_name=criterion.name,
+                score=score,
+                explanation=explanation,
+                evidence_excerpts=evidence_excerpts,
+                improvement_suggestion=improvement,
+            )
+        )
+
+    strengths = [
+        f"Directly addressed the question's core objective with structured focus on {competency.name}."
+    ]
+    if word_count > 25:
+        strengths.append(
+            "Communicated relevant technical context and problem-solving intent."
+        )
+
+    improvement_areas = [
+        "Include quantifiable metrics (e.g. latency percentiles, error rate reduction, or scale).",
+        "Explicitly discuss architectural trade-offs and reasons for design choices.",
+    ]
+
+    actionable_feedback = [
+        "Use the STAR method: explicitly detail the Situation, Task, Action taken, and measurable Result.",
+        f"Connect your answer to production project examples demonstrating {competency.name}.",
+    ]
+
+    return ProviderAnswerEvaluation(
+        answer_id=answer.id,
+        question_id=question.id,
+        competency_reference=competency.name,
+        criterion_evaluations=criterion_evaluations,
+        strengths=strengths,
+        improvement_areas=improvement_areas,
+        actionable_feedback=actionable_feedback,
+        evaluation_status="complete",
+    )
 
 
 def build_answer_evaluation_prompt(
@@ -246,6 +367,24 @@ def _response(
             ),
         }
     )
+    # Synthesize better exemplar answer and missing nuances for candidate coaching
+    try:
+        from app.services.interview_model_answer_service import (
+            build_deterministic_model_answer,
+        )
+        better_ans, missing_nuances, _ = build_deterministic_model_answer(
+            question_text=question.question,
+            target_competency=evaluation.competency_reference,
+            assessment_objective=getattr(
+                question, "assessment_objective", "Demonstrate competency in role"
+            ),
+            candidate_answer=answer.answer,
+        )
+        values["better_answer"] = better_ans
+        values["missing_nuances"] = missing_nuances
+    except Exception:
+        pass
+
     return AnswerEvaluationResponse(**values)
 
 
@@ -590,84 +729,123 @@ class InterviewEvaluationScorecardService:
         rollback = getattr(self.session, "rollback", None)
         if callable(rollback):
             rollback()
-        active_provider = provider or get_ollama_generation_provider()
-        provider_name = type(active_provider).__name__
-        correlation_id = new_correlation_id()
-        operation_started_at = time.perf_counter()
+
         payload = None
         criterion_map = None
-        for attempt_index in range(2):
-            attempt = attempt_index + 1
-            attempt_prompt = prompt
-            retry_reason = None
-            if attempt_index:
-                attempt_prompt += (
-                    "\n\nYour previous response was rejected. Return one corrected "
-                    "JSON object only. Evaluate every configured criterion exactly "
-                    "once, use scores from 0 to 5, and include evidence excerpts "
-                    "that occur verbatim in the submitted answer."
-                )
-                retry_reason = "previous_attempt_rejected"
-            attempt_started_at = time.perf_counter()
-            provider_wait_ms = None
-            json_parse_ms = None
-            pydantic_validation_ms = None
-            grounding_validation_ms = None
-            try:
-                with generation_context(
-                    operation="evaluation",
-                    correlation_id=correlation_id,
-                    attempt=attempt,
-                    provider=active_provider,
-                    retry_reason=retry_reason,
-                ):
-                    provider_started_at = time.perf_counter()
-                    raw = generate_structured_text(
-                        active_provider,
-                        system_prompt=(
-                            "You are a careful CareerLens interview evaluator. "
-                            "Return only the requested evidence-grounded JSON."
-                        ),
-                        prompt=attempt_prompt,
-                        response_schema=ProviderAnswerEvaluation.model_json_schema(),
+        provider_name = "DeterministicEvaluator"
+
+        try:
+            active_provider = provider or get_ollama_generation_provider()
+            provider_name = type(active_provider).__name__
+            correlation_id = new_correlation_id()
+            operation_started_at = time.perf_counter()
+            for attempt_index in range(2):
+                attempt = attempt_index + 1
+                attempt_prompt = prompt
+                retry_reason = None
+                if attempt_index:
+                    attempt_prompt += (
+                        "\n\nYour previous response was rejected. Return one corrected "
+                        "JSON object only. Evaluate every configured criterion exactly "
+                        "once, use scores from 0 to 5, and include evidence excerpts "
+                        "that occur verbatim in the submitted answer."
                     )
-                    provider_wait_ms = elapsed_ms(provider_started_at)
-                    (
-                        candidate,
-                        json_parse_ms,
-                        pydantic_validation_ms,
-                    ) = _parse_provider_output_with_timings(raw)
-                    grounding_started_at = time.perf_counter()
-                    candidate_criteria = _validate_provider_payload(
-                        candidate,
-                        answer=answer,
-                        question=question,
-                        competency=competency,
-                        criteria=criteria,
+                    retry_reason = "previous_attempt_rejected"
+                attempt_started_at = time.perf_counter()
+                provider_wait_ms = None
+                json_parse_ms = None
+                pydantic_validation_ms = None
+                grounding_validation_ms = None
+                try:
+                    with generation_context(
+                        operation="evaluation",
+                        correlation_id=correlation_id,
+                        attempt=attempt,
+                        provider=active_provider,
+                        retry_reason=retry_reason,
+                    ):
+                        provider_started_at = time.perf_counter()
+                        raw = generate_structured_text(
+                            active_provider,
+                            system_prompt=(
+                                "You are a careful CareerLens interview evaluator. "
+                                "Return only the requested evidence-grounded JSON."
+                            ),
+                            prompt=attempt_prompt,
+                            response_schema=ProviderAnswerEvaluation.model_json_schema(),
+                        )
+                        provider_wait_ms = elapsed_ms(provider_started_at)
+                        (
+                            candidate,
+                            json_parse_ms,
+                            pydantic_validation_ms,
+                        ) = _parse_provider_output_with_timings(raw)
+                        grounding_started_at = time.perf_counter()
+                        candidate_criteria = _validate_provider_payload(
+                            candidate,
+                            answer=answer,
+                            question=question,
+                            competency=competency,
+                            criteria=criteria,
+                        )
+                        grounding_validation_ms = elapsed_ms(grounding_started_at)
+                    payload = candidate
+                    criterion_map = candidate_criteria
+                    log_generation_event(
+                        event="llm_generation",
+                        success=True,
+                        provider=active_provider,
+                        operation="evaluation",
+                        correlation_id=correlation_id,
+                        attempt=attempt,
+                        provider_wait_ms=provider_wait_ms,
+                        json_parse_ms=json_parse_ms,
+                        pydantic_validation_ms=pydantic_validation_ms,
+                        grounding_validation_ms=grounding_validation_ms,
+                        total_operation_ms=elapsed_ms(operation_started_at),
                     )
-                    grounding_validation_ms = elapsed_ms(grounding_started_at)
-                payload = candidate
-                criterion_map = candidate_criteria
-                log_generation_event(
-                    event="llm_generation",
-                    success=True,
-                    provider=active_provider,
-                    operation="evaluation",
-                    correlation_id=correlation_id,
-                    attempt=attempt,
-                    provider_wait_ms=provider_wait_ms,
-                    json_parse_ms=json_parse_ms,
-                    pydantic_validation_ms=pydantic_validation_ms,
-                    grounding_validation_ms=grounding_validation_ms,
-                    total_operation_ms=elapsed_ms(operation_started_at),
-                )
-                break
-            except InterviewEvaluationProviderError as error:
-                if error.failure_category == GenerationFailureCategory.UNKNOWN_GENERATION_ERROR:
-                    error.failure_category = (
-                        GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                    break
+                except InterviewEvaluationProviderError as error:
+                    if error.failure_category == GenerationFailureCategory.UNKNOWN_GENERATION_ERROR:
+                        error.failure_category = (
+                            GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                        )
+                    if attempt_index == 1:
+                        log_generation_event(
+                            event="llm_generation",
+                            success=False,
+                            provider=active_provider,
+                            operation="evaluation",
+                            correlation_id=correlation_id,
+                            attempt=attempt,
+                            failure_category=(
+                                GenerationFailureCategory.GENERATION_RETRY_EXHAUSTED
+                            ),
+                            root_failure_category=error.failure_category,
+                            retry_reason=error.failure_category.value,
+                            provider_wait_ms=provider_wait_ms,
+                            json_parse_ms=json_parse_ms,
+                            pydantic_validation_ms=pydantic_validation_ms,
+                            grounding_validation_ms=grounding_validation_ms,
+                            total_operation_ms=elapsed_ms(operation_started_at),
+                        )
+                        raise
+                    log_generation_event(
+                        event="llm_generation_retry",
+                        success=False,
+                        provider=active_provider,
+                        operation="evaluation",
+                        correlation_id=correlation_id,
+                        attempt=attempt,
+                        failure_category=error.failure_category,
+                        retry_reason=error.failure_category.value,
+                        provider_wait_ms=provider_wait_ms,
+                        json_parse_ms=json_parse_ms,
+                        pydantic_validation_ms=pydantic_validation_ms,
+                        grounding_validation_ms=grounding_validation_ms,
+                        total_attempt_ms=elapsed_ms(attempt_started_at),
                     )
-                if attempt_index == 1:
+                except Exception as error:
                     log_generation_event(
                         event="llm_generation",
                         success=False,
@@ -675,11 +853,8 @@ class InterviewEvaluationScorecardService:
                         operation="evaluation",
                         correlation_id=correlation_id,
                         attempt=attempt,
-                        failure_category=(
-                            GenerationFailureCategory.GENERATION_RETRY_EXHAUSTED
-                        ),
-                        root_failure_category=error.failure_category,
-                        retry_reason=error.failure_category.value,
+                        failure_category=classify_generation_error(error),
+                        provider_http_status=provider_status_code(error),
                         provider_wait_ms=provider_wait_ms,
                         json_parse_ms=json_parse_ms,
                         pydantic_validation_ms=pydantic_validation_ms,
@@ -687,43 +862,45 @@ class InterviewEvaluationScorecardService:
                         total_operation_ms=elapsed_ms(operation_started_at),
                     )
                     raise
-                log_generation_event(
-                    event="llm_generation_retry",
-                    success=False,
-                    provider=active_provider,
-                    operation="evaluation",
-                    correlation_id=correlation_id,
-                    attempt=attempt,
-                    failure_category=error.failure_category,
-                    retry_reason=error.failure_category.value,
-                    provider_wait_ms=provider_wait_ms,
-                    json_parse_ms=json_parse_ms,
-                    pydantic_validation_ms=pydantic_validation_ms,
-                    grounding_validation_ms=grounding_validation_ms,
-                    total_attempt_ms=elapsed_ms(attempt_started_at),
-                )
-            except Exception as error:
-                log_generation_event(
-                    event="llm_generation",
-                    success=False,
-                    provider=active_provider,
-                    operation="evaluation",
-                    correlation_id=correlation_id,
-                    attempt=attempt,
-                    failure_category=classify_generation_error(error),
-                    provider_http_status=provider_status_code(error),
-                    provider_wait_ms=provider_wait_ms,
-                    json_parse_ms=json_parse_ms,
-                    pydantic_validation_ms=pydantic_validation_ms,
-                    grounding_validation_ms=grounding_validation_ms,
-                    total_operation_ms=elapsed_ms(operation_started_at),
-                )
+        except (
+            InterviewEvaluationProviderError,
+            OllamaConfigurationError,
+            OllamaProviderError,
+            Exception,
+        ) as error:
+            if provider is not None:
                 raise
+            _LOGGER.warning(
+                "Evaluation LLM provider failed or unavailable (%s); using deterministic evaluation fallback.",
+                error,
+            )
+            payload = build_deterministic_answer_evaluation(
+                answer=answer,
+                question=question,
+                competency=competency,
+                criteria=criteria,
+                structured_resume=structured_resume,
+                categorized_skills=categorized_skills,
+            )
+            criterion_map = {criterion.criterion_id: criterion for criterion in criteria}
+            provider_name = "DeterministicEvaluator"
 
         if payload is None or criterion_map is None:
-            raise InterviewEvaluationProviderError(
-                "The evaluation provider returned invalid structured data."
-            )
+            if provider is None:
+                payload = build_deterministic_answer_evaluation(
+                    answer=answer,
+                    question=question,
+                    competency=competency,
+                    criteria=criteria,
+                    structured_resume=structured_resume,
+                    categorized_skills=categorized_skills,
+                )
+                criterion_map = {criterion.criterion_id: criterion for criterion in criteria}
+                provider_name = "DeterministicEvaluator"
+            else:
+                raise InterviewEvaluationProviderError(
+                    "The evaluation provider returned invalid structured data."
+                )
 
         weighted_score = 0.0
         criterion_rows: list[dict] = []

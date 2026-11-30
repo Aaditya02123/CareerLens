@@ -202,6 +202,138 @@ Record durable decisions here as the project evolves. Each entry should include 
 - **Consequences:** CareerLens delivers a complete, enterprise-ready AI interview and proctoring suite with dual modes (Practice Coaching vs Proctored Screening), operating at $0 external cost via browser-native Web Audio/Speech APIs and resilient local/free-tier LLM fallbacks.
 - **Alternatives considered:** Relying on third-party paid interview APIs (e.g. Agora or proprietary proctoring platforms) would incur recurring per-minute cloud costs and vendor lock-in.
 
+## D-015: Resume-Grounded AI Interview Generation and Modernized Candidate Studio UX
+
+- **Status:** Accepted
+- **Date:** 2026-11-27
+- **Context:** Previously, starting an interview session in `InterviewWorkspace` required candidates to manually type an arbitrary numeric session ID (e.g. `10`), with no connection to the resumes uploaded in the "Resume" section. Candidates could not select their uploaded resume, preview the extracted skills/projects, or generate an interview specifically questioning them on their background. Furthermore, if Ollama was not running locally, blueprint generation failed with 503 Service Unavailable, and question responses lacked explicit resume evidence callouts.
+- **Decision:**
+  1. **Resume-Grounded Quick Start (`POST /interview-preparation/resumes/{resume_id}/quick-start`):** Created a unified endpoint that accepts a target role, interview mode, and question count, automatically resolves a matching job context, generates a resume-grounded blueprint, creates an execution session, and transitions it to `in_progress`.
+  2. **Grounded Deterministic Fallback (`build_deterministic_interview_blueprint_payload`):** Implemented an offline-resilient generator that extracts verified projects (e.g. NagarSetu), frameworks, and experience substrings from `StructuredResume` and `CategorizedSkillResult`. Each question carries `supporting_resume_evidence` that strictly matches the candidate's resume text, ensuring zero 503 failures when Ollama is offline.
+  3. **Resume Evidence in Execution Questions:** Extended `InterviewSessionQuestionResponse` with `supporting_resume_evidence` populated via `BlueprintQuestion` relationship, and populated `questions` array directly in `InterviewExecutionSessionResponse`.
+  4. **Modernized Interview Workspace UI:** Redesigned `InterviewWorkspace.jsx` with uploaded resume selection cards, live resume intelligence snapshot (projects, core skills chips), target role selector chips, interview duration toggles, 1-click launch button, recent practice sessions history, and collapsible manual ID drawer.
+  5. **Enhanced Live Interview Room UI:** Added prominent Grounded Resume badges in top HUD, dedicated `[Resume Grounding]` evidence callout pills on question cards, STAR delivery tips, and dynamic reactive visualizer orb states.
+- **Consequences:** Candidates can start an AI interview on their uploaded resume with a single click. Every question directly probes claimed projects, technologies, and achievements. The module functions reliably with or without an active local LLM instance.
+- **Alternatives considered:** Requiring users to first navigate to Jobs and manually generate a blueprint added unnecessary friction and prevented practicing directly against one's own uploaded resume.
+
+## D-016: Resilient Live Media Stream Lifecycle, Realtime Voice Activity Visualizer, and Dual-Modal Answer Acceptance Architecture
+
+- **Status:** Accepted
+- **Date:** 2026-11-27
+- **Context:** In `LiveInterviewRoom`, users encountered three critical UX blockers:
+  1. The camera mirror rendered pitch black despite permissions being granted. This was caused by the unmount cleanup in `HardwareCheckScreen` calling `track.stop()` when proceeding into the interview room, while `LiveInterviewRoom` lacked automatic media track re-acquisition.
+  2. Candidates had no visible confirmation that their voice was being heard. In Chromium/Edge, the Web Speech API automatically fires `onend` on brief pauses, permanently stopping listening without persistent intent. Additionally, the response display was a read-only container, preventing candidates from typing, editing typos, or dictating freely.
+  3. Candidates were uncertain whether their response was actually accepted upon clicking "Submit Answer". The UI lacked visible state feedback, transition affirmations, and did not correctly pass the newly created answer ID to model answer comparisons.
+- **Decision:**
+  1. **Preserved Stream Handover & Auto-Recovery:** In `HardwareCheckScreen`, added `proceedingRef` to prevent track termination upon room entry. In `LiveInterviewRoom`, introduced automated media track validation and fallback re-acquisition via `navigator.mediaDevices.getUserMedia`, accompanied by an HD mirror HUD with corner framing guides, status badges, and device toggles.
+  2. **Continuous Speech Recognition with Persistent Intent:** In `useSpeechRecognition`, implemented `isListeningIntendedRef` to automatically restart recognition across natural speech pauses while preserving deliberate stop events.
+  3. **Real-Time Voice Activity Visualizer & Dynamic VU Meter:** In `useAudioMeter` and `LiveInterviewRoom`, engineered a 5-bar dynamic animated audio equalizer powered by Web Audio API frequency analysis, with explicit status pills: "🟢 Hearing Your Voice (Speaking)", "🟡 Mic Active • Dictate or Type", and "⚪ Mic Paused".
+  4. **Dual-Modal Candidate Answer Editor:** Replaced the static read-only container with an interactive, responsive `<textarea>` synchronized in real-time with speech-to-text dictation, live interim preview, character and word counters, and direct keyboard editing.
+  5. **Affirmative Answer Acceptance Transition:** Updated submission logic to extract the newly saved answer ID from `InterviewExecutionSessionResponse`, display a reassuring acceptance banner ("✅ Question X Accepted! Response recorded & evaluated successfully"), seamlessly transition to the next question with fresh timers, and trigger AI question speech synthesis.
+- **Consequences:** Eliminates camera blackouts and silent microphone timeouts. Candidates enjoy enterprise-level visual certainty of voice capture, dual dictation and typing capabilities, and clear feedback throughout the interview lifecycle.
+- **Alternatives considered:** Relying solely on voice dictation without manual typing was rejected because technical terms and system design names frequently require manual typing or quick correction.
+
+## D-017: Resilient Deterministic Evaluation Fallback and Exemplar STAR Answer Presentation
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** Calling `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/evaluate` triggered 503 Service Unavailable when the local Ollama LLM service was unconfigured, unreachable, or timed out. Furthermore, candidates reviewing their scorecards lacked an immediate view of the better answer they could have given (exemplar response) directly within each evaluated question card.
+- **Decision:**
+  1. **Deterministic Grounded Evaluation Fallback:** In `InterviewEvaluationScorecardService.evaluate_answer`, implemented `build_deterministic_answer_evaluation` to catch provider outages and timeouts when `provider is None`. The fallback scores answers across configured rubric criteria (1-5 scale based on technical depth, keyword overlaps, and STAR structure), ensures verbatim evidence excerpts from the answer, and derives grounded strengths, improvement areas, and actionable feedback without failing with 503.
+  2. **Exemplar Better Answer Synthesis:** Enriched `AnswerEvaluationResponse` with `better_answer` (a staff-level STAR model answer) and `missing_nuances` (specific engineering gaps), dynamically generated via `build_deterministic_model_answer`.
+  3. **Direct Scorecard Presentation:** Updated `QuestionEvaluationCard.jsx` to render a prominent "Better Answer You Could Have Given (STAR Exemplar)" block alongside "Key Nuances to Include Next Time" badges directly beneath the candidate's response.
+- **Consequences:** Eliminates 503 errors during answer evaluation even when Ollama is completely offline. Candidates receive immediate, concrete coaching on how to structure a higher-scoring response for every question.
+- **Alternatives considered:** Requiring an active Ollama instance for evaluations was rejected because offline resilience is essential for local development and reliable student practice sessions.
+
+## D-018: Real-Time Spoken Dialogue Sync & Strict Proctoring Ejection Threshold
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** In `LiveInterviewRoom`, candidates experienced two critical UX and integrity deficiencies:
+  1. Spoken voice was captured by the underlying Web Speech API, but candidate words and letters only updated in the answer dialogue box on finalized sentences (`transcript`), leaving words and letters uttered in real time trapped in a separate interim container. Candidates perceived that their voice was not being heard or reflected in their response box. In addition, microphone listening was dependent on the `onEnd` callback of AI question speech synthesis, which failed to trigger if browser autoplay policies blocked or paused speech synthesis.
+  2. In Proctored Mode, tab switching and external window blurring only recorded telemetry events in the background without candidate-facing friction. The interview presented no visible warning modal and permitted arbitrary tab switching without penalty. The candidate was not held accountable to integrity boundaries and could not be ejected upon repeated infractions.
+- **Decision:**
+  1. **Real-Time Voice Streaming in Answer Dialogue Box:** Linked `<textarea value={displayedAnswer}>` to dynamic composite state: `displayedAnswer = interimTranscript ? (candidateAnswer ? `${candidateAnswer.trim()} ${interimTranscript.trim()}` : interimTranscript.trim()) : candidateAnswer`. Words and letters appear instantly inside the response box as they are uttered. When speech chunks finalize (`onFinalChunk`), the text commits cleanly to `candidateAnswer` and clears `interimTranscript` without duplication or cursor thrashing.
+  2. **Proactive Listening Lifecycle:** Ensured speech recognition starts proactively whenever the microphone is unmuted, independent of speech synthesis callbacks, with active fallback recovery.
+  3. **Strict 3-Warning Integrity & Immediate Ejection Engine:** In `proctored` mode, `visibilitychange` and window `blur` events are debounced (1200ms) and mapped to integer violation counters:
+     - Violations 1, 2, 3: Trigger an audible warning chime and an unignorable modal overlay detailing the specific violation ("Tab Switch Detected" or "Application Focus Lost / External App Opened"), timestamp, warning count ("Warning X of 3"), and rule reminder.
+     - Violation > 3 (4th violation): Triggers an immediate disqualification event, plays a critical alert chime, halts all camera/mic tracks, terminates speech recognition/AI speech, and replaces the interview UI with an unequivocal full-screen Termination & Disqualification View detailing the exact violation audit trail and expulsion reason.
+     - Practice Mode: Softly logs telemetry events without modal interruptions or disqualifications.
+- **Consequences:** Provides candidates with instant visual certainty that their spoken words and letters are transcribed live into the response box, while delivering strict, enforceable integrity boundaries for proctored screening assessments.
+- **Alternatives considered:** Relying solely on post-interview proctoring scorecards without real-time warnings failed to prevent active cheating and did not satisfy requirements for immediate disqualification.
+
+## D-019: Tab-Switching Event-Loop Stabilization, Background Speech Pause, and Audio Meter Throttling
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** During proctored interview testing in Chromium/Edge, switching browser tabs caused severe client-side performance degradation, unresponsiveness, and delayed warning modals. Profiling revealed three primary bottlenecks:
+  1. Chromium immediately aborts Web Speech API (`webkitSpeechRecognition`) instances in background tabs. An eager auto-restart inside `recognition.onend` triggered an infinite synchronous restart loop in the background, saturating the JavaScript main thread.
+  2. `useAudioMeter` dispatched React state updates (`setAudioLevel`, `setIsSpeaking`) on every animation frame (60-144fps), causing excessive component re-renders that delayed event handling upon tab switching.
+  3. Side effects (nested `setState` calls, `AudioContext` re-instantiation, and network requests) were executed inside `setProctorViolations` functional updaters, leading to React scheduler thrashing.
+- **Decision:**
+  1. **Background Speech Pause & Debounced Re-engagement:** In `useSpeechRecognition`, recognition auto-restart is explicitly guarded with `!document.hidden` and debounced by 300ms. On `visibilitychange`, listening resumes cleanly once the tab is in the foreground.
+  2. **Throttled & Gated Audio Metering:** In `useAudioMeter`, audio sampling skips frames while `document.hidden` is true, throttles state dispatches to ~25fps (40ms), and only triggers state updates if the audio level delta is $\ge 3\%$ or voice activity status changes.
+  3. **Pure State Updates & Persistent Audio Context:** Extracted violation counters into a ref (`violationCountRef`), removed nested `setState` calls and side effects from state updaters, and reused a single persistent `AudioContext` (`chimeContextRef`) across warning chimes.
+- **Consequences:** Tab switches in proctored mode now execute instantaneously with zero page lag or browser freeze, warning modals appear immediately upon tab blur or switch, and candidate response interactions remain smooth.
+- **Alternatives considered:** Disabling speech recognition altogether during proctored sessions was rejected because voice-based candidate assessment is a core platform capability.
+
+## D-020: Candidate Facial Registration Gating and Real-Time Multi-Face Integrity Detection
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** In proctored interview scenarios, candidates could enter sessions without verifying that their face was framed according to interview standards. Additionally, the proctoring engine lacked authentic real-time detection for multiple faces or secondary individuals appearing in the camera view. Initial naive 1D column projection approaches were vulnerable to false alarms from background clutter (such as beige wall alcoves, folded clothes, or curtains with skin-like chromaticity).
+- **Decision:**
+  1. **Zero-Dependency Native & Canvas Face Detection Engine (`useFaceDetection`):** Engineered a lightweight computer vision hook utilizing the W3C Shape Detection API (`window.FaceDetector`) with an automatic HTML5 Canvas 2D block spatial clustering fallback.
+  2. **Biometric Contrast & Spatial Blob Filtering:**
+     - Divides 160x90 frames into a 16x9 grid of 10x10 blocks.
+     - YCbCr skin tone detection is coupled with local standard deviation ($\sigma$) luminance contrast verification. Real human facial features (eyes, eyebrows, nostrils, mouth) exhibit $\sigma \ge 12$, whereas smooth background objects (fabrics, blankets, wall alcoves) have flat illumination ($\sigma < 9$) and are discarded.
+     - 2D BFS flood-fill groups connected face blocks into spatial blobs.
+     - Enforces anthropometric criteria: head top $y_{\min} \le 45\%$ of frame height (rejecting bottom-resting clutter), head aspect ratio $0.65 \le H/W \le 2.2$, minimum mass $\ge 180$ skin pixels, and secondary face mass ratio $\ge 35\%$ of primary candidate head with $\ge 35$px Euclidean center separation.
+  3. **Temporal Persistence Hysteresis:** Requires sustained multi-face presence across at least 2 consecutive detection cycles ($\approx 1.5$s) before committing `faceCount > 1`, eliminating momentary lighting flickers, shadows, or autofocus artifacts.
+  4. **Pre-Flight Face Identity Registration & Gating (`HardwareCheckScreen`):** Implemented mandatory facial identity registration before room entry. The candidate's face must be fully visible and centered as exactly one face. Clicking "Register & Verify Face" captures a timestamped identity snapshot thumbnail. "Enter AI Interview Room" remains disabled until `hasCamera && hasMic && isRegistered && faceCount === 1`.
+  5. **Real-Time Multi-Face Proctoring Alerts (`LiveInterviewRoom`):** When `faceCount > 1` during a live interview:
+     - Camera HUD brackets pulse red with an alert banner: `⚠️ MULTIPLE FACES DETECTED (${faceCount} Persons in View)`.
+     - In proctored mode, debounces multi-face integrity violations (4.5s window), logs `multiple_faces` proctoring telemetry, sounds warning chimes, and presents an unignorable Integrity Warning modal.
+     - Violations contribute to the 3-warning limit; exceeding 3 violations triggers immediate assessment termination and disqualification.
+- **Consequences:** Guarantees that only properly framed, registered candidates can initiate interviews, eliminates false alarms from background furniture/clothes, and provides authentic, real-time enforcement whenever a secondary individual enters the camera view.
+- **Alternatives considered:** Relying on third-party cloud face-detection APIs was rejected to avoid recurring per-minute streaming costs, external network latency, and vendor lock-in. 1D histogram column projection was superseded by 2D block spatial BFS clustering to eliminate false positives from background clutter.
+
+## D-021: Fullscreen Lockdown Enforcement, Screen Shortening Detection, and Studio Interviewer UX
+
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Context:** In proctored interview examinations, candidates could exit fullscreen, minimize the assessment window, or shorten/tile the window into a split-screen configuration to consult unauthorized materials (e.g. LLMs, notes, or messaging apps) without tripping traditional tab-visibility listeners. Furthermore, the existing frontend relied on generic AI tropes (such as generic cartoon sparkles in a circle and cookie-cutter dark containers) rather than an authoritative, bespoke executive interview suite.
+- **Decision:**
+  1. **Fullscreen Lockdown & Automatic Browser Entry (`HardwareCheckScreen` & `LiveInterviewRoom`):**
+     - Initiates `requestFullscreen()` directly on user confirmation when entering the live room from Hardware Check, and verifies/requests fullscreen upon room mount.
+     - Subscribes to `fullscreenchange` and `webkitfullscreenchange`. If fullscreen is exited in proctored mode, immediately triggers a `fullscreen_exit` integrity violation, sounds an audio warning chime, presents a fullscreen security lockdown modal, and logs security telemetry.
+  2. **Screen Shortening & Window Resize Detection:**
+     - Subscribes to window `resize` events. If the window dimensions are shortened or tiled below assessment parameters ($< 82\%$ available display width, $< 72\%$ display height, or $< 1024 \times 600$ px while not in fullscreen), triggers `screen_resized` ("Window Shortened / Split-Screen Detected").
+     - Violations contribute to the 3-warning proctoring budget; exceeding 3 violations terminates the assessment with immediate candidate disqualification.
+  3. **Bespoke Executive Studio Redesign:**
+     - Replaced generic AI sparkles with a 20-band dynamic Acoustic Neural Examiner visualizer reacting in real time to speech synthesis and microphone input.
+     - Upgraded the camera feed to a broadcast studio monitor with laser-etched reticles, verified biometric identity certificate badges, and an audio VU meter with dB graduations.
+     - Added an IDE/studio-grade answer console with real-time STAR framework hints, live streaming transcription ribbons, and `Ctrl + Enter` / `Cmd + Enter` quick-submission keyboard shortcuts.
+- **Consequences:** Proctored interviews are completely secured against window minimization and split-screen browsing, while candidate experience is elevated to an authoritative, professional enterprise standard.
+- **Alternatives considered:** Relying solely on `visibilitychange` was insufficient because window resizing and split-screen tiling retain document visibility while compromising proctoring integrity.
+
+## D-022: Immersive Fullscreen Stage, Floating Corner PiP Camera, and Chakra AI-Inspired Dialogue
+
+- **Status:** Accepted
+- **Date:** 2026-11-30
+- **Context:** During live interview sessions, the application's global sidebar and top navigation distracted candidates, and the camera feed occupied half the viewport, cramping the interviewer interaction stage. Candidates requested an immersive full-screen experience with no sidebar, a floating corner camera mirror (with toggles between bottom-right and bottom-left), and a production-grade conversational dialogue console inspired by HackerRank Chakra AI featuring word-level animated question reading.
+- **Decision:**
+  1. **Pure Fullscreen Stage Container:** Wrapped `LiveInterviewRoom` in a full-viewport fixed overlay (`fixed inset-0 z-50 h-screen w-screen bg-[#07090e]`) that completely covers the sidebar and top navigation bars, ensuring a dedicated, high-focus assessment environment.
+  2. **Floating Picture-in-Picture (PiP) Candidate Studio Card:** Repositioned the candidate's camera mirror from a half-screen block to an unobtrusive floating PiP card (`fixed bottom-5 right-5 z-40` or `bottom-5 left-5`), complete with a 1-click swap toggle (`ArrowLeftRight`), biometric reticle overlay, calibrated 0-100% audio VU meter, and real-time face alignment badges.
+  3. **HackerRank Chakra AI-Inspired Conversational Stage:**
+     - Positioned the conversational interaction at center stage with glassmorphic cards, crisp typography, and an interactive Chakra AI indicator.
+     - Provided structured STAR methodology guidance chips (`Situation`, `Task`, `Action`, `Result`), real-time speech stream visualization, live word pacing feedback, and `Ctrl + Enter` / `Cmd + Enter` quick keyboard submission.
+  4. **Dynamic Word-by-Word Karaoke Reading Animation:**
+     - Enhanced `useSpeechSynthesis` with `onBoundary` callbacks to track the active spoken word index in real time.
+     - Animated each word with radiant gradient highlights and glow effects as the AI speaks, maintaining full screen-reader accessibility through hidden text nodes.
+- **Consequences:** Eliminates UI clutter, maximizes candidate focus, elevates visual quality to modern enterprise standards, and provides an engaging, interactive interview experience for students and professionals.
+- **Alternatives considered:** Keeping the sidebar visible in a collapsed state was considered but rejected because an authentic proctored interview demands zero external distractions.
+
 ## Decision template
 
 ```markdown

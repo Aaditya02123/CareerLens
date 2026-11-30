@@ -92,6 +92,13 @@ class InterviewExecutionService:
                 if next_question is not None
                 else None
             ),
+            questions=[
+                InterviewSessionQuestionResponse.model_validate(question)
+                for question in sorted(
+                    record.questions,
+                    key=lambda item: item.question_order,
+                )
+            ],
             answers=[
                 InterviewSessionAnswerResponse.model_validate(answer)
                 for answer in sorted(

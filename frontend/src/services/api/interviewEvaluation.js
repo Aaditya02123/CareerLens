@@ -113,3 +113,59 @@ export async function evaluateInterviewAnswer(sessionId, answerId) {
     'CareerLens could not evaluate this interview answer.',
   )
 }
+
+export async function quickStartResumeInterview(resumeId, config = {}) {
+  if (!resumeId) {
+    throw new Error('A resume ID is required to start an interview.')
+  }
+  const authHeaders = getAuthHeaders()
+
+  const options = {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authHeaders || {}),
+    },
+    body: JSON.stringify({
+      target_role: config.target_role || 'Full Stack Engineer',
+      interview_type: config.interview_type || 'mixed',
+      difficulty: config.difficulty || 'adaptive',
+      duration_minutes: config.duration_minutes || 30,
+      question_count: config.question_count || 5,
+      job_id: config.job_id || null,
+    }),
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
+      resumeId,
+    )}/quick-start`,
+    options,
+  )
+
+  return readJsonResponse(
+    response,
+    'CareerLens could not generate the AI interview session for this resume.',
+  )
+}
+
+export async function fetchResumeInterviewSessions(resumeId) {
+  if (!resumeId) {
+    return []
+  }
+  const authHeaders = getAuthHeaders()
+
+  const response = await fetch(
+    `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
+      resumeId,
+    )}/sessions`,
+    {
+      headers: authHeaders || {},
+    },
+  )
+
+  return readJsonResponse(
+    response,
+    'CareerLens could not fetch previous interview sessions.',
+  )
+}

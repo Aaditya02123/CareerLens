@@ -21,7 +21,11 @@ export function useAudioMeter(mediaStream = null) {
   }, [])
 
   useEffect(() => {
-    if (!mediaStream || mediaStream.getAudioTracks().length === 0) {
+    const liveAudioTracks = mediaStream
+      ? mediaStream.getAudioTracks().filter((track) => track.readyState === 'live')
+      : []
+
+    if (!mediaStream || liveAudioTracks.length === 0) {
       stopMeter()
       return
     }
@@ -31,31 +35,56 @@ export function useAudioMeter(mediaStream = null) {
       if (!AudioCtx) return
 
       const ctx = new AudioCtx()
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {})
+      }
       audioContextRef.current = ctx
 
       const analyser = ctx.createAnalyser()
       analyser.fftSize = 256
-      analyser.smoothingTimeConstant = 0.5
+      analyser.smoothingTimeConstant = 0.4
       analyserRef.current = analyser
 
       const source = ctx.createMediaStreamSource(mediaStream)
       source.connect(analyser)
 
       const dataArray = new Uint8Array(analyser.frequencyBinCount)
+      let lastReportedLevel = 0
+      let lastReportedSpeaking = false
+      let lastSampleTime = 0
 
-      const sample = () => {
+      const sample = (currentTime) => {
         if (!analyserRef.current) return
 
-        analyserRef.current.getByteFrequencyData(dataArray)
-        let sum = 0
-        for (let i = 0; i < dataArray.length; i++) {
-          sum += dataArray[i]
+        // Skip audio sampling when tab is backgrounded to eliminate wasted CPU cycles
+        if (typeof document !== 'undefined' && document.hidden) {
+          animationFrameRef.current = requestAnimationFrame(sample)
+          return
         }
-        const average = sum / dataArray.length
-        const normalized = Math.min(100, Math.round((average / 128) * 100))
 
-        setAudioLevel(normalized)
-        setIsSpeaking(normalized > 14)
+        // Throttle UI state dispatches to at most ~25fps (every 40ms) instead of 60-144fps
+        // This slashes React re-render churn by ~75% without perceptible latency
+        if (!currentTime || currentTime - lastSampleTime >= 40) {
+          lastSampleTime = currentTime || performance.now()
+
+          analyserRef.current.getByteFrequencyData(dataArray)
+          let sum = 0
+          for (let i = 0; i < dataArray.length; i++) {
+            sum += dataArray[i]
+          }
+          const average = sum / dataArray.length
+          // Normalized 0 to 100 with boosted sensitivity so normal speaking shows clearly
+          const normalized = Math.min(100, Math.round((average / 70) * 100))
+          const speaking = normalized > 10
+
+          // Only trigger React state updates when level changed noticeably (>= 3%) or speaking state toggled
+          if (Math.abs(normalized - lastReportedLevel) >= 3 || speaking !== lastReportedSpeaking) {
+            lastReportedLevel = normalized
+            lastReportedSpeaking = speaking
+            setAudioLevel(normalized)
+            setIsSpeaking(speaking)
+          }
+        }
 
         animationFrameRef.current = requestAnimationFrame(sample)
       }

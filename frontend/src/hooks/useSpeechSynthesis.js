@@ -38,7 +38,7 @@ export function useSpeechSynthesis() {
   }, [])
 
   const speak = useCallback(
-    (text, onStart = null, onEnd = null) => {
+    (text, onStart = null, onEnd = null, onBoundary = null) => {
       if (!isSupported || !window.speechSynthesis) return
 
       try {
@@ -54,6 +54,10 @@ export function useSpeechSynthesis() {
         utterance.onstart = () => {
           setIsSpeaking(true)
           if (onStart) onStart()
+        }
+
+        utterance.onboundary = (event) => {
+          if (onBoundary) onBoundary(event)
         }
 
         utterance.onend = () => {

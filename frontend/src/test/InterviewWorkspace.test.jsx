@@ -46,6 +46,8 @@ const evaluatedAnswer = {
   actionable_feedback: ['Connect the choice to a failure case.'],
   evaluation_status: 'complete',
   provider_name: 'FakeProvider',
+  better_answer: '**Situation & Task:** Designing an enterprise Python API.\n\n**Action:** Use Pydantic schemas, dependency injection, and centralized error middleware.\n\n**Result:** 99.9% uptime and predictable contract tests.',
+  missing_nuances: ['Include latency percentiles', 'Explicit trade-offs between sync and async'],
   criteria: [
     {
       id: 1,
@@ -127,6 +129,12 @@ describe('InterviewWorkspace', () => {
       within(questionCard).getByText('Explain how invalid input is reported.'),
     ).toBeInTheDocument()
     expect(within(questionCard).getByText('Clear validation boundary.')).toBeInTheDocument()
+    expect(
+      within(questionCard).getByText('Better Answer You Could Have Given (STAR Exemplar)')
+    ).toBeInTheDocument()
+    expect(
+      within(questionCard).getByText(/• Include latency percentiles/)
+    ).toBeInTheDocument()
   })
 
   it('explicitly evaluates a pending answer and refreshes the scorecard', async () => {

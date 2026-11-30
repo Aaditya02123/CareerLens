@@ -124,6 +124,18 @@ class InterviewSessionQuestion(Base):
         Numeric(10, 3), nullable=False
     )
 
+    blueprint_question: Mapped["BlueprintQuestion | None"] = relationship(
+        "BlueprintQuestion",
+        foreign_keys=[blueprint_question_id],
+        lazy="joined",
+    )
+
+    @property
+    def supporting_resume_evidence(self) -> str | None:
+        if self.blueprint_question is not None:
+            return self.blueprint_question.supporting_resume_evidence
+        return None
+
     session: Mapped[InterviewExecutionSession] = relationship(
         "InterviewExecutionSession", back_populates="questions"
     )
@@ -240,6 +252,7 @@ class InterviewSessionQuestionResponse(BaseModel):
     target_competency: str
     assessment_objective: str
     relevance_reason: str
+    supporting_resume_evidence: str | None = None
     is_follow_up: bool
     parent_question_id: int | None
     conversation_order: float
@@ -270,6 +283,9 @@ class InterviewExecutionSessionResponse(BaseModel):
     completion_percentage: float = Field(ge=0.0, le=100.0)
     current_question_position: int | None = Field(default=None, ge=1)
     next_question: InterviewSessionQuestionResponse | None = None
+    questions: list[InterviewSessionQuestionResponse] = Field(
+        default_factory=list
+    )
     answers: list[InterviewSessionAnswerResponse] = Field(
         default_factory=list
     )
