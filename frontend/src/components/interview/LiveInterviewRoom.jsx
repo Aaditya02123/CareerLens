@@ -32,9 +32,10 @@ import { useFaceDetection } from '../../hooks/useFaceDetection'
 import {
   fetchModelAnswerComparison,
   recordProctoringEvent,
+  requestAdaptiveDecision,
   submitInterviewAnswer,
+  syncInterviewGapsToRoadmap,
 } from '../../services/api/interviewProctoring'
-import ModelAnswerModal from './ModelAnswerModal'
 
 function getIsFullscreen() {
   if (typeof document === 'undefined') return false
@@ -107,8 +108,6 @@ export default function LiveInterviewRoom({
   const [scratchpadOpen, setScratchpadOpen] = useState(false)
   const [scratchpadText, setScratchpadText] = useState('')
   const [proctorFlagsCount, setProctorFlagsCount] = useState(0)
-  const [showModelModal, setShowModelModal] = useState(false)
-  const [lastModelData, setLastModelData] = useState(null)
   const [isCameraOn, setIsCameraOn] = useState(true)
   const [isMicOn, setIsMicOn] = useState(true)
   const [interviewComplete, setInterviewComplete] = useState(false)
@@ -147,7 +146,14 @@ export default function LiveInterviewRoom({
     }
   }, [])
 
-  const questions = session?.questions || []
+  const [questionsList, setQuestionsList] = useState(() => session?.questions || [])
+  const [roadmapSynced, setRoadmapSynced] = useState(false)
+
+  useEffect(() => {
+    setQuestionsList(session?.questions || [])
+  }, [session?.id, session?.questions])
+
+  const questions = questionsList
   const currentQuestion = questions[activeQuestionIndex] || null
   const currentQuestionText = currentQuestion?.question || ''
 
@@ -711,26 +717,48 @@ export default function LiveInterviewRoom({
         updatedSession?.answers?.[updatedSession.answers.length - 1]
       const answerId = latestAnswer?.id || currentQuestion.id
 
-      try {
-        const modelData = await fetchModelAnswerComparison(
-          session.id,
-          answerId,
-          durationSeconds
-        )
-        setLastModelData(modelData)
-        if (mode === 'practice') {
-          setShowModelModal(true)
+      if (typeof fetchModelAnswerComparison === 'function') {
+        void Promise.resolve(
+          fetchModelAnswerComparison(
+            session.id,
+            answerId,
+            durationSeconds
+          )
+        ).catch(() => {})
+      }
+
+      let injectedFollowUp = false
+      let totalAfterDecision = questions.length
+
+      if (!currentQuestion.is_follow_up && typeof requestAdaptiveDecision === 'function') {
+        try {
+          const adaptive = await requestAdaptiveDecision(session.id, currentQuestion.id)
+          if (
+            adaptive?.outcome === 'ask_follow_up' &&
+            adaptive?.follow_up_question &&
+            !questions.some((q) => q.id === adaptive.follow_up_question.id)
+          ) {
+            injectedFollowUp = true
+            totalAfterDecision = questions.length + 1
+            setQuestionsList((prev) => {
+              const next = [...prev]
+              next.splice(activeQuestionIndex + 1, 0, adaptive.follow_up_question)
+              return next
+            })
+          }
+        } catch {
+          // Adaptive decision is non-blocking
         }
-      } catch {
-        // Fallback model answer continues seamlessly
       }
 
       setSubmissionFeedback({
         questionNumber: currentQuestion.question_order || activeQuestionIndex + 1,
-        message: 'Response recorded & evaluated successfully.',
+        message: injectedFollowUp
+          ? 'Answer accepted — Chakra AI is escalating with a targeted follow-up!'
+          : 'Response recorded & evaluated successfully.',
       })
 
-      if (activeQuestionIndex < questions.length - 1) {
+      if (injectedFollowUp || activeQuestionIndex < totalAfterDecision - 1) {
         setActiveQuestionIndex((prev) => prev + 1)
         setCandidateAnswer('')
         resetTranscript()
@@ -739,6 +767,11 @@ export default function LiveInterviewRoom({
         setTimeout(() => setSubmissionFeedback(null), 4000)
       } else {
         setInterviewComplete(true)
+        if (typeof syncInterviewGapsToRoadmap === 'function') {
+          syncInterviewGapsToRoadmap(session.id)
+            .then(() => setRoadmapSynced(true))
+            .catch(() => {})
+        }
       }
     } catch (err) {
       setSubmitError(err?.message || 'Failed to submit answer. Please try again.')
@@ -879,12 +912,21 @@ export default function LiveInterviewRoom({
             </div>
           </div>
 
+          {roadmapSynced && (
+            <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-300">
+              Weak competencies &amp; missing repository practices automatically synced to your Learning Roadmap.
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={() => onFinish(session.id)}
+            onClick={() => {
+              void exitAppFullscreen()
+              onFinish(session.id)
+            }}
             className="w-full rounded-2xl bg-indigo-600 py-3.5 text-xs font-semibold text-white shadow-lg hover:bg-indigo-500 transition"
           >
-            View Full Scorecard & Rubric Analysis
+            View Performance Summary, Better Answers &amp; Skill Gaps
           </button>
         </div>
       </div>
@@ -1059,6 +1101,11 @@ export default function LiveInterviewRoom({
                     <span className="text-[10px] text-slate-400 font-mono">
                       • Question {activeQuestionIndex + 1} of {questions.length}
                     </span>
+                    {currentQuestion?.is_follow_up && (
+                      <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[9px] font-mono font-semibold uppercase tracking-wider text-amber-300">
+                        Adaptive Escalation
+                      </span>
+                    )}
                   </div>
                   <span className="text-xs font-semibold text-slate-200">
                     {currentQuestion?.target_competency || 'System Architecture'}
@@ -1129,6 +1176,57 @@ export default function LiveInterviewRoom({
                 </span>
               </h3>
             </div>
+
+            {/* "Show Me Your Own Code" Live GitHub Snippet Card */}
+            {currentQuestion?.code_context?.code && (
+              <div
+                data-testid="live-code-context-card"
+                className="rounded-2xl border border-cyan-500/30 bg-[#070b14] overflow-hidden shadow-lg"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/80 px-3.5 py-2 text-[11px]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Code2 className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                    <span className="font-mono font-semibold text-cyan-300 truncate">
+                      {currentQuestion.code_context.repo || 'GitHub Repository'}
+                    </span>
+                    <span className="text-slate-500">/</span>
+                    <span className="font-mono text-slate-200 truncate">
+                      {currentQuestion.code_context.file_path}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
+                    {currentQuestion.code_context.language && (
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 uppercase text-slate-300">
+                        {currentQuestion.code_context.language}
+                      </span>
+                    )}
+                    <span className="rounded bg-cyan-500/15 border border-cyan-500/30 px-1.5 py-0.5 text-cyan-300">
+                      L{currentQuestion.code_context.start_line || 1}–{currentQuestion.code_context.end_line || 20}
+                    </span>
+                    <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-slate-400">
+                      Read-Only
+                    </span>
+                  </div>
+                </div>
+                <pre className="max-h-56 overflow-auto p-3 text-[11px] leading-relaxed font-mono text-slate-200 cl-scrollbar select-text">
+                  {String(currentQuestion.code_context.code)
+                    .split('\n')
+                    .map((lineText, idx) => (
+                      <div key={idx} className="flex gap-3">
+                        <span className="w-7 shrink-0 select-none text-right text-slate-600">
+                          {(currentQuestion.code_context.start_line || 1) + idx}
+                        </span>
+                        <span className="whitespace-pre">{lineText}</span>
+                      </div>
+                    ))}
+                </pre>
+                {currentQuestion.code_context.focus_hint && (
+                  <div className="border-t border-slate-800/70 bg-slate-900/40 px-3.5 py-1.5 text-[11px] text-slate-400">
+                    {currentQuestion.code_context.focus_hint}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Assessment Focus & Resume Evidence */}
             <div className="space-y-2 pt-1">
@@ -1281,17 +1379,6 @@ export default function LiveInterviewRoom({
               </div>
 
               <div className="flex items-center gap-2">
-                {lastModelData && mode === 'practice' && (
-                  <button
-                    type="button"
-                    onClick={() => setShowModelModal(true)}
-                    className="flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20 transition"
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-                    Review Exemplar Answer
-                  </button>
-                )}
-
                 <button
                   type="button"
                   disabled={submitting}
@@ -1494,15 +1581,6 @@ export default function LiveInterviewRoom({
           </span>
         </div>
       </aside>
-
-      {/* Exemplar Model Answer Modal */}
-      {showModelModal && lastModelData && (
-        <ModelAnswerModal
-          sessionId={session?.id}
-          modelData={lastModelData}
-          onClose={() => setShowModelModal(false)}
-        />
-      )}
 
       {/* Integrity Violation Warning Modal */}
       {activeWarning && !isDisqualified && (

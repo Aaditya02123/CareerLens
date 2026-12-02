@@ -214,4 +214,34 @@ describe('InterviewWorkspace', () => {
     expect(screen.getByText(/Evaluation has not started\./)).toBeInTheDocument()
     expect(screen.getByText('No submitted answers are available for evaluation yet.')).toBeInTheDocument()
   })
+
+  it('renders Resume Claims vs GitHub Code vs Verbal Defense authenticity audit when present', async () => {
+    await loadWorkspace({
+      ...scorecard(),
+      authenticity_summary: {
+        claimed_projects: ['Plugs'],
+        verified_resume_skills: ['FastAPI', 'Playwright'],
+        unverified_resume_skills: ['Redis'],
+        repositories: [
+          {
+            repo_full_name: 'octo/plugs',
+            analyzed_commit_count: 1,
+            single_bulk_dump_suspected: true,
+            has_tests: false,
+          },
+        ],
+        authenticity_flags: ['Bulk upload pattern detected (1 commits across 6 source files).'],
+        missing_engineering_practices: ['Automated Testing (Pytest/Vitest) for octo/plugs'],
+        verbal_defense_score: 4.2,
+        verbal_defense_verdict: 'Strong Verbal Ownership',
+      },
+    })
+
+    expect(
+      screen.getByText('Resume Claims vs. GitHub Code vs. Verbal Defense'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('octo/plugs')).toBeInTheDocument()
+    expect(screen.getByText('Strong Verbal Ownership')).toBeInTheDocument()
+    expect(screen.getByText(/Bulk upload pattern detected/i)).toBeInTheDocument()
+  })
 })

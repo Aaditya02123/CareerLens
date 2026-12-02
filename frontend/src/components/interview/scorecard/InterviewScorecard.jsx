@@ -1,3 +1,4 @@
+import AuthenticityAuditCard from './AuthenticityAuditCard'
 import CompetencyBreakdown from './CompetencyBreakdown'
 import InterviewFeedbackSection from './InterviewFeedbackSection'
 import QuestionEvaluationList from './QuestionEvaluationList'
@@ -30,6 +31,12 @@ export default function InterviewScorecard({
     <div className="space-y-5">
       {session?.id && <ProctoringTimelineBanner sessionId={session.id} />}
       <ScorecardOverview scorecard={scorecard} session={session} />
+      {(scorecard?.authenticity_summary || session?.id) && (
+        <AuthenticityAuditCard
+          sessionId={session?.id}
+          authenticitySummary={scorecard?.authenticity_summary}
+        />
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <CompetencyBreakdown competencies={scorecard?.competency_scores} />

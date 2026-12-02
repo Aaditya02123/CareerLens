@@ -3,12 +3,19 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LiveInterviewRoom from '../components/interview/LiveInterviewRoom'
-import { submitInterviewAnswer, fetchModelAnswerComparison } from '../services/api/interviewProctoring'
+import {
+  submitInterviewAnswer,
+  fetchModelAnswerComparison,
+  requestAdaptiveDecision,
+  syncInterviewGapsToRoadmap,
+} from '../services/api/interviewProctoring'
 
 vi.mock('../services/api/interviewProctoring', () => ({
   submitInterviewAnswer: vi.fn(),
   fetchModelAnswerComparison: vi.fn(),
   recordProctoringEvent: vi.fn().mockResolvedValue({}),
+  requestAdaptiveDecision: vi.fn().mockResolvedValue({ outcome: 'continue', follow_up_question: null }),
+  syncInterviewGapsToRoadmap: vi.fn().mockResolvedValue({ added_count: 1 }),
 }))
 
 let speechMockState = {
@@ -171,8 +178,9 @@ describe('LiveInterviewRoom', () => {
       expect(fetchModelAnswerComparison).toHaveBeenCalledWith(42, 999, expect.any(Number))
     })
 
-    // Confirms acceptance feedback toast was shown and advanced to Question 2
+    // Confirms acceptance feedback toast was shown, NO coaching modal interrupted mid-interview, and advanced to Question 2
     await waitFor(() => {
+      expect(screen.queryByText(/EXEMPLAR ANSWER COACHING & GAP ANALYSIS/i)).not.toBeInTheDocument()
       expect(screen.getByText(/Question 1 Accepted!/i)).toBeInTheDocument()
       expect(screen.getByText('Question 2 of 2')).toBeInTheDocument()
       expect(
@@ -272,5 +280,91 @@ describe('LiveInterviewRoom', () => {
 
     expect(screen.getByText(/Fullscreen Mode Required/i)).toBeInTheDocument()
     expect(screen.getByText(/Window Shortened \/ Split-Screen Detected/i)).toBeInTheDocument()
+  })
+
+  it('renders live GitHub code snippet card and injects adaptive escalation follow-up', async () => {
+    const user = userEvent.setup()
+    const repoSession = {
+      id: 99,
+      questions: [
+        {
+          ...mockSession.questions[0],
+          code_context: {
+            repo: 'octo/plugs',
+            file_path: 'app/routes.py',
+            start_line: 12,
+            end_line: 15,
+            language: 'python',
+            code: "async def scrape():\n    return await worker.run()",
+            focus_hint: 'Inspect async concurrency handling.',
+          },
+        },
+        mockSession.questions[1],
+      ],
+    }
+
+    submitInterviewAnswer.mockResolvedValueOnce({
+      id: 99,
+      answers: [{ id: 501, answer: 'We used an async queue with worker pooling.' }],
+    })
+    fetchModelAnswerComparison.mockResolvedValueOnce({
+      sample_model_answer: 'Exemplar',
+      key_rubric_points: [],
+    })
+    requestAdaptiveDecision.mockResolvedValueOnce({
+      outcome: 'ask_follow_up',
+      follow_up_question: {
+        id: 201,
+        question_order: 1001,
+        question: 'How do you prevent race conditions when two workers grab the same job?',
+        question_category: 'project_based',
+        difficulty: 'hard',
+        target_competency: 'System Architecture',
+        assessment_objective: 'Escalate to concurrency internals.',
+        is_follow_up: true,
+        code_context: repoSession.questions[0].code_context,
+      },
+    })
+
+    render(<LiveInterviewRoom session={repoSession} mode="practice" />)
+
+    const codeCard = screen.getByTestId('live-code-context-card')
+    expect(codeCard).toHaveTextContent('octo/plugs')
+    expect(codeCard).toHaveTextContent('app/routes.py')
+    expect(codeCard).toHaveTextContent('L12–15')
+    expect(codeCard).toHaveTextContent('async def scrape():')
+
+    const textarea = screen.getByPlaceholderText(
+      /Speak clearly into your microphone, or type and edit your answer directly here/i
+    )
+    fireEvent.change(textarea, { target: { value: 'We used an async queue with worker pooling.' } })
+    await user.click(screen.getByRole('button', { name: /Submit Answer/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Adaptive Escalation')).toBeInTheDocument()
+      expect(
+        screen.getByText('"How do you prevent race conditions when two workers grab the same job?"')
+      ).toBeInTheDocument()
+    })
+
+    // Answer the follow-up and final question to verify auto roadmap sync on completion
+    submitInterviewAnswer.mockResolvedValueOnce({
+      id: 99,
+      answers: [{ id: 502, answer: 'Using database row locks.' }],
+    })
+    fireEvent.change(textarea, { target: { value: 'Using database row locks.' } })
+    await user.click(screen.getByRole('button', { name: /Submit Answer/i }))
+    await waitFor(() => expect(screen.getByText('Question 3 of 3')).toBeInTheDocument())
+
+    submitInterviewAnswer.mockResolvedValueOnce({
+      id: 99,
+      answers: [{ id: 503, answer: 'Token bucket rate limiting.' }],
+    })
+    fireEvent.change(textarea, { target: { value: 'Token bucket rate limiting.' } })
+    await user.click(screen.getByRole('button', { name: /Submit Answer/i }))
+
+    await waitFor(() => {
+      expect(syncInterviewGapsToRoadmap).toHaveBeenCalledWith(99)
+    })
   })
 })

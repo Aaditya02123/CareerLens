@@ -12,6 +12,10 @@ import {
   Briefcase,
   ArrowRight,
   HelpCircle,
+  GitBranch,
+  ShieldCheck,
+  Code2,
+  Lock,
 } from 'lucide-react'
 
 import {
@@ -21,6 +25,11 @@ import {
   quickStartResumeInterview,
   fetchResumeInterviewSessions,
 } from '../../services/api/interviewEvaluation'
+import {
+  analyzeResumeGithubRepos,
+  discoverResumeGithubRepos,
+  syncInterviewGapsToRoadmap,
+} from '../../services/api/interviewProctoring'
 import { fetchUserResumes, fetchResumeAnalysis } from '../../services/api/resumes'
 import InterviewScorecard from './scorecard/InterviewScorecard'
 import HardwareCheckScreen from './HardwareCheckScreen'
@@ -62,6 +71,18 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
   const [generatingSession, setGeneratingSession] = useState(false)
   const [generateError, setGenerateError] = useState('')
 
+  // GitHub Code Deep-Dive & Authenticity Configuration
+  const [githubUsername, setGithubUsername] = useState('')
+  const [githubRepoUrlsText, setGithubRepoUrlsText] = useState('')
+  const [githubPrivateToken, setGithubPrivateToken] = useState('')
+  const [showPrivateTokenField, setShowPrivateTokenField] = useState(false)
+  const [discoveredRepos, setDiscoveredRepos] = useState([])
+  const [githubDossiers, setGithubDossiers] = useState([])
+  const [githubWarnings, setGithubWarnings] = useState([])
+  const [githubInspecting, setGithubInspecting] = useState(false)
+  const [githubError, setGithubError] = useState('')
+  const [githubOauthConfigured, setGithubOauthConfigured] = useState(false)
+
   // Manual Session Input (Accordion)
   const [showManualInput, setShowManualInput] = useState(false)
   const [sessionIdInput, setSessionIdInput] = useState('')
@@ -78,6 +99,8 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
   const [expandedId, setExpandedId] = useState(null)
   const [evaluatingAnswerId, setEvaluatingAnswerId] = useState(null)
   const [evaluationErrors, setEvaluationErrors] = useState({})
+  const [compilingReport, setCompilingReport] = useState(false)
+  const [compileProgress, setCompileProgress] = useState({ done: 0, total: 0 })
   const requestIdRef = useRef(0)
 
   // 1. Fetch user resumes on mount
@@ -136,6 +159,23 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
       .catch(() => {
         if (isMounted) setResumeSessions([])
       })
+
+    // Auto-discover GitHub repos linked inside the selected resume
+    if (typeof discoverResumeGithubRepos === 'function') {
+      discoverResumeGithubRepos(selectedResumeId)
+        .then((res) => {
+          if (!isMounted) return
+          const repos = res?.discovered_repos || []
+          setDiscoveredRepos(repos)
+          setGithubOauthConfigured(Boolean(res?.oauth_configured))
+          if (repos.length > 0) {
+            setGithubRepoUrlsText((prev) => prev || repos.map((r) => r.html_url).join(', '))
+          }
+        })
+        .catch(() => {
+          if (isMounted) setDiscoveredRepos([])
+        })
+    }
 
     return () => {
       isMounted = false
@@ -196,6 +236,35 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
     }
   }, [loadScorecard])
 
+  async function handleInspectGithubRepos() {
+    if (!selectedResumeId || typeof analyzeResumeGithubRepos !== 'function') return
+    setGithubInspecting(true)
+    setGithubError('')
+    setGithubWarnings([])
+
+    const repoUrls = githubRepoUrlsText
+      .split(/[\n,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+
+    try {
+      const result = await analyzeResumeGithubRepos(selectedResumeId, {
+        repoUrls,
+        githubUsername,
+        githubToken: githubPrivateToken,
+      })
+      setGithubDossiers(result?.dossiers || [])
+      setGithubWarnings(result?.warnings || [])
+      if ((result?.dossiers || []).length > 0 && !githubRepoUrlsText) {
+        setGithubRepoUrlsText(result.dossiers.map((d) => d.repo_url).join(', '))
+      }
+    } catch (err) {
+      setGithubError(err?.message || 'Could not inspect GitHub repositories.')
+    } finally {
+      setGithubInspecting(false)
+    }
+  }
+
   // Handle Grounded AI Interview Launch
   async function handleStartGroundedInterview() {
     if (!selectedResumeId) {
@@ -207,14 +276,30 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
     setGeneratingSession(true)
     setGenerateError('')
 
+    const repoUrls = githubRepoUrlsText
+      .split(/[\n,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+
+    const payload = {
+      target_role: finalRole,
+      interview_type: 'mixed',
+      difficulty: 'adaptive',
+      duration_minutes: durationMinutes,
+      question_count: questionCount,
+    }
+    if (repoUrls.length > 0) {
+      payload.github_repo_urls = repoUrls
+    }
+    if (githubUsername.trim()) {
+      payload.github_username = githubUsername.trim()
+    }
+    if (githubPrivateToken.trim()) {
+      payload.github_token = githubPrivateToken.trim()
+    }
+
     try {
-      const startedSession = await quickStartResumeInterview(selectedResumeId, {
-        target_role: finalRole,
-        interview_type: 'mixed',
-        difficulty: 'adaptive',
-        duration_minutes: durationMinutes,
-        question_count: questionCount,
-      })
+      const startedSession = await quickStartResumeInterview(selectedResumeId, payload)
 
       setSession(startedSession)
       setActiveSessionId(startedSession.id)
@@ -281,11 +366,77 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
     setInterviewStage('room')
   }
 
-  const handleInterviewFinished = (finishedSessionId) => {
+  const handleInterviewFinished = async (finishedSessionId) => {
     setInterviewStage('setup')
     setWorkspaceTab('review')
-    if (finishedSessionId) {
-      void loadSession(finishedSessionId)
+    if (!finishedSessionId) return
+
+    setSessionIdInput(String(finishedSessionId))
+    const requestId = ++requestIdRef.current
+    setActiveSessionId(finishedSessionId)
+    setSessionLoading(true)
+    setScorecardLoading(true)
+    setSessionError('')
+    setScorecardError('')
+    setCompilingReport(true)
+    setCompileProgress({ done: 0, total: 0 })
+
+    try {
+      const [sessionResp, initialScorecard] = await Promise.all([
+        fetchInterviewExecutionSession(finishedSessionId),
+        fetchInterviewScorecard(finishedSessionId),
+      ])
+      if (requestId !== requestIdRef.current) return
+      setSession(sessionResp)
+      setScorecard(initialScorecard)
+      setSessionLoading(false)
+      setScorecardLoading(false)
+
+      const pendingIds = Array.isArray(initialScorecard?.pending_answer_ids)
+        ? initialScorecard.pending_answer_ids
+        : []
+
+      if (pendingIds.length > 0) {
+        setCompileProgress({ done: 0, total: pendingIds.length })
+        for (let i = 0; i < pendingIds.length; i++) {
+          if (requestId !== requestIdRef.current) return
+          try {
+            await evaluateInterviewAnswer(finishedSessionId, pendingIds[i])
+          } catch {
+            // Continue evaluating remaining answers
+          }
+          if (requestId === requestIdRef.current) {
+            setCompileProgress({ done: i + 1, total: pendingIds.length })
+          }
+        }
+      }
+
+      if (typeof syncInterviewGapsToRoadmap === 'function') {
+        try {
+          await syncInterviewGapsToRoadmap(finishedSessionId)
+        } catch {
+          // Non-blocking roadmap sync
+        }
+      }
+
+      if (requestId === requestIdRef.current) {
+        const refreshed = await fetchInterviewScorecard(finishedSessionId)
+        if (requestId === requestIdRef.current) {
+          setScorecard(refreshed)
+        }
+      }
+    } catch (error) {
+      if (requestId === requestIdRef.current) {
+        setSessionError(
+          error?.message || 'CareerLens could not compile the post-interview report.',
+        )
+      }
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setSessionLoading(false)
+        setScorecardLoading(false)
+        setCompilingReport(false)
+      }
     }
   }
 
@@ -510,6 +661,136 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                             </div>
                           </div>
                         )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Step 3: GitHub Repository Deep Inspection (Code + Authenticity) */}
+                {selectedResumeId && (
+                  <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)]/60 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <GitBranch className="h-4 w-4 text-[var(--cl-accent)]" />
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cl-text)]">
+                          GitHub Code Cross-Examination &amp; Authenticity (Optional)
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)] px-2 py-0.5 text-[10px] text-[var(--cl-muted)]">
+                        <Lock className="h-2.5 w-2.5 text-emerald-400" />
+                        Read-Only • Secret-Redacted
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-[var(--cl-muted)] leading-relaxed">
+                      Attach your GitHub repo URL(s) or username so the interviewer inspects real code snippets alongside broad resume skill questions and verifies project ownership.
+                    </p>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)] mb-1">
+                          GitHub Repo URLs (comma-separated)
+                        </label>
+                        <input
+                          type="text"
+                          value={githubRepoUrlsText}
+                          onChange={(e) => setGithubRepoUrlsText(e.target.value)}
+                          placeholder="https://github.com/user/project"
+                          className="w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2 text-xs text-[var(--cl-text)] outline-none focus:border-[var(--cl-accent)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)] mb-1">
+                          Or GitHub Username
+                        </label>
+                        <input
+                          type="text"
+                          value={githubUsername}
+                          onChange={(e) => setGithubUsername(e.target.value)}
+                          placeholder="e.g. Aaditya02123"
+                          className="w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2 text-xs text-[var(--cl-text)] outline-none focus:border-[var(--cl-accent)]"
+                        />
+                      </div>
+                    </div>
+
+                    {discoveredRepos.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span className="text-[var(--cl-muted)] font-semibold uppercase tracking-wider">
+                          Found in resume:
+                        </span>
+                        {discoveredRepos.map((repo) => (
+                          <button
+                            key={repo.full_name}
+                            type="button"
+                            onClick={() => setGithubRepoUrlsText(repo.html_url)}
+                            className="rounded-lg border border-[var(--cl-accent)]/30 bg-[var(--cl-accent)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--cl-accent)] hover:bg-[var(--cl-accent)]/20 transition"
+                          >
+                            {repo.full_name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowPrivateTokenField((prev) => !prev)}
+                        className="text-[11px] font-medium text-[var(--cl-muted)] hover:text-[var(--cl-text)] underline underline-offset-2"
+                      >
+                        {showPrivateTokenField
+                          ? 'Hide Private Repo Token'
+                          : githubOauthConfigured
+                          ? 'Inspect Private Repo (Token / OAuth Ready)'
+                          : 'Inspect Private Repo (Transient Read-Only Token)'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleInspectGithubRepos}
+                        disabled={githubInspecting}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--cl-accent)]/40 bg-[var(--cl-accent)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--cl-accent)] hover:bg-[var(--cl-accent)]/20 transition disabled:opacity-50"
+                      >
+                        <Code2 className="h-3.5 w-3.5" />
+                        <span>{githubInspecting ? 'Inspecting Repo...' : 'Verify & Preview Code'}</span>
+                      </button>
+                    </div>
+
+                    {showPrivateTokenField && (
+                      <input
+                        type="password"
+                        value={githubPrivateToken}
+                        onChange={(e) => setGithubPrivateToken(e.target.value)}
+                        placeholder="Optional read-only GitHub token (used once in memory, never saved)"
+                        className="w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2 text-xs text-[var(--cl-text)] outline-none focus:border-[var(--cl-accent)]"
+                      />
+                    )}
+
+                    {githubError && (
+                      <p className="text-xs text-red-400">{githubError}</p>
+                    )}
+                    {githubWarnings.length > 0 && (
+                      <p className="text-[11px] text-amber-400">{githubWarnings.join(' • ')}</p>
+                    )}
+
+                    {githubDossiers.length > 0 && (
+                      <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs">
+                        {githubDossiers.map((dossier) => (
+                          <div key={dossier.repo_full_name} className="space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                {dossier.repo_full_name} ({dossier.commit_sha.slice(0, 7)})
+                              </span>
+                              <span className="rounded-md border border-[var(--cl-border)] bg-[var(--cl-surface)] px-2 py-0.5 text-[10px] text-[var(--cl-text-soft)]">
+                                {dossier.code_snippets?.length || 0} snippets •{' '}
+                                {dossier.authenticity_signals?.analyzed_commit_count || 0} commits
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[var(--cl-muted)]">
+                              {dossier.architectural_summary}
+                            </p>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -816,6 +1097,25 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
               </form>
             </div>
           </section>
+
+          {compilingReport && (
+            <div
+              role="status"
+              className="rounded-2xl border border-[var(--cl-accent)]/35 bg-[var(--cl-accent)]/10 px-5 py-4 text-xs text-[var(--cl-text)] flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2.5">
+                <RotateCcw className="h-4 w-4 animate-spin text-[var(--cl-accent)]" />
+                <span className="font-medium">
+                  Compiling performance summary, STAR better answers for every question, and discovered skill gaps...
+                </span>
+              </div>
+              {compileProgress.total > 0 && (
+                <span className="font-mono text-[11px] font-semibold text-[var(--cl-accent)]">
+                  {compileProgress.done} / {compileProgress.total} answers evaluated
+                </span>
+              )}
+            </div>
+          )}
 
           {sessionLoading || scorecardLoading ? (
             <div

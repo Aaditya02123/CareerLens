@@ -166,3 +166,76 @@ export async function checkNetworkLatency() {
     return { success: false, latencyMs: 999 }
   }
 }
+
+export async function requestAdaptiveDecision(sessionId, parentQuestionId) {
+  if (!sessionId || !parentQuestionId) return null
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
+        sessionId
+      )}/adaptive-decision`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          parent_question_id: parentQuestionId,
+        }),
+      }
+    )
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+export async function discoverResumeGithubRepos(resumeId, githubUsername = '') {
+  if (!resumeId) {
+    throw new Error('Resume ID is required.')
+  }
+  const query = githubUsername?.trim()
+    ? `?github_username=${encodeURIComponent(githubUsername.trim())}`
+    : ''
+  const response = await fetch(
+    `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
+      resumeId
+    )}/github/discover${query}`,
+    {
+      headers: {
+        ...getAuthHeaders(),
+      },
+    }
+  )
+  return readJsonResponse(response)
+}
+
+export async function analyzeResumeGithubRepos(
+  resumeId,
+  { repoUrls = [], githubUsername = '', githubToken = '' } = {}
+) {
+  if (!resumeId) {
+    throw new Error('Resume ID is required.')
+  }
+  const response = await fetch(
+    `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
+      resumeId
+    )}/github/analyze`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify({
+        repo_urls: repoUrls,
+        github_username: githubUsername?.trim() || null,
+        github_token: githubToken?.trim() || null,
+      }),
+    }
+  )
+  return readJsonResponse(response)
+}
