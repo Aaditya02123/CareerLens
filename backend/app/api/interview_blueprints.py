@@ -51,6 +51,9 @@ class ResumeInterviewQuickStartRequest(BaseModel):
     duration_minutes: int = Field(default=30, ge=5, le=180)
     question_count: int = Field(default=5, ge=1, le=15)
     job_id: int | None = None
+    github_repo_urls: list[str] = Field(default_factory=list)
+    github_username: str | None = None
+    github_token: str | None = None
 
 
 class ResumeInterviewSessionSummary(BaseModel):
@@ -227,6 +230,9 @@ def quick_start_resume_interview(
         difficulty=req.difficulty,
         duration_minutes=req.duration_minutes,
         question_count=req.question_count,
+        github_repo_urls=req.github_repo_urls,
+        github_username=req.github_username,
+        github_token=req.github_token,
     )
     try:
         blueprint_resp = generate_interview_blueprint(

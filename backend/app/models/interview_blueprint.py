@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -57,6 +57,7 @@ class BlueprintQuestionDraft(BaseModel):
     relevance_reason: str = Field(min_length=1)
     supporting_job_requirement: str | None = None
     supporting_resume_evidence: str | None = None
+    code_context: dict[str, Any] | None = None
     expected_answer_topics: list[str] = Field(default_factory=list)
     rubric_criteria: list[str] = Field(default_factory=list)
     estimated_response_seconds: int = Field(ge=15, le=600)
@@ -106,6 +107,9 @@ class InterviewBlueprintConfig(BaseModel):
     question_count: int = Field(default=10, ge=1, le=30)
     difficulty: BlueprintDifficulty = "adaptive"
     focus_competencies: list[str] = Field(default_factory=list)
+    github_repo_urls: list[str] = Field(default_factory=list)
+    github_username: str | None = None
+    github_token: str | None = Field(default=None, exclude=True)
 
 
 class BlueprintCompetencyResponse(BlueprintCompetencyDraft):
@@ -142,6 +146,7 @@ class InterviewBlueprintResponse(BaseModel):
     duration_minutes: int
     question_count: int
     created_at: datetime
+    github_context: dict[str, Any] | None = None
     competencies: list[BlueprintCompetencyResponse] = Field(
         default_factory=list
     )
@@ -166,6 +171,7 @@ class InterviewBlueprint(Base):
     difficulty: Mapped[str] = mapped_column(String(20), nullable=False)
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     question_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    github_context: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -234,6 +240,7 @@ class BlueprintQuestion(Base):
     relevance_reason: Mapped[str] = mapped_column(Text, nullable=False)
     supporting_job_requirement: Mapped[str | None] = mapped_column(Text)
     supporting_resume_evidence: Mapped[str | None] = mapped_column(Text)
+    code_context: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     expected_answer_topics: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list
     )

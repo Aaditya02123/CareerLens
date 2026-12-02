@@ -7,6 +7,7 @@ import app.core.init_db  # noqa: F401
 
 from app.api.applications import router as applications_router
 from app.api.auth import router as auth_router
+from app.api.github_integration import router as github_integration_router
 from app.api.health import router as health_router
 from app.api.hybrid_matching import router as hybrid_matching_router
 from app.api.interview_evaluation import (
@@ -105,3 +106,4 @@ app.include_router(interview_execution_router, dependencies=_authenticated)
 app.include_router(adaptive_interview_router, dependencies=_authenticated)
 app.include_router(interview_evaluation_scorecard_router, dependencies=_authenticated)
 app.include_router(interview_proctoring_router, dependencies=_authenticated)
+app.include_router(github_integration_router, dependencies=_authenticated)

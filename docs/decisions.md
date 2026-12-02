@@ -334,6 +334,19 @@ Record durable decisions here as the project evolves. Each entry should include 
 - **Consequences:** Eliminates UI clutter, maximizes candidate focus, elevates visual quality to modern enterprise standards, and provides an engaging, interactive interview experience for students and professionals.
 - **Alternatives considered:** Keeping the sidebar visible in a collapsed state was considered but rejected because an authentic proctored interview demands zero external distractions.
 
+## D-023: Multi-Provider Free LLM Routing and Static GitHub Code-Deep Interviewing
+
+- **Status:** Accepted
+- **Date:** 2026-12-01
+- **Context:** CareerLens previously hardcoded `OllamaGenerationProvider` across interview services, causing local setups without a running Ollama daemon to rely heavily on deterministic templates. Additionally, project interview questions only saw one-line resume project summaries rather than actual implementation code, making project questions generic and preventing resume-vs-code authenticity checks.
+- **Decision:**
+  1. **Zero-Dependency Multi-Provider Free AI Router (`router_generator.py`):** Added `OpenAICompatibleGenerationProvider` and `FallbackChainGenerationProvider` supporting Google AI Studio Free Tier (`GEMINI_API_KEY`), Groq Free Tier (`GROQ_API_KEY`), custom OpenAI-compatible endpoints (`LLM_API_URL`), and local Ollama (`OllamaGenerationProvider`) with task-based `fast` vs `reasoning` model selection and deterministic fallback safety.
+  2. **Static Read-Only GitHub Repository Inspector (`github_repo_service.py`):** Inspects public (or transient token/OAuth-ready private) GitHub repositories exclusively via read-only HTTPS REST calls to `api.github.com` with strict SSRF validation, commit-SHA DB caching (`github_repo_dossiers`), `.env`/key exclusion, regex secret redaction, and `<untrusted_repo_data>` prompt-injection isolation. Never clones or executes user code.
+  3. **Balanced Question Mix & Live Code Context:** `interview_blueprint_service.py` pairs 20-line code snippets (`code_context` rendered read-only in `LiveInterviewRoom.jsx`) with broad resume skill verification (`unverified_resume_skills`) and debugging/STAR prompts.
+  4. **Resume-vs-Code Authenticity & Adaptive Gap Loop:** `interview_evaluation_scorecard_service.py` computes an Ownership & Authenticity Audit ("Claimed on Resume" vs "Evidenced in Repository" vs "Defended Verbally"), `adaptive_interview_service.py` escalates strong architectural answers to concurrency/transaction internals, and `interview_roadmap_service.py` automatically syncs weak competencies and missing repository engineering practices into `LearningRoadmapItem`.
+- **Consequences:** Works at $0 API cost across cloud free tiers or local models, transforms project interviews into deep code-anchored assessments, and prevents server-side code execution or prompt-injection risks.
+- **Alternatives considered:** Cloning repositories locally or wrapping consumer web-cookie proxies was rejected due to execution/SSRF risks, cookie fragility, and Terms-of-Service exposure.
+
 ## Decision template
 
 ```markdown

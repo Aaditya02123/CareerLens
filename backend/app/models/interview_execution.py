@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import Enum
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import DateTime, Enum as SQLAlchemyEnum, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint, func
@@ -113,6 +113,9 @@ class InterviewSessionQuestion(Base):
     relevance_reason: Mapped[str] = mapped_column(Text, nullable=False)
     rubric_criteria: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list
+    )
+    code_context: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON, nullable=True
     )
     is_follow_up: Mapped[bool] = mapped_column(
         nullable=False, default=False
@@ -253,6 +256,7 @@ class InterviewSessionQuestionResponse(BaseModel):
     assessment_objective: str
     relevance_reason: str
     supporting_resume_evidence: str | None = None
+    code_context: dict[str, Any] | None = None
     is_follow_up: bool
     parent_question_id: int | None
     conversation_order: float
@@ -297,6 +301,7 @@ class AdaptiveDecisionPayload(BaseModel):
     follow_up_question: str | None = Field(default=None, min_length=10, max_length=500)
     follow_up_type: AdaptiveFollowUpType | None = None
     competency_reference: str | None = Field(default=None, min_length=1)
+    code_context: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def validate_follow_up_fields(self) -> "AdaptiveDecisionPayload":

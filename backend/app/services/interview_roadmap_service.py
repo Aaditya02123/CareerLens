@@ -66,6 +66,16 @@ class InterviewRoadmapSyncService:
             if float(evaluation.weighted_score) < 3.2:
                 candidate_gaps.add(evaluation.competency_reference.strip()[:60])
 
+        # Pull missing engineering practices & unverified resume skills from GitHub audit
+        github_context = getattr(blueprint, "github_context", None)
+        if isinstance(github_context, dict):
+            for practice in github_context.get("missing_engineering_practices", [])[:3]:
+                if isinstance(practice, str) and practice.strip():
+                    candidate_gaps.add(practice.strip()[:60])
+            for skill in github_context.get("unverified_resume_skills", [])[:3]:
+                if isinstance(skill, str) and skill.strip():
+                    candidate_gaps.add(f"{skill.strip()} (Practical Verification)"[:60])
+
         if not candidate_gaps:
             # If all scored high, use any target competencies from blueprint
             for comp in blueprint.competencies[:2]:

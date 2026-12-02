@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import DateTime, Enum as SQLAlchemyEnum, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint, func
@@ -111,6 +111,7 @@ class InterviewScorecardResponse(BaseModel):
     )
     strengths: list[str] = Field(default_factory=list)
     improvement_areas: list[str] = Field(default_factory=list)
+    authenticity_summary: dict[str, Any] | None = None
 
 
 class InterviewAnswerEvaluation(Base):
@@ -234,6 +235,9 @@ class InterviewScorecard(Base):
     strengths: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     improvement_areas: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list
+    )
+    authenticity_summary: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON, nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

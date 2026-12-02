@@ -73,13 +73,16 @@ def build_adaptive_decision_prompt(
     structured_resume: StructuredResume,
     categorized_skills: CategorizedSkillResult,
     competency_names: list[str],
+    github_context: dict[str, Any] | None = None,
 ) -> str:
+    parent_code_context = getattr(parent_question, "code_context", None)
     context = {
         "original_question": {
             "text": parent_question.question,
             "category": parent_question.question_category,
             "difficulty": parent_question.difficulty,
             "competency": parent_question.target_competency,
+            "code_context": parent_code_context,
         },
         "submitted_answer": answer.answer,
         "job": {
@@ -91,20 +94,109 @@ def build_adaptive_decision_prompt(
         "structured_resume": structured_resume.model_dump(mode="json"),
         "categorized_skills": categorized_skills.model_dump(mode="json"),
         "declared_competencies": competency_names,
+        "github_summary": (
+            {
+                "repositories": github_context.get("repositories", []),
+                "authenticity_flags": github_context.get("authenticity_flags", []),
+            }
+            if isinstance(github_context, dict)
+            else None
+        ),
     }
     return (
         "Decide whether one concise follow-up question would add meaningful "
-        "clarity or technical depth after the submitted answer. Return JSON "
-        "only with outcome ask_follow_up or continue, a short rationale, and "
+        "clarity or technical depth after the submitted answer. "
+        "ESCALATION POLICY: If the candidate answered architecture cleanly and concretely, "
+        "escalate to internals (concurrency, async event-loop blocking, database transactions/locks, "
+        "rate limiting, or security edge cases). If the answer was vague or surface-level, "
+        "ask a concrete ownership follow-up referencing their exact code/resume claim. "
+        "Return JSON only with outcome ask_follow_up or continue, a short rationale, and "
         "when needed follow_up_question, follow_up_type, and "
-        "competency_reference. Do not score the answer. Do not infer "
+        "competency_reference (and optionally code_context if continuing on the snippet). Do not score the answer. Do not infer "
         "personality, honesty, emotion, intelligence, employability, or hiring "
         "outcomes. Ground questions in the original question, submitted answer, "
-        "job, blueprint competency, and supplied resume. Never invent candidate "
+        "job, blueprint competency, and supplied resume/repo summary. Never invent candidate "
         "experience, projects, technologies, qualifications, or achievements. "
         "A follow-up must ask one related question, must not repeat the original, "
         "and must not claim unsupported candidate experience.\n\nContext:\n"
         + json.dumps(context, ensure_ascii=False, indent=2)
+    )
+
+
+def build_deterministic_adaptive_decision(
+    *,
+    parent_question: Any,
+    answer: Any,
+    competency_names: list[str],
+) -> AdaptiveDecisionPayload:
+    """Escalate to internals on strong architectural answers, or probe vague answers."""
+    text = (getattr(answer, "answer", "") or "").strip()
+    words = text.split()
+    lower = text.lower()
+    comp = (
+        getattr(parent_question, "target_competency", None)
+        or (competency_names[0] if competency_names else "Technical Depth")
+    )
+    parent_code = getattr(parent_question, "code_context", None)
+    category = getattr(parent_question, "question_category", "technical")
+
+    if category not in {"project_based", "technical", "problem_solving"}:
+        return AdaptiveDecisionPayload(
+            outcome="continue",
+            rationale="Behavioral/general prompt requires no extra technical drill-down.",
+        )
+
+    arch_tokens = (
+        "async",
+        "await",
+        "cache",
+        "redis",
+        "queue",
+        "database",
+        "index",
+        "transaction",
+        "lock",
+        "worker",
+        "api",
+        "microservice",
+        "schema",
+    )
+    strong_answer = len(words) >= 28 and any(tok in lower for tok in arch_tokens)
+
+    if strong_answer:
+        file_ref = (
+            f" in {parent_code['file_path']}"
+            if isinstance(parent_code, dict) and parent_code.get("file_path")
+            else ""
+        )
+        return AdaptiveDecisionPayload(
+            outcome="ask_follow_up",
+            rationale="Strong architectural answer; escalating to concurrency, failure-mode, and data-integrity internals.",
+            follow_up_question=(
+                f"Going one layer deeper{file_ref}: how do you handle race conditions, "
+                "partial database transaction failures, or duplicate concurrent requests without corrupting state?"
+            ),
+            follow_up_type="deeper_exploration",
+            competency_reference=comp,
+            code_context=parent_code if isinstance(parent_code, dict) else None,
+        )
+
+    if len(words) < 15:
+        return AdaptiveDecisionPayload(
+            outcome="ask_follow_up",
+            rationale="Initial answer was brief; probing concrete implementation ownership and edge cases.",
+            follow_up_question=(
+                "Can you walk through one concrete function, data structure, or error-handling path "
+                "you personally implemented here and what trade-off you accepted?"
+            ),
+            follow_up_type="technical_clarification",
+            competency_reference=comp,
+            code_context=parent_code if isinstance(parent_code, dict) else None,
+        )
+
+    return AdaptiveDecisionPayload(
+        outcome="continue",
+        rationale="Response covered core points sufficiently; continuing to next planned area.",
     )
 
 
@@ -268,6 +360,7 @@ class AdaptiveInterviewService:
                 structured_resume=structured_resume,
                 categorized_skills=categorized_skills,
                 competency_names=competency_names,
+                github_context=getattr(blueprint, "github_context", None),
             )
             # End the read-only transaction before any potentially slow
             # provider call. The persistence transaction starts only after
@@ -276,97 +369,125 @@ class AdaptiveInterviewService:
             if callable(rollback):
                 rollback()
 
-            active_provider = provider or get_ollama_generation_provider()
+            active_provider = None
+            try:
+                active_provider = provider or get_ollama_generation_provider(task="fast")
+            except Exception:
+                if provider is not None:
+                    raise
+                active_provider = None
+
             correlation_id = new_correlation_id()
             operation_started_at = time.perf_counter()
             provider_wait_ms = None
             json_parse_ms = None
             pydantic_validation_ms = None
             grounding_validation_ms = None
-            try:
-                with generation_context(
-                    operation="adaptive_decision",
-                    correlation_id=correlation_id,
-                    attempt=1,
-                    provider=active_provider,
-                ):
-                    provider_started_at = time.perf_counter()
-                    raw = active_provider.generate(
-                        system_prompt=(
-                            "You are a careful CareerLens technical interviewer. "
-                            "Return only the requested JSON decision."
-                        ),
-                        prompt=prompt,
-                    )
-                    provider_wait_ms = elapsed_ms(provider_started_at)
-                    (
-                        payload,
-                        json_parse_ms,
-                        pydantic_validation_ms,
-                    ) = _parse_payload_with_timings(raw)
-                    grounding_started_at = time.perf_counter()
-                    if (
-                        payload.competency_reference is not None
-                        and payload.competency_reference.casefold()
-                        not in {name.casefold() for name in competency_names}
+            if active_provider is None:
+                payload = build_deterministic_adaptive_decision(
+                    parent_question=parent_question,
+                    answer=answer,
+                    competency_names=competency_names,
+                )
+            else:
+                try:
+                    with generation_context(
+                        operation="adaptive_decision",
+                        correlation_id=correlation_id,
+                        attempt=1,
+                        provider=active_provider,
                     ):
-                        raise AdaptiveProviderError(
-                            "The adaptive response referenced an unsupported competency.",
-                            failure_category=(
-                                GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                        provider_started_at = time.perf_counter()
+                        raw = active_provider.generate(
+                            system_prompt=(
+                                "You are a careful CareerLens technical interviewer. "
+                                "Return only the requested JSON decision."
                             ),
+                            prompt=prompt,
                         )
-                    grounding_validation_ms = elapsed_ms(grounding_started_at)
-                log_generation_event(
-                    event="llm_generation",
-                    success=True,
-                    provider=active_provider,
-                    operation="adaptive_decision",
-                    correlation_id=correlation_id,
-                    attempt=1,
-                    provider_wait_ms=provider_wait_ms,
-                    json_parse_ms=json_parse_ms,
-                    pydantic_validation_ms=pydantic_validation_ms,
-                    grounding_validation_ms=grounding_validation_ms,
-                    total_operation_ms=elapsed_ms(operation_started_at),
-                )
-            except AdaptiveProviderError as error:
-                if error.failure_category == GenerationFailureCategory.UNKNOWN_GENERATION_ERROR:
-                    error.failure_category = (
-                        GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                        provider_wait_ms = elapsed_ms(provider_started_at)
+                        (
+                            payload,
+                            json_parse_ms,
+                            pydantic_validation_ms,
+                        ) = _parse_payload_with_timings(raw)
+                        grounding_started_at = time.perf_counter()
+                        if (
+                            payload.competency_reference is not None
+                            and payload.competency_reference.casefold()
+                            not in {name.casefold() for name in competency_names}
+                        ):
+                            raise AdaptiveProviderError(
+                                "The adaptive response referenced an unsupported competency.",
+                                failure_category=(
+                                    GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                                ),
+                            )
+                        grounding_validation_ms = elapsed_ms(grounding_started_at)
+                    log_generation_event(
+                        event="llm_generation",
+                        success=True,
+                        provider=active_provider,
+                        operation="adaptive_decision",
+                        correlation_id=correlation_id,
+                        attempt=1,
+                        provider_wait_ms=provider_wait_ms,
+                        json_parse_ms=json_parse_ms,
+                        pydantic_validation_ms=pydantic_validation_ms,
+                        grounding_validation_ms=grounding_validation_ms,
+                        total_operation_ms=elapsed_ms(operation_started_at),
                     )
-                log_generation_event(
-                    event="llm_generation",
-                    success=False,
-                    provider=active_provider,
-                    operation="adaptive_decision",
-                    correlation_id=correlation_id,
-                    attempt=1,
-                    failure_category=error.failure_category,
-                    provider_wait_ms=provider_wait_ms,
-                    json_parse_ms=json_parse_ms,
-                    pydantic_validation_ms=pydantic_validation_ms,
-                    grounding_validation_ms=grounding_validation_ms,
-                    total_operation_ms=elapsed_ms(operation_started_at),
-                )
-                raise
-            except Exception as error:
-                log_generation_event(
-                    event="llm_generation",
-                    success=False,
-                    provider=active_provider,
-                    operation="adaptive_decision",
-                    correlation_id=correlation_id,
-                    attempt=1,
-                    failure_category=classify_generation_error(error),
-                    provider_http_status=provider_status_code(error),
-                    provider_wait_ms=provider_wait_ms,
-                    json_parse_ms=json_parse_ms,
-                    pydantic_validation_ms=pydantic_validation_ms,
-                    grounding_validation_ms=grounding_validation_ms,
-                    total_operation_ms=elapsed_ms(operation_started_at),
-                )
-                raise
+                except AdaptiveProviderError as error:
+                    if error.failure_category == GenerationFailureCategory.UNKNOWN_GENERATION_ERROR:
+                        error.failure_category = (
+                            GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                        )
+                    log_generation_event(
+                        event="llm_generation",
+                        success=False,
+                        provider=active_provider,
+                        operation="adaptive_decision",
+                        correlation_id=correlation_id,
+                        attempt=1,
+                        failure_category=error.failure_category,
+                        provider_wait_ms=provider_wait_ms,
+                        json_parse_ms=json_parse_ms,
+                        pydantic_validation_ms=pydantic_validation_ms,
+                        grounding_validation_ms=grounding_validation_ms,
+                        total_operation_ms=elapsed_ms(operation_started_at),
+                    )
+                    if provider is None:
+                        payload = build_deterministic_adaptive_decision(
+                            parent_question=parent_question,
+                            answer=answer,
+                            competency_names=competency_names,
+                        )
+                    else:
+                        raise
+                except Exception as error:
+                    log_generation_event(
+                        event="llm_generation",
+                        success=False,
+                        provider=active_provider,
+                        operation="adaptive_decision",
+                        correlation_id=correlation_id,
+                        attempt=1,
+                        failure_category=classify_generation_error(error),
+                        provider_http_status=provider_status_code(error),
+                        provider_wait_ms=provider_wait_ms,
+                        json_parse_ms=json_parse_ms,
+                        pydantic_validation_ms=pydantic_validation_ms,
+                        grounding_validation_ms=grounding_validation_ms,
+                        total_operation_ms=elapsed_ms(operation_started_at),
+                    )
+                    if provider is None:
+                        payload = build_deterministic_adaptive_decision(
+                            parent_question=parent_question,
+                            answer=answer,
+                            competency_names=competency_names,
+                        )
+                    else:
+                        raise
 
         locked_record = self.repository.get_by_id_for_update(session_id)
         if locked_record is None:
@@ -387,18 +508,25 @@ class AdaptiveInterviewService:
 
         follow_up_data = None
         if payload.outcome == "ask_follow_up":
+            escalated_difficulty = (
+                "hard" if parent_question.difficulty == "medium" else parent_question.difficulty
+            )
             follow_up_data = {
                 "question": payload.follow_up_question,
                 "question_category": parent_question.question_category,
-                "difficulty": parent_question.difficulty,
+                "difficulty": escalated_difficulty,
                 "target_competency": (
                     payload.competency_reference
                     or parent_question.target_competency
                 ),
                 "assessment_objective": (
-                    "Clarify or deepen the preceding answer."
+                    "Escalate to internals, concurrency/data integrity, or concrete code ownership."
                 ),
-                "relevance_reason": "This follow-up is grounded in the preceding answer.",
+                "relevance_reason": "Adaptive depth escalation grounded in the candidate's response.",
+                "code_context": (
+                    payload.code_context
+                    or getattr(parent_question, "code_context", None)
+                ),
             }
 
         decision = self.repository.create_adaptive_decision(

@@ -83,6 +83,7 @@ class InterviewExecutionRepository:
                         rubric_criteria=list(
                             getattr(question, "rubric_criteria", []) or []
                         ),
+                        code_context=getattr(question, "code_context", None),
                         conversation_order=Decimal(order),
                     )
                 )
@@ -215,6 +216,7 @@ class InterviewExecutionRepository:
                     rubric_criteria=list(
                         getattr(parent_question, "rubric_criteria", []) or []
                     ),
+                    code_context=follow_up_question.get("code_context"),
                     is_follow_up=True,
                     parent_question_id=parent_question.id,
                     conversation_order=(

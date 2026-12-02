@@ -480,6 +480,57 @@ def _validate_provider_payload(
     return criterion_map
 
 
+def _build_authenticity_summary(
+    *,
+    session_record: Any,
+    blueprint: Any,
+    evaluations: list[dict],
+) -> dict[str, Any] | None:
+    """Compare claimed resume skills, GitHub repo evidence, and live verbal defense."""
+    github_context = getattr(blueprint, "github_context", None)
+    if not isinstance(github_context, dict) or not github_context:
+        return None
+
+    question_category_by_id = {
+        q.id: getattr(q, "question_category", "")
+        for q in getattr(session_record, "questions", [])
+    }
+    answer_question_by_id = {
+        a.id: getattr(a, "session_question_id", None)
+        for a in getattr(session_record, "answers", [])
+    }
+    tech_scores: list[float] = []
+    for ev in evaluations:
+        q_id = answer_question_by_id.get(ev.get("answer_id"))
+        cat = question_category_by_id.get(q_id, "")
+        if cat in {"project_based", "technical", "problem_solving"}:
+            tech_scores.append(float(ev["weighted_score"]))
+
+    avg_verbal = round(sum(tech_scores) / len(tech_scores), 2) if tech_scores else None
+    if avg_verbal is None:
+        verbal_verdict = "Pending Verbal Evaluation"
+    elif avg_verbal >= 3.6:
+        verbal_verdict = "Strong Verbal Ownership"
+    elif avg_verbal >= 2.6:
+        verbal_verdict = "Moderate Defense — Probe Deeper"
+    else:
+        verbal_verdict = "Weak Ownership — Gap Between Claims & Explanation"
+
+    return {
+        "repositories": github_context.get("repositories", []),
+        "claimed_projects": github_context.get("claimed_projects", []),
+        "verified_resume_skills": github_context.get("verified_resume_skills", []),
+        "unverified_resume_skills": github_context.get("unverified_resume_skills", []),
+        "detected_frameworks": github_context.get("detected_frameworks", []),
+        "authenticity_flags": github_context.get("authenticity_flags", []),
+        "missing_engineering_practices": github_context.get(
+            "missing_engineering_practices", []
+        ),
+        "verbal_defense_score": avg_verbal,
+        "verbal_defense_verdict": verbal_verdict,
+    }
+
+
 class InterviewEvaluationScorecardService:
     """Generate persisted, rubric-grounded advisory evaluations."""
 
@@ -561,6 +612,11 @@ class InterviewEvaluationScorecardService:
                     for evaluation in evaluations
                     for item in evaluation["improvement_areas"]
                 ]
+            ),
+            "authenticity_summary": _build_authenticity_summary(
+                session_record=session_record,
+                blueprint=blueprint,
+                evaluations=evaluations,
             ),
         }
 
@@ -1028,6 +1084,9 @@ class InterviewEvaluationScorecardService:
                 ],
                 strengths=list(persisted_scorecard.strengths),
                 improvement_areas=list(persisted_scorecard.improvement_areas),
+                authenticity_summary=getattr(
+                    persisted_scorecard, "authenticity_summary", None
+                ),
             )
         return self._scorecard_response(
             session_id=session_id,

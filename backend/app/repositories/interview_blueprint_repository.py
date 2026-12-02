@@ -32,6 +32,7 @@ class InterviewBlueprintRepository:
         competencies: list[BlueprintCompetencyDraft],
         questions: list[BlueprintQuestionDraft],
         rubric: list[BlueprintRubricCriterionDraft],
+        github_context: dict | None = None,
     ) -> InterviewBlueprint:
         """Persist a complete blueprint atomically."""
         blueprint = InterviewBlueprint(
@@ -42,6 +43,7 @@ class InterviewBlueprintRepository:
             difficulty=difficulty,
             duration_minutes=duration_minutes,
             question_count=question_count,
+            github_context=github_context,
         )
         self.session.add(blueprint)
 
