@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Any
 
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.models.interview_execution import (
@@ -18,6 +20,16 @@ from app.services.interview_execution_service import (
 )
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.ollama_generator import get_ollama_generation_provider
+from app.services.llm.structured import (
+    generate_structured_text,
+    parse_and_validate_model,
+)
+
+
+class _ProviderModelAnswerPayload(BaseModel):
+    model_answer: str = Field(min_length=20)
+    missing_critical_nuances: list[str] = Field(default_factory=list)
+    key_strengths_demonstrated: list[str] = Field(default_factory=list)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,16 +82,40 @@ def build_deterministic_model_answer(
     assessment_objective: str,
     candidate_answer: str,
 ) -> tuple[str, list[str], list[str]]:
-    """Synthesizes an exemplar STAR response and delta nuances deterministically."""
+    """Synthesizes a question-grounded exemplar STAR response and delta nuances deterministically."""
+    repo_match = re.search(r"['\"]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)['\"]", question_text)
+    file_match = re.search(r"([A-Za-z0-9_./-]+\.(?:py|js|jsx|ts|tsx|go|java))", question_text)
+    tech_hits = re.findall(
+        r"\b(FastAPI|React|Next\.js|Python|TypeScript|JavaScript|PostgreSQL|MongoDB|Redis|Docker|Playwright|Node\.js|SQLAlchemy)\b",
+        question_text,
+        re.IGNORECASE,
+    )
+    tech_list = ", ".join(dict.fromkeys(tech_hits[:4]))
+
+    context_anchor = ""
+    if repo_match and file_match:
+        context_anchor = f"inside `{repo_match.group(1)}` (`{file_match.group(1)}`)"
+    elif repo_match:
+        context_anchor = f"inside `{repo_match.group(1)}`"
+    elif tech_list:
+        context_anchor = f"using {tech_list}"
+    else:
+        context_anchor = f"focused on {target_competency}"
+
+    action_details = (
+        f"using bounded worker pools, explicit timeouts, and async isolation for {tech_list}"
+        if tech_list
+        else "by separating stateless request validation, idempotent persistence, and bounded retries"
+    )
 
     model_answer = (
-        f"**Situation & Task:** In a production environment addressing {target_competency.lower()}, "
-        f"the primary challenge was to {assessment_objective.lower().rstrip('.')}.\n\n"
-        f"**Action:** I began by analyzing the architectural constraints and edge cases. "
-        f"Rather than taking a generic approach, I isolated critical state, implemented resilient error boundaries, "
-        f"and validated the pipeline using automated contract tests.\n\n"
-        f"**Result:** This delivered a robust, measurable improvement: operational downtime dropped, "
-        f"system predictability was guaranteed, and the solution cleanly scaled under peak traffic."
+        f"**Situation & Task:** While building this component {context_anchor}, the core requirement was to "
+        f"{assessment_objective.lower().rstrip('.')}.\n\n"
+        f"**Action:** First, I mapped the exact failure point under concurrent load {action_details}. "
+        f"I enforced strict input validation, structured error boundaries with backpressure limits, and isolated database/external calls "
+        f"so one slow request could not exhaust shared resources.\n\n"
+        f"**Result:** Under concurrent load tests, p95 latency stayed predictable, connection exhaustion and duplicate writes were eliminated, "
+        f"and automated regression tests verified both happy paths and failure recovery."
     )
 
     missing_nuances: list[str] = []
@@ -146,12 +182,51 @@ class InterviewModelAnswerService:
             duration_seconds=duration_seconds,
         )
 
-        model_answer, missing_nuances, strengths = build_deterministic_model_answer(
-            question_text=question.question,
-            target_competency=question.target_competency,
-            assessment_objective=question.assessment_objective,
-            candidate_answer=answer.answer,
-        )
+        model_answer = None
+        missing_nuances: list[str] = []
+        strengths: list[str] = []
+
+        try:
+            active_provider = self.provider or get_ollama_generation_provider()
+            prompt_context = {
+                "question": question.question,
+                "target_competency": question.target_competency,
+                "assessment_objective": question.assessment_objective,
+                "supporting_resume_evidence": getattr(question, "supporting_resume_evidence", None),
+                "candidate_answer": answer.answer,
+            }
+            raw = generate_structured_text(
+                active_provider,
+                system_prompt=(
+                    "You are an expert senior technical interviewer coaching a candidate. "
+                    "Return valid JSON only with fields: model_answer (a concrete, senior-level STAR response), "
+                    "missing_critical_nuances (list of specific technical gaps in the candidate's answer), "
+                    "and key_strengths_demonstrated (list of accurate strengths observed in their answer)."
+                ),
+                prompt=(
+                    "Compare the candidate's answer against the interview question and generate an exemplar "
+                    "answer plus coaching deltas. Return JSON only.\n\nContext:\n"
+                    + json.dumps(prompt_context, ensure_ascii=False, indent=2)
+                ),
+                response_schema=_ProviderModelAnswerPayload.model_json_schema(),
+            )
+            validated = parse_and_validate_model(raw, _ProviderModelAnswerPayload).value
+            model_answer = validated.model_answer.strip()
+            missing_nuances = [item.strip() for item in validated.missing_critical_nuances if item.strip()]
+            strengths = [item.strip() for item in validated.key_strengths_demonstrated if item.strip()]
+        except Exception as exc:
+            _LOGGER.warning(
+                "LLM model-answer generation unavailable (%s); using deterministic exemplar fallback.",
+                exc,
+            )
+
+        if not model_answer:
+            model_answer, missing_nuances, strengths = build_deterministic_model_answer(
+                question_text=question.question,
+                target_competency=question.target_competency,
+                assessment_objective=question.assessment_objective,
+                candidate_answer=answer.answer,
+            )
 
         return ModelAnswerResponse(
             question_id=question.id,

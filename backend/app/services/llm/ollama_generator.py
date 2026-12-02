@@ -257,7 +257,21 @@ class OllamaGenerationProvider:
         )
 
 
-def get_ollama_generation_provider() -> LLMGenerationProvider:
-    """Create the configured Ollama generation provider."""
+def get_ollama_generation_provider(task: str = "reasoning") -> LLMGenerationProvider:
+    """Create the configured generation provider (multi-provider router or local Ollama)."""
+    has_cloud_or_custom = any(
+        os.getenv(var, "").strip()
+        for var in (
+            "LLM_API_URL",
+            "LLM_API_KEY",
+            "GEMINI_API_KEY",
+            "GROQ_API_KEY",
+            "LLM_PROVIDER",
+        )
+    )
+    if has_cloud_or_custom:
+        from app.services.llm.router_generator import get_generation_provider
 
+        normalized_task = "fast" if task == "fast" else "reasoning"
+        return get_generation_provider(task=normalized_task)
     return OllamaGenerationProvider()

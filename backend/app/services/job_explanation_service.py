@@ -12,7 +12,10 @@ from app.repositories.job_repository import JobRepository
 from app.services.hybrid_matching_service import JobNotFoundError
 from app.services.job_explanation_generator import JobExplanationGenerator
 from app.services.llm.generator import LLMGenerationProvider
-from app.services.llm.ollama_generator import OllamaGenerationProvider
+from app.services.llm.ollama_generator import (
+    OllamaGenerationProvider,
+    get_ollama_generation_provider,
+)
 from app.services.match_explaination_service import explain_match
 
 _LOGGER = logging.getLogger(__name__)
@@ -327,7 +330,7 @@ def generate_job_explanation(
         )
 
     generator = JobExplanationGenerator(
-        provider=provider or OllamaGenerationProvider(),
+        provider=provider or get_ollama_generation_provider(task="fast"),
     )
 
     try:
