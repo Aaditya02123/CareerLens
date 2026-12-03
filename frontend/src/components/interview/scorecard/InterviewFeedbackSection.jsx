@@ -79,8 +79,8 @@ export default function InterviewFeedbackSection({
               disabled={syncing || synced}
               className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-sm transition ${
                 synced
-                  ? 'bg-emerald-500 text-white cursor-default'
-                  : 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] hover:opacity-95'
+                  ? 'bg-[var(--cl-success)] text-[var(--cl-accent-contrast)] cursor-default'
+                  : 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] hover:bg-[var(--cl-accent-hover)]'
               }`}
             >
               {synced ? (
@@ -97,7 +97,7 @@ export default function InterviewFeedbackSection({
                 </>
               )}
             </button>
-            {syncMsg && <span className="text-[10px] text-emerald-400 font-medium">{syncMsg}</span>}
+            {syncMsg && <span className="text-xs font-medium text-[var(--cl-success)]">{syncMsg}</span>}
           </div>
         )}
       </div>

@@ -31,6 +31,7 @@ import {
   syncInterviewGapsToRoadmap,
 } from '../../services/api/interviewProctoring'
 import { fetchUserResumes, fetchResumeAnalysis } from '../../services/api/resumes'
+import { fetchJob } from '../../services/api/jobs'
 import InterviewScorecard from './scorecard/InterviewScorecard'
 import HardwareCheckScreen from './HardwareCheckScreen'
 import LiveInterviewRoom from './LiveInterviewRoom'
@@ -47,10 +48,16 @@ const TARGET_ROLE_OPTIONS = [
   'Data Engineer',
 ]
 
-export default function InterviewWorkspace({ defaultTab = 'review' }) {
+export default function InterviewWorkspace({
+  defaultTab = 'review',
+  preselectedJobId = null,
+  practiceTopic = null,
+}) {
   const [workspaceTab, setWorkspaceTab] = useState(defaultTab) // 'take' | 'review'
   const [interviewStage, setInterviewStage] = useState('setup') // 'setup' | 'check' | 'room'
   const [interviewMode, setInterviewMode] = useState('practice')
+  const [responseFormat, setResponseFormat] = useState('text') // 'text' | 'voice'
+  const [linkedJobId, setLinkedJobId] = useState(preselectedJobId || null)
   const [liveStream, setLiveStream] = useState(null)
   const [registeredFace, setRegisteredFace] = useState(null)
 
@@ -102,6 +109,34 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
   const [compilingReport, setCompilingReport] = useState(false)
   const [compileProgress, setCompileProgress] = useState({ done: 0, total: 0 })
   const requestIdRef = useRef(0)
+
+  // Sync external handoffs (Jobs -> Practice for role, or Roadmap -> Practice retry question)
+  useEffect(() => {
+    let active = true
+    if (practiceTopic?.skill) {
+      setWorkspaceTab('take')
+      setInterviewStage('setup')
+      setIsCustomRole(true)
+      setCustomRoleInput(practiceTopic.skill)
+    }
+    if (preselectedJobId) {
+      setWorkspaceTab('take')
+      setInterviewStage('setup')
+      setLinkedJobId(preselectedJobId)
+      if (typeof fetchJob === 'function') {
+        fetchJob(preselectedJobId)
+          .then((jobData) => {
+            if (!active || !jobData?.title) return
+            setIsCustomRole(true)
+            setCustomRoleInput(jobData.title)
+          })
+          .catch(() => {})
+      }
+    }
+    return () => {
+      active = false
+    }
+  }, [preselectedJobId, practiceTopic])
 
   // 1. Fetch user resumes on mount
   useEffect(() => {
@@ -287,6 +322,7 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
       difficulty: 'adaptive',
       duration_minutes: durationMinutes,
       question_count: questionCount,
+      job_id: linkedJobId || null,
     }
     if (repoUrls.length > 0) {
       payload.github_repo_urls = repoUrls
@@ -303,7 +339,14 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
 
       setSession(startedSession)
       setActiveSessionId(startedSession.id)
-      setInterviewStage('check') // Seamlessly proceed to hardware pre-check
+      if (responseFormat === 'text') {
+        setInterviewMode('practice')
+        setLiveStream(null)
+        setRegisteredFace(null)
+        setInterviewStage('room')
+      } else {
+        setInterviewStage('check')
+      }
     } catch (err) {
       setGenerateError(err?.message || 'Failed to start interview for this resume.')
     } finally {
@@ -475,17 +518,14 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
       {/* Workspace Header with Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--cl-border)] pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--cl-accent)]/15 text-[var(--cl-accent)]">
-              <Sparkles className="h-3.5 w-3.5" />
-            </span>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
-              AI Interview Intelligence
-            </p>
-          </div>
-          <h1 className="mt-1 text-2xl font-medium tracking-[-0.03em] text-[var(--cl-text)]">
-            Berri MasterMind & Proctor Verification
-          </h1>
+          <h2 className="text-xl font-semibold tracking-tight text-[var(--cl-text)]">
+            {workspaceTab === 'take' ? 'Practice session' : 'Scorecard & review'}
+          </h2>
+          <p className="mt-0.5 text-sm text-[var(--cl-muted)]">
+            {workspaceTab === 'take'
+              ? 'Choose typing or voice, then practice questions grounded in your résumé.'
+              : 'Review demonstrated strengths, missed nuances, and exemplar answers.'}
+          </p>
         </div>
 
         {/* View Switcher Tabs */}
@@ -504,8 +544,8 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                 : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]'
             }`}
           >
-            <Video className="h-3.5 w-3.5" />
-            Live AI Interview Room
+            <Video className="h-3.5 w-3.5" aria-hidden="true" />
+            Practice room
           </button>
 
           <button
@@ -517,8 +557,8 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                 : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]'
             }`}
           >
-            <BarChart3 className="h-3.5 w-3.5" />
-            Scorecard & Integrity Audit
+            <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+            Scorecard & review
           </button>
         </div>
       </div>
@@ -531,15 +571,11 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
               {/* Primary Setup Panel: Grounded AI Interview Configuration */}
               <section className="rounded-3xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6 shadow-[var(--shadow-soft)] sm:p-8 space-y-6">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--cl-accent)]/20 bg-[var(--cl-accent)]/10 px-3 py-1 text-[11px] font-semibold text-[var(--cl-accent)]">
-                    <Sparkles className="h-3 w-3" />
-                    Resume-Grounded MasterMind Engine
-                  </div>
-                  <h2 className="mt-3 text-xl font-medium tracking-tight text-[var(--cl-text)] sm:text-2xl">
-                    AI Interview on Your Uploaded Resume
+                  <h2 className="text-xl font-semibold tracking-tight text-[var(--cl-text)] sm:text-2xl">
+                    Start practice on your uploaded résumé
                   </h2>
-                  <p className="mt-1.5 text-xs text-[var(--cl-muted)] leading-relaxed sm:text-sm">
-                    The AI interviewer analyzes your actual projects, tech stack, and experience to ask dynamic, probing questions tailored specifically to your background.
+                  <p className="mt-1 text-sm text-[var(--cl-muted)]">
+                    Questions adapt to your résumé evidence, target role, and optional linked code.
                   </p>
                 </div>
 
@@ -843,10 +879,53 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                   )}
                 </div>
 
-                {/* Step 4: Interview Length & Question Count */}
+                {/* Step 4: Answer Format & Session Length */}
+                <div className="space-y-3">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
+                    3. How would you like to answer?
+                  </span>
+                  <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Answer format">
+                    <button
+                      type="button"
+                      onClick={() => setResponseFormat('text')}
+                      aria-pressed={responseFormat === 'text'}
+                      className={`rounded-xl border p-3 text-left transition ${
+                        responseFormat === 'text'
+                          ? 'border-[var(--cl-accent)] bg-[var(--cl-accent-soft)] text-[var(--cl-text)]'
+                          : 'border-[var(--cl-border)] bg-[var(--cl-surface-muted)] text-[var(--cl-muted)] hover:text-[var(--cl-text)]'
+                      }`}
+                    >
+                      <span className="block text-xs font-semibold text-[var(--cl-text)]">
+                        Type answers
+                      </span>
+                      <span className="mt-0.5 block text-xs text-[var(--cl-muted)]">
+                        No camera or mic permission needed
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setResponseFormat('voice')}
+                      aria-pressed={responseFormat === 'voice'}
+                      className={`rounded-xl border p-3 text-left transition ${
+                        responseFormat === 'voice'
+                          ? 'border-[var(--cl-accent)] bg-[var(--cl-accent-soft)] text-[var(--cl-text)]'
+                          : 'border-[var(--cl-border)] bg-[var(--cl-surface-muted)] text-[var(--cl-muted)] hover:text-[var(--cl-text)]'
+                      }`}
+                    >
+                      <span className="block text-xs font-semibold text-[var(--cl-text)]">
+                        Speak (camera & mic)
+                      </span>
+                      <span className="mt-0.5 block text-xs text-[var(--cl-muted)]">
+                        Runs hardware check before entering
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
                 <div className="space-y-3">
                   <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
-                    3. Interview Duration & Questions
+                    4. Interview Duration & Questions
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
@@ -863,12 +942,12 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                         }}
                         className={`rounded-xl border p-2.5 text-center transition ${
                           questionCount === opt.count
-                            ? 'border-[var(--cl-accent)] bg-[var(--cl-accent)]/10 text-[var(--cl-accent)] font-semibold'
+                            ? 'border-[var(--cl-accent)] bg-[var(--cl-accent-soft)] text-[var(--cl-accent)] font-semibold'
                             : 'border-[var(--cl-border)] bg-[var(--cl-surface-muted)] text-[var(--cl-muted)] hover:text-[var(--cl-text)]'
                         }`}
                       >
                         <span className="block text-xs">{opt.count} Questions</span>
-                        <span className="block text-[10px] opacity-75">{opt.mins} minutes</span>
+                        <span className="block text-xs opacity-80">{opt.mins} minutes</span>
                       </button>
                     ))}
                   </div>
@@ -876,8 +955,8 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
 
                 {/* Error Banner */}
                 {generateError && (
-                  <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-400">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] p-3 text-xs text-[var(--cl-danger)]">
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{generateError}</span>
                   </div>
                 )}
@@ -887,18 +966,18 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                   type="button"
                   disabled={generatingSession || !selectedResumeId}
                   onClick={handleStartGroundedInterview}
-                  className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] shadow-lg shadow-[var(--cl-accent)]/20 hover:opacity-95 transition disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
                 >
                   {generatingSession ? (
                     <>
-                      <RotateCcw className="h-4 w-4 animate-spin" />
-                      Analyzing Resume & Formulating Grounded Questions...
+                      <RotateCcw className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Preparing questions...
                     </>
                   ) : (
                     <>
-                      <Sparkles className="h-4 w-4" />
-                      Start Grounded AI Interview
-                      <ArrowRight className="h-4 w-4 ml-1" />
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      Start practice
+                      <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
                     </>
                   )}
                 </button>
@@ -910,7 +989,7 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-sm font-semibold text-[var(--cl-text)]">
-                        Recent Practice Sessions for this Resume
+                        Recent practice sessions
                       </h3>
                       <p className="text-xs text-[var(--cl-muted)]">
                         Continue an unfinished session or review past scorecards.
@@ -928,17 +1007,17 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
                           <span
                             className={`flex h-2.5 w-2.5 rounded-full ${
                               s.status === 'completed'
-                                ? 'bg-emerald-400'
-                                : 'bg-amber-400 animate-pulse'
+                                ? 'bg-[var(--cl-success)]'
+                                : 'bg-[var(--cl-warning)]'
                             }`}
                           />
                           <div>
-                            <p className="text-xs font-semibold text-[var(--cl-text)]">
-                              Session #{s.id} • {s.target_role}
+                            <p className="text-sm font-semibold text-[var(--cl-text)]">
+                              {s.target_role}
                             </p>
-                            <p className="text-[10px] text-[var(--cl-muted)] mt-0.5">
-                              {s.answered_questions} of {s.total_questions} answered •{' '}
-                              {new Date(s.created_at).toLocaleDateString()}
+                            <p className="mt-0.5 text-xs text-[var(--cl-muted)]">
+                              {new Date(s.created_at).toLocaleDateString()} · {s.answered_questions} of{' '}
+                              {s.total_questions} answered · Session #{s.id}
                             </p>
                           </div>
                         </div>
@@ -1027,6 +1106,7 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
               session={session}
               resumeTitle={activeResume?.original_filename}
               mode={interviewMode}
+              responseFormat={responseFormat}
               stream={liveStream}
               registeredFace={registeredFace}
               onFinish={handleInterviewFinished}
@@ -1127,19 +1207,19 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
             </div>
           ) : sessionError || scorecardError ? (
             <section
-              className="rounded-2xl border border-red-300/15 bg-red-300/[0.035] p-6"
+              className="rounded-2xl border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] p-6"
               role="alert"
             >
-              <h2 className="text-base font-medium text-red-400">
+              <h2 className="text-base font-semibold text-[var(--cl-danger)]">
                 Scorecard unavailable
               </h2>
-              <p className="mt-2 text-sm leading-6 text-red-300">
+              <p className="mt-2 text-sm leading-6 text-[var(--cl-text-soft)]">
                 {sessionError || scorecardError}
               </p>
               <button
                 type="button"
                 onClick={handleRetry}
-                className="mt-4 rounded-lg border border-red-200/20 px-3 py-2 text-xs font-medium text-red-200 transition hover:bg-red-200/10"
+                className="mt-4 rounded-lg border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3 py-2 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
               >
                 Retry
               </button>
@@ -1153,6 +1233,17 @@ export default function InterviewWorkspace({ defaultTab = 'review' }) {
               evaluationErrors={evaluationErrors}
               onToggleQuestion={setExpandedId}
               onEvaluateAnswer={handleEvaluate}
+              onRetrySimilar={(evaluation) => {
+                setWorkspaceTab('take')
+                setInterviewStage('setup')
+                setIsCustomRole(true)
+                setCustomRoleInput(
+                  evaluation?.competency_reference ||
+                    evaluation?.question_category ||
+                    session?.target_role ||
+                    '',
+                )
+              }}
             />
           ) : (
             <section className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6">

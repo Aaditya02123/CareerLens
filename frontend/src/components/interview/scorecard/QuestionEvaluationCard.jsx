@@ -25,6 +25,7 @@ export default function QuestionEvaluationCard({
   error,
   onToggle,
   onEvaluate,
+  onRetrySimilar,
 }) {
   const [modelModalOpen, setModelModalOpen] = useState(false)
   const [modelData, setModelData] = useState(null)
@@ -82,14 +83,23 @@ export default function QuestionEvaluationCard({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {evaluation && onRetrySimilar && (
+              <button
+                type="button"
+                onClick={() => onRetrySimilar(evaluation)}
+                className="rounded-lg border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-2.5 py-2 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+              >
+                Try a similar question
+              </button>
+            )}
             {evaluation && (
               <button
                 type="button"
                 onClick={handleOpenModelAnswer}
                 disabled={modelLoading}
-                className="flex items-center gap-1 rounded-lg border border-[var(--cl-accent)]/30 bg-[var(--cl-accent)]/10 px-2.5 py-2 text-xs font-medium text-[var(--cl-accent)] transition hover:bg-[var(--cl-accent)]/20"
+                className="flex items-center gap-1 rounded-lg border border-[var(--cl-accent)]/35 bg-[var(--cl-accent-soft)] px-2.5 py-2 text-xs font-medium text-[var(--cl-accent)] transition hover:border-[var(--cl-accent)]"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{modelLoading ? 'Loading...' : 'Exemplar Answer'}</span>
               </button>
             )}
@@ -149,7 +159,7 @@ export default function QuestionEvaluationCard({
                   {evaluation.missing_nuances.map((nuance, idx) => (
                     <span
                       key={idx}
-                      className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300 leading-snug"
+                      className="rounded-lg border border-[var(--cl-warning)]/35 bg-[var(--cl-warning-soft)] px-2.5 py-1 text-xs leading-snug text-[var(--cl-warning)]"
                     >
                       • {nuance}
                     </span>

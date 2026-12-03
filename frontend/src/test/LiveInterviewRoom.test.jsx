@@ -6,6 +6,7 @@ import LiveInterviewRoom from '../components/interview/LiveInterviewRoom'
 import {
   submitInterviewAnswer,
   fetchModelAnswerComparison,
+  recordProctoringEvent,
   requestAdaptiveDecision,
   syncInterviewGapsToRoadmap,
 } from '../services/api/interviewProctoring'
@@ -366,5 +367,18 @@ describe('LiveInterviewRoom', () => {
     await waitFor(() => {
       expect(syncInterviewGapsToRoadmap).toHaveBeenCalledWith(99)
     })
+  })
+
+  it('keeps practice mode private without proctor warnings or integrity telemetry on tab switch', () => {
+    render(<LiveInterviewRoom session={mockSession} mode="practice" />)
+
+    act(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('blur'))
+    })
+
+    expect(screen.queryByText(/Proctor Warning/i)).not.toBeInTheDocument()
+    expect(recordProctoringEvent).not.toHaveBeenCalled()
   })
 })

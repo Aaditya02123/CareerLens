@@ -1,12 +1,24 @@
+import { useEffect, useRef, useState } from 'react'
+import { MoreHorizontal, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
 const navigationItems = [
-  { label: 'Overview', icon: 'overview' },
-  { label: 'Resume', icon: 'resume' },
-  { label: 'Jobs', icon: 'jobs' },
-  { label: 'Applications', icon: 'applications' },
-  { label: 'Roadmap', icon: 'roadmap' },
-  { label: 'Interviews', icon: 'interviews' },
+  { label: 'Overview', icon: 'overview', href: '/' },
+  { label: 'Resume', icon: 'resume', href: '/resume' },
+  { label: 'Jobs', icon: 'jobs', href: '/jobs' },
+  { label: 'Roadmap', icon: 'roadmap', href: '/roadmap' },
+  { label: 'Interviews', icon: 'interviews', href: '/interviews' },
+]
+
+const mobilePrimaryItems = [
+  { label: 'Home', section: 'Overview', icon: 'overview' },
+  { label: 'Roles', section: 'Jobs', icon: 'jobs' },
+  { label: 'Practice', section: 'Interviews', icon: 'interviews' },
+]
+
+const mobileMoreItems = [
+  { label: 'Resume', section: 'Resume', icon: 'resume' },
+  { label: 'Roadmap', section: 'Roadmap', icon: 'roadmap' },
 ]
 
 function NavIcon({ type }) {
@@ -44,12 +56,6 @@ function NavIcon({ type }) {
         <path d="M9 13h6" />
       </>
     ),
-    applications: (
-      <>
-        <path d="M5 5h14v14H5z" />
-        <path d="m8 12 2.5 2.5L16 9" />
-      </>
-    ),
     roadmap: (
       <>
         <path d="M5 6h4" />
@@ -73,110 +79,218 @@ function NavIcon({ type }) {
 
 function Sidebar({ activeSection, onNavigate }) {
   const { user, isAuthenticated, openAuthModal } = useAuth()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef(null)
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const handleOutside = (event) => {
+      if (moreRef.current && !moreRef.current.contains(event.target)) {
+        setMoreOpen(false)
+      }
+    }
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [moreOpen])
+
   const initial = user?.name
     ? user.name.charAt(0).toUpperCase()
     : user?.email
       ? user.email.charAt(0).toUpperCase()
       : 'CL'
+
+  const isMoreSectionActive =
+    activeSection === 'Resume' || activeSection === 'Roadmap'
+
   return (
-    <aside className="border-b border-[var(--cl-border)] bg-[var(--cl-sidebar)]/95 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[var(--sidebar-width)] lg:flex-col lg:border-b-0 lg:border-r">
-      <div className="flex items-center justify-between px-4 py-4 sm:px-6 lg:block lg:px-6 lg:py-7">
-        <button
-          type="button"
-          className="group flex items-center gap-3 text-left"
-          onClick={() => onNavigate('Overview')}
-          aria-label="Go to CareerLens overview"
-        >
-          <span className="grid h-10 w-10 place-items-center rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-accent-soft)] text-sm font-semibold text-[var(--cl-accent)] transition group-hover:border-[var(--cl-accent)]">
-            CL
-          </span>
-          <span>
-            <span className="block text-base font-semibold tracking-tight text-[var(--cl-text)]">
-              CareerLens
+    <>
+      <aside className="hidden border-r border-[var(--cl-border)] bg-[var(--cl-sidebar)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[var(--sidebar-width)] lg:flex-col">
+        <div className="px-6 py-6">
+          <button
+            type="button"
+            className="group flex items-center gap-3 text-left"
+            onClick={() => onNavigate('Overview')}
+            aria-label="Go to CareerLens overview"
+          >
+            <span className="grid h-10 w-10 place-items-center rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-accent-soft)] text-sm font-semibold text-[var(--cl-accent)] transition group-hover:border-[var(--cl-accent)]">
+              CL
             </span>
-            <span className="block text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-[var(--cl-muted)]">
-              Career Intelligence
-            </span>
-          </span>
-        </button>
-
-        <div className="hidden rounded-full border border-[var(--cl-border)] px-3 py-1 text-xs text-[var(--cl-muted)] sm:block lg:hidden">
-          Workspace
-        </div>
-      </div>
-
-      <nav
-        className="cl-scrollbar flex gap-2 overflow-x-auto px-4 pb-4 sm:px-6 lg:flex-1 lg:flex-col lg:overflow-x-visible lg:px-4 lg:pb-0"
-        aria-label="CareerLens sections"
-      >
-        <p className="hidden px-3 pt-2 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[var(--cl-faint)] lg:block">
-          Workspace
-        </p>
-
-        {navigationItems.map((item) => {
-          const isActive = activeSection === item.label
-
-          return (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => onNavigate(item.label)}
-              className={[
-                'flex shrink-0 items-center gap-3 rounded-[var(--radius-md)] border px-3 py-2.5 text-sm font-medium transition',
-                'lg:w-full',
-                isActive
-                  ? 'border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] text-[var(--cl-text)]'
-                  : 'border-transparent text-[var(--cl-muted)] hover:border-[var(--cl-border)] hover:bg-[var(--cl-surface-muted)] hover:text-[var(--cl-text-soft)]',
-              ].join(' ')}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              <span
-                className={[
-                  'grid h-7 w-7 place-items-center rounded-lg border transition',
-                  isActive
-                    ? 'border-[var(--cl-accent)]/40 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
-                    : 'border-[var(--cl-border)] text-[var(--cl-faint)]',
-                ].join(' ')}
-              >
-                <NavIcon type={item.icon} />
+            <span>
+              <span className="block text-base font-semibold tracking-tight text-[var(--cl-text)]">
+                CareerLens
               </span>
-              <span>{item.label}</span>
-            </button>
-          )
-        })}
-      </nav>
+              <span className="block text-xs font-medium text-[var(--cl-muted)]">
+                Career workspace
+              </span>
+            </span>
+          </button>
+        </div>
 
-      <div className="hidden border-t border-[var(--cl-border)] p-4 lg:block">
-        <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--cl-faint)]">
-            {isAuthenticated ? 'Authenticated Account' : 'Guest Explorer'}
-          </p>
-          <div className="mt-3 flex items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--cl-accent-soft)] text-xs font-semibold text-[var(--cl-accent)]">
-              {initial}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-[var(--cl-text)]">
-                {isAuthenticated ? user?.name : 'Guest User'}
-              </p>
-              <p className="truncate text-xs text-[var(--cl-muted)]">
-                {isAuthenticated ? (
-                  user?.email
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openAuthModal('login')}
-                    className="font-medium text-[var(--cl-accent)] hover:underline"
-                  >
-                    Sign in to sync
-                  </button>
-                )}
-              </p>
+        <nav
+          className="cl-scrollbar flex flex-1 flex-col gap-1.5 px-4"
+          aria-label="CareerLens sections"
+        >
+          {navigationItems.map((item) => {
+            const isActive = activeSection === item.label
+
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => onNavigate(item.label)}
+                className={[
+                  'flex w-full items-center gap-3 rounded-[var(--radius-md)] border px-3 py-2.5 text-sm font-medium transition',
+                  isActive
+                    ? 'border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] text-[var(--cl-text)]'
+                    : 'border-transparent text-[var(--cl-muted)] hover:border-[var(--cl-border)] hover:bg-[var(--cl-surface-muted)] hover:text-[var(--cl-text-soft)]',
+                ].join(' ')}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <span
+                  className={[
+                    'grid h-7 w-7 place-items-center rounded-lg border transition',
+                    isActive
+                      ? 'border-[var(--cl-accent)]/40 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
+                      : 'border-[var(--cl-border)] text-[var(--cl-faint)]',
+                  ].join(' ')}
+                >
+                  <NavIcon type={item.icon} />
+                </span>
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="border-t border-[var(--cl-border)] p-4">
+          <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-3.5">
+            <div className="flex items-center gap-3">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--cl-accent-soft)] text-xs font-semibold text-[var(--cl-accent)]">
+                {initial}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-[var(--cl-text)]">
+                  {isAuthenticated ? user?.name || 'Signed in' : 'Guest mode'}
+                </p>
+                <p className="truncate text-xs text-[var(--cl-muted)]">
+                  {isAuthenticated ? (
+                    user?.email
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal('login')}
+                      className="font-medium text-[var(--cl-accent)] hover:underline"
+                    >
+                      Sign in to save
+                    </button>
+                  )}
+                </p>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+
+      {/* Compact fixed mobile navigation (< lg): fits inside 390px without scrolling */}
+      <nav
+        ref={moreRef}
+        aria-label="Mobile sections"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--cl-border)] bg-[var(--cl-sidebar)]/95 px-2 py-1.5 backdrop-blur-lg lg:hidden"
+      >
+        {moreOpen && (
+          <div className="mx-auto mb-2 max-w-md rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-2 shadow-[var(--shadow-soft)]">
+            <div className="mb-1 flex items-center justify-between px-2 py-1">
+              <span className="text-xs font-semibold text-[var(--cl-muted)]">
+                More sections
+              </span>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                aria-label="Close more sections"
+                className="rounded p-1 text-[var(--cl-muted)] hover:text-[var(--cl-text)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {mobileMoreItems.map((item) => {
+                const isActive = activeSection === item.section
+                return (
+                  <button
+                    key={item.section}
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      onNavigate(item.section)
+                    }}
+                    className={[
+                      'flex items-center gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-sm font-medium transition',
+                      isActive
+                        ? 'border-[var(--cl-accent)]/40 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
+                        : 'border-[var(--cl-border)] bg-[var(--cl-surface-soft)] text-[var(--cl-text)]',
+                    ].join(' ')}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    <NavIcon type={item.icon} />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+          {mobilePrimaryItems.map((item) => {
+            const isActive = activeSection === item.section
+            return (
+              <button
+                key={item.section}
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false)
+                  onNavigate(item.section)
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={[
+                  'flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-sm)] px-1 py-1.5 text-xs font-medium transition',
+                  isActive
+                    ? 'bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
+                    : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]',
+                ].join(' ')}
+              >
+                <NavIcon type={item.icon} />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen((prev) => !prev)}
+            aria-expanded={moreOpen}
+            className={[
+              'flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-sm)] px-1 py-1.5 text-xs font-medium transition',
+              isMoreSectionActive || moreOpen
+                ? 'bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
+                : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]',
+            ].join(' ')}
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
+    </>
   )
 }
 

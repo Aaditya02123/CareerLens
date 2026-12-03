@@ -5,6 +5,7 @@ import Topbar from './Topbar'
 function AppShell({
   activeSection,
   backendStatus,
+  onRetryHealth,
   pageTitle,
   pageDescription,
   theme,
@@ -25,11 +26,14 @@ function AppShell({
             title={pageTitle}
             description={pageDescription}
             backendStatus={backendStatus}
+            onRetryHealth={onRetryHealth}
             theme={theme}
             onToggleTheme={onToggleTheme}
+            activeSection={activeSection}
+            onNavigate={onNavigate}
           />
 
-          <main className="cl-scrollbar flex-1 overflow-x-hidden px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+          <main className="cl-scrollbar flex-1 overflow-x-hidden px-4 py-4 pb-20 sm:px-6 lg:px-8 lg:py-6 lg:pb-8">
             <div className="mx-auto w-full max-w-7xl">{children}</div>
           </main>
         </div>

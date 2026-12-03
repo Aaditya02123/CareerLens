@@ -138,7 +138,7 @@ describe('Authentication UI & Workflows', () => {
     await user.click(screen.getByTestId('auth-submit-btn'))
 
     await waitFor(() => {
-      expect(screen.getByText(/Welcome back! You are now signed in/i)).toBeInTheDocument()
+      expect(screen.getByText(/Signed in\. Returning to your workspace\./i)).toBeInTheDocument()
     })
 
     expect(localStorage.getItem('careerlens_auth_token')).toBe('fake.jwt.token')

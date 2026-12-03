@@ -8,6 +8,7 @@ import {
 
 import {
   fetchAiJobExplanation,
+  fetchJob,
   fetchJobRecommendations,
   fetchJobs,
   fetchMatchExplanation,
@@ -23,7 +24,7 @@ function getLatestResume(resumes) {
     return null
   }
 
-  return [...resumes].sort(
+  return resumes.toSorted(
     (a, b) =>
       new Date(b.created_at) - new Date(a.created_at)
   )[0]
@@ -66,7 +67,7 @@ function matchesClientFilters(job, filters) {
   return true
 }
 
-export default function JobsWorkspace() {
+export default function JobsWorkspace({ onPracticeRole }) {
   const [jobs, setJobs] = useState([])
   const [recommendations, setRecommendations] =
     useState([])
@@ -131,9 +132,30 @@ export default function JobsWorkspace() {
               10
             )
 
-          setRecommendations(
-            recommendationResponse?.recommendations || []
-          )
+          const recs = recommendationResponse?.recommendations || []
+          setRecommendations(recs)
+
+          // Ensure globally ranked recommendations outside the first 50 catalog
+          // page are hydrated instead of being silently dropped.
+          const knownIds = new Set(jobList.map((item) => item.id))
+          const missingIds = recs
+            .map((rec) => rec.job_id)
+            .filter((id) => id && !knownIds.has(id))
+
+          if (missingIds.length > 0) {
+            const hydrated = await Promise.allSettled(
+              missingIds.map((id) => fetchJob(id))
+            )
+            const extraJobs = hydrated
+              .filter((r) => r.status === 'fulfilled' && r.value)
+              .map((r) => r.value)
+            if (extraJobs.length > 0) {
+              setJobs((prev) => {
+                const seen = new Set(prev.map((j) => j.id))
+                return [...prev, ...extraJobs.filter((j) => !seen.has(j.id))]
+              })
+            }
+          }
         } finally {
           setRecommendationsLoading(false)
         }
@@ -317,277 +339,174 @@ export default function JobsWorkspace() {
   const hasJobs = filteredJobs.length > 0
 
   return (
-    <section className="space-y-6">
-      <div className="space-y-6">
-        <header className="mb-7">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-            <div>
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--cl-accent)]">
-                Career intelligence
-              </p>
-
-              <h1 className="text-3xl font-medium tracking-[-0.035em] text-[var(--cl-text)]">
-                Jobs
-              </h1>
-
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--cl-muted)]">
-                Discover opportunities, understand your
-                match, and see the skills that could move
-                you closer to the role.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {resume && (
-                <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] px-4 py-2.5">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--cl-faint)]">
-                    Matching resume
-                  </p>
-
-                  <p className="mt-1 max-w-[220px] truncate text-xs text-[var(--cl-text-soft)]">
-                    {resume.original_filename}
-                  </p>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={loadJobs}
-                disabled={loading}
-                className="rounded-xl border border-[var(--cl-border)] px-4 py-2.5 text-xs font-medium text-[var(--cl-text-soft)] transition hover:border-[var(--cl-border-strong)] hover:bg-[var(--cl-surface-soft)] hover:text-[var(--cl-text)] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {loading ? 'Refreshing...' : 'Refresh'}
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <JobFilters
-          search={filters.search}
-          location={filters.location}
-          experienceLevel={filters.experienceLevel}
-          source={filters.source}
-          onSearchChange={(value) =>
-            updateFilter('search', value)
-          }
-          onLocationChange={(value) =>
-            updateFilter('location', value)
-          }
-          onExperienceChange={(value) =>
-            updateFilter('experienceLevel', value)
-          }
-          onSourceChange={(value) =>
-            updateFilter('source', value)
-          }
-          onClear={handleClearFilters}
-        />
-
-        {error && (
-          <div className="mt-5 rounded-2xl border border-red-400/15 bg-red-400/[0.04] px-5 py-4">
-            <p className="text-sm text-red-200/80">
-              {error}
-            </p>
-
-            <button
-              type="button"
-              onClick={loadJobs}
-              className="mt-3 text-xs font-medium text-red-200 underline underline-offset-4"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && !resume && (
-          <div className="mt-5 rounded-2xl border border-[var(--cl-accent-soft)] bg-[var(--cl-accent-soft)] p-6">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
-              Resume required for personalization
-            </p>
-
-            <h2 className="mt-2 text-lg font-medium text-[var(--cl-text)]">
-              Upload a resume to unlock your match intelligence.
-            </h2>
-
-            <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--cl-muted)]">
-              CareerLens can still show available jobs, but
-              personalized recommendations require an analyzed
-              resume.
-            </p>
-          </div>
-        )}
-
-        <div className="mt-7 grid gap-7 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <main>
-            <div className="mb-4 flex items-end justify-between">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  For you
-                </p>
-
-                <h2 className="mt-1 text-xl font-medium tracking-[-0.025em]">
-                  Personalized opportunities
-                </h2>
-              </div>
-
-              <span className="text-xs text-[var(--cl-faint)]">
-                {recommendationsLoading
-                  ? 'Calculating matches...'
-                  : `${recommendationCount} matched`}
-              </span>
-            </div>
-
-            {recommendationsLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((item) => (
-                  <div
-                    key={item}
-                    className="h-[230px] animate-pulse rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)]"
-                  />
-                ))}
-              </div>
-            ) : recommendedJobs.length > 0 ? (
-              <div className="space-y-3">
-                {recommendedJobs.map(
-                  ({ job, recommendation }) => (
-                    <JobCard
-                      key={job.id}
-                      job={job}
-                      recommendation={recommendation}
-                      onSelect={handleSelectJob}
-                    />
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-8">
-                <p className="text-sm font-medium text-[var(--cl-text-soft)]">
-                  No personalized matches found.
-                </p>
-
-                <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-                  Once your resume has an analysis and jobs
-                  are available, CareerLens will calculate
-                  personalized matches here.
-                </p>
-              </div>
-            )}
-
-            <div className="mb-4 mt-10 flex items-end justify-between">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  Discovery
-                </p>
-
-                <h2 className="mt-1 text-xl font-medium tracking-[-0.025em]">
-                  All opportunities
-                </h2>
-              </div>
-
-              <span className="text-xs text-[var(--cl-faint)]">
-                {filteredJobs.length} results
-              </span>
-            </div>
-
-            {!loading && !hasJobs ? (
-              <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-8">
-                <p className="text-sm font-medium text-[var(--cl-text-soft)]">
-                  No jobs match these filters.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={handleClearFilters}
-                  className="mt-3 text-xs text-[var(--cl-accent)]"
-                >
-                  Clear filters
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredJobs.map((job) => (
-                  <JobCard
-                    key={`discovery-${job.id}`}
-                    job={job}
-                    recommendation={recommendationByJobId.get(
-                      job.id
-                    )}
-                    onSelect={handleSelectJob}
-                  />
-                ))}
-              </div>
-            )}
-          </main>
-
-          <aside className="hidden xl:block">
-            <div className="sticky top-6 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
-                Intelligence
-              </p>
-
-              <h3 className="mt-2 text-lg font-medium tracking-[-0.02em]">
-                What CareerLens looks at
-              </h3>
-
-              <div className="mt-5 space-y-4">
-                <div className="border-b border-[var(--cl-border)] pb-4">
-                  <p className="text-sm text-[var(--cl-text-soft)]">
-                    Required skills
-                  </p>
-
-                  <p className="mt-1 text-xs leading-5 text-[var(--cl-faint)]">
-                    How much of the role's required skill set
-                    appears in your resume.
-                  </p>
-                </div>
-
-                <div className="border-b border-[var(--cl-border)] pb-4">
-                  <p className="text-sm text-[var(--cl-text-soft)]">
-                    Semantic alignment
-                  </p>
-
-                  <p className="mt-1 text-xs leading-5 text-[var(--cl-faint)]">
-                    Similarity between your resume and the
-                    job's description.
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-[var(--cl-text-soft)]">
-                    Skill gap
-                  </p>
-
-                  <p className="mt-1 text-xs leading-5 text-[var(--cl-faint)]">
-                    Required skills detected in the job but
-                    not in your resume.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </aside>
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--cl-muted)]">
+          {resume ? (
+            <span className="rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)] px-3 py-1">
+              Matching résumé:{' '}
+              <strong className="font-semibold text-[var(--cl-text)]">
+                {resume.original_filename}
+              </strong>
+            </span>
+          ) : null}
         </div>
 
-        <JobIntelligenceModel
-          job={selectedJob}
-          explanation={matchExplanation}
-          loading={matchExplanationLoading}
-          error={matchExplanationError}
-          aiExplanation={aiExplanation}
-          aiLoading={aiExplanationLoading}
-          aiError={aiExplanationError}
-          onRetryAi={handleRetryAiExplanation}
-          onClose={() => {
-            aiRequestIdRef.current += 1
-            matchRequestIdRef.current += 1
-
-            setSelectedJob(null)
-            setMatchExplanation(null)
-            setMatchExplanationError('')
-            setAiExplanation(null)
-            setAiExplanationError('')
-            setAiExplanationLoading(false)
-          }}
-        />
+        <button
+          type="button"
+          onClick={loadJobs}
+          disabled={loading}
+          className="rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)] disabled:opacity-40"
+        >
+          {loading ? 'Refreshing...' : 'Refresh roles'}
+        </button>
       </div>
+
+      <JobFilters
+        search={filters.search}
+        location={filters.location}
+        experienceLevel={filters.experienceLevel}
+        source={filters.source}
+        resultCount={filteredJobs.length}
+        onSearchChange={(value) => updateFilter('search', value)}
+        onLocationChange={(value) => updateFilter('location', value)}
+        onExperienceChange={(value) => updateFilter('experienceLevel', value)}
+        onSourceChange={(value) => updateFilter('source', value)}
+        onClear={handleClearFilters}
+      />
+
+      {error && (
+        <div className="rounded-[var(--radius-md)] border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] px-4 py-3">
+          <p className="text-sm text-[var(--cl-danger)]">{error}</p>
+
+          <button
+            type="button"
+            onClick={loadJobs}
+            className="mt-2 text-xs font-semibold text-[var(--cl-text)] underline underline-offset-4"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && !resume && (
+        <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] p-5">
+          <p className="text-sm font-semibold text-[var(--cl-text)]">
+            Upload a résumé to compare your evidence against each role.
+          </p>
+          <p className="mt-1 text-xs text-[var(--cl-muted)]">
+            Available jobs appear below; uploading a résumé enables side-by-side requirement evidence.
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-8">
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-[var(--cl-text)]">
+              Matched for your résumé
+            </h2>
+            <span className="text-xs text-[var(--cl-muted)]">
+              {recommendationsLoading
+                ? 'Calculating matches...'
+                : `${recommendationCount} matched`}
+            </span>
+          </div>
+
+          {recommendationsLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-40 animate-pulse rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)]"
+                />
+              ))}
+            </div>
+          ) : recommendedJobs.length > 0 ? (
+            <div className="space-y-3">
+              {recommendedJobs.map(({ job, recommendation }) => (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  recommendation={recommendation}
+                  resumeFilename={resume?.original_filename || ''}
+                  onSelect={handleSelectJob}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6">
+              <p className="text-sm font-medium text-[var(--cl-text)]">
+                No personalized matches yet.
+              </p>
+              <p className="mt-1 text-xs text-[var(--cl-muted)]">
+                Upload and analyze a résumé to see tailored matches ranked here.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-[var(--cl-text)]">
+              All opportunities
+            </h2>
+            <span className="text-xs text-[var(--cl-muted)]">
+              {filteredJobs.length} results
+            </span>
+          </div>
+
+          {!loading && !hasJobs ? (
+            <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6">
+              <p className="text-sm font-medium text-[var(--cl-text)]">
+                No jobs match these filters.
+              </p>
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="mt-2 text-xs font-semibold text-[var(--cl-accent)] hover:underline"
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredJobs.map((job) => (
+                <JobCard
+                  key={`discovery-${job.id}`}
+                  job={job}
+                  recommendation={recommendationByJobId.get(job.id)}
+                  resumeFilename={resume?.original_filename || ''}
+                  onSelect={handleSelectJob}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <JobIntelligenceModel
+        job={selectedJob}
+        explanation={matchExplanation}
+        loading={matchExplanationLoading}
+        error={matchExplanationError}
+        aiExplanation={aiExplanation}
+        aiLoading={aiExplanationLoading}
+        aiError={aiExplanationError}
+        onRetryAi={handleRetryAiExplanation}
+        onPracticeRole={onPracticeRole}
+        onClose={() => {
+          aiRequestIdRef.current += 1
+          matchRequestIdRef.current += 1
+
+          setSelectedJob(null)
+          setMatchExplanation(null)
+          setMatchExplanationError('')
+          setAiExplanation(null)
+          setAiExplanationError('')
+          setAiExplanationLoading(false)
+        }}
+      />
     </section>
   )
 }

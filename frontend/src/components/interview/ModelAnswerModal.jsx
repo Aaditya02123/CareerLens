@@ -97,25 +97,31 @@ export default function ModelAnswerModal({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-3">
                 <div className="flex items-center gap-1.5 text-xs text-[var(--cl-muted)]">
-                  <Gauge className="h-3.5 w-3.5 text-sky-400" />
+                  <Gauge className="h-3.5 w-3.5 text-[var(--cl-accent)]" aria-hidden="true" />
                   <span>Speaking Rate</span>
                 </div>
                 <p className="mt-1 text-lg font-semibold text-[var(--cl-text)]">
-                  {delivery_metrics.wpm}{' '}
-                  <span className="text-xs font-normal text-[var(--cl-muted)]">WPM</span>
+                  {delivery_metrics.wpm !== null && delivery_metrics.wpm !== undefined ? (
+                    <>
+                      {delivery_metrics.wpm}{' '}
+                      <span className="text-xs font-normal text-[var(--cl-muted)]">WPM</span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-[var(--cl-muted)]">Unavailable</span>
+                  )}
                 </p>
-                <p className="text-[10px] text-[var(--cl-faint)]">{delivery_metrics.pacing_rating}</p>
+                <p className="text-xs text-[var(--cl-muted)]">{delivery_metrics.pacing_rating}</p>
               </div>
 
               <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-3">
                 <div className="flex items-center gap-1.5 text-xs text-[var(--cl-muted)]">
-                  <Flame className="h-3.5 w-3.5 text-amber-400" />
+                  <Flame className="h-3.5 w-3.5 text-[var(--cl-warning)]" aria-hidden="true" />
                   <span>Filler Words</span>
                 </div>
                 <p className="mt-1 text-lg font-semibold text-[var(--cl-text)]">
                   {delivery_metrics.filler_word_count}
                 </p>
-                <p className="text-[10px] text-[var(--cl-faint)]">
+                <p className="text-xs text-[var(--cl-muted)]">
                   {delivery_metrics.filler_words_detected?.length
                     ? `Detected: "${delivery_metrics.filler_words_detected.slice(0, 3).join(', ')}"`
                     : 'Clean delivery'}
@@ -124,25 +130,25 @@ export default function ModelAnswerModal({
 
               <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-3">
                 <div className="flex items-center gap-1.5 text-xs text-[var(--cl-muted)]">
-                  <BookOpen className="h-3.5 w-3.5 text-indigo-400" />
+                  <BookOpen className="h-3.5 w-3.5 text-[var(--cl-accent)]" aria-hidden="true" />
                   <span>Word Count</span>
                 </div>
                 <p className="mt-1 text-lg font-semibold text-[var(--cl-text)]">
                   {delivery_metrics.word_count}
                 </p>
-                <p className="text-[10px] text-[var(--cl-faint)]">Total response words</p>
+                <p className="text-xs text-[var(--cl-muted)]">Total response words</p>
               </div>
 
               <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-3">
                 <div className="flex items-center gap-1.5 text-xs text-[var(--cl-muted)]">
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--cl-success)]" aria-hidden="true" />
                   <span>Clarity Score</span>
                 </div>
-                <p className="mt-1 text-lg font-semibold text-emerald-400">
+                <p className="mt-1 text-lg font-semibold text-[var(--cl-success)]">
                   {delivery_metrics.clarity_score}
                   <span className="text-xs font-normal text-[var(--cl-muted)]">/10</span>
                 </p>
-                <p className="text-[10px] text-[var(--cl-faint)]">Structure & diction</p>
+                <p className="text-xs text-[var(--cl-muted)]">Structure &amp; diction</p>
               </div>
             </div>
           )}
@@ -182,17 +188,17 @@ export default function ModelAnswerModal({
 
           {/* Delta & Missing Nuances */}
           <div className="space-y-3">
-            <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400">
-              <AlertTriangle className="h-4 w-4" />
-              Exact Missing Nuances & Edge Cases
+            <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--cl-warning)]">
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              Exact Missing Nuances &amp; Edge Cases
             </h3>
             <div className="space-y-2">
               {missing_critical_nuances.map((nuance, index) => (
                 <div
                   key={index}
-                  className="flex items-start gap-2.5 rounded-xl border border-amber-500/15 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--cl-text-soft)]"
+                  className="flex items-start gap-2.5 rounded-xl border border-[var(--cl-warning)]/25 bg-[var(--cl-warning-soft)] p-3 text-xs leading-5 text-[var(--cl-text)]"
                 >
-                  <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+                  <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--cl-warning)]" />
                   <span>{nuance}</span>
                 </div>
               ))}
@@ -202,17 +208,17 @@ export default function ModelAnswerModal({
           {/* Demonstrated Strengths */}
           {key_strengths_demonstrated.length > 0 && (
             <div className="space-y-3">
-              <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                <CheckCircle2 className="h-4 w-4" />
+              <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--cl-success)]">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Demonstrated Strengths in Your Answer
               </h3>
               <div className="space-y-2">
                 {key_strengths_demonstrated.map((strength, index) => (
                   <div
                     key={index}
-                    className="flex items-start gap-2.5 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-xs leading-5 text-[var(--cl-text-soft)]"
+                    className="flex items-start gap-2.5 rounded-xl border border-[var(--cl-success)]/25 bg-[var(--cl-success-soft)] p-3 text-xs leading-5 text-[var(--cl-text)]"
                   >
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--cl-success)]" aria-hidden="true" />
                     <span>{strength}</span>
                   </div>
                 ))}
@@ -225,7 +231,7 @@ export default function ModelAnswerModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-5">
           <div>
             {syncMessage ? (
-              <p className="text-xs font-medium text-emerald-400">{syncMessage}</p>
+              <p className="text-xs font-medium text-[var(--cl-success)]">{syncMessage}</p>
             ) : (
               <p className="text-xs text-[var(--cl-muted)]">
                 Push weaknesses directly into your CareerLens personalized learning path.
@@ -238,10 +244,10 @@ export default function ModelAnswerModal({
               type="button"
               onClick={handleSyncRoadmap}
               disabled={syncing || synced}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm transition ${
+              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 synced
-                  ? 'bg-emerald-500 text-white cursor-default'
-                  : 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] hover:opacity-95'
+                  ? 'cursor-default bg-[var(--cl-success)] text-[var(--cl-accent-contrast)]'
+                  : 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] hover:bg-[var(--cl-accent-hover)]'
               }`}
             >
               {synced ? (

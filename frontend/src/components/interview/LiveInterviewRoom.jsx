@@ -80,6 +80,7 @@ export default function LiveInterviewRoom({
   session,
   resumeTitle = '',
   mode = 'practice', // 'practice' | 'proctored'
+  responseFormat = 'voice', // 'text' | 'voice'
   stream = null,
   registeredFace = null,
   onFinish,
@@ -223,24 +224,10 @@ export default function LiveInterviewRoom({
     }
   }, [])
 
-  // Proctoring violation handler
+  // Proctoring violation handler (strictly active in proctored mode only)
   const triggerProctoringViolation = useCallback(
     (violationType, violationLabel) => {
-      if (isDisqualified || interviewComplete) return
-
-      if (mode !== 'proctored') {
-        setProctorFlagsCount((c) => c + 1)
-        void recordProctoringEvent(
-          session?.id,
-          violationType,
-          'low',
-          {
-            timestamp: new Date().toISOString(),
-            question_order: currentQuestion?.question_order || activeQuestionIndex + 1,
-          }
-        )
-        return
-      }
+      if (isDisqualified || interviewComplete || mode !== 'proctored') return
 
       const now = Date.now()
       if (now - lastViolationTimeRef.current < 1200) return
@@ -450,6 +437,10 @@ export default function LiveInterviewRoom({
         return
       }
 
+      if (responseFormat === 'text') {
+        return
+      }
+
       try {
         if (!navigator?.mediaDevices?.getUserMedia) return
         const newStream = await navigator.mediaDevices.getUserMedia({
@@ -489,7 +480,7 @@ export default function LiveInterviewRoom({
         activeStreamRef.current.getTracks().forEach((track) => track.stop())
       }
     }
-  }, [stream])
+  }, [stream, responseFormat])
 
   useEffect(() => {
     if (videoRef.current && activeStream) {
@@ -513,9 +504,9 @@ export default function LiveInterviewRoom({
     answerStartTimeRef.current = Date.now()
   }, [activeQuestionIndex])
 
-  // Proctoring Telemetry Listeners
+  // Proctoring Telemetry Listeners (only active in Proctored Mode; Coaching stays private)
   useEffect(() => {
-    if (!session?.id) return
+    if (!session?.id || mode !== 'proctored') return
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -546,7 +537,7 @@ export default function LiveInterviewRoom({
       window.removeEventListener('blur', handleWindowBlur)
       window.removeEventListener('paste', handlePaste)
     }
-  }, [session?.id, currentQuestion?.question_order, triggerProctoringViolation])
+  }, [session?.id, mode, currentQuestion?.question_order, triggerProctoringViolation])
 
   // Question Reading Animation + Speech Synthesis
   useEffect(() => {
@@ -801,49 +792,49 @@ export default function LiveInterviewRoom({
   // 1. Disqualification State
   if (isDisqualified) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#07090e] p-6 text-slate-100 overflow-y-auto">
-        <div className="max-w-2xl w-full rounded-3xl border border-red-500/40 bg-[#0d111a] p-8 shadow-2xl space-y-6 animate-fade-in">
-          <div className="flex items-center gap-4 border-b border-red-500/20 pb-5">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/15 border border-red-500/30 text-red-500">
-              <ShieldAlert className="h-8 w-8" />
+      <div className="fixed inset-0 z-50 flex min-h-dvh items-center justify-center overflow-y-auto overscroll-contain bg-[var(--cl-bg)] p-6 text-[var(--cl-text)]">
+        <div className="w-full max-w-2xl space-y-6 rounded-3xl border border-[var(--cl-danger)]/40 bg-[var(--cl-surface)] p-8 shadow-[var(--shadow-soft)]">
+          <div className="flex items-center gap-4 border-b border-[var(--cl-border)] pb-5">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] text-[var(--cl-danger)]">
+              <ShieldAlert className="h-8 w-8" aria-hidden="true" />
             </div>
             <div>
-              <span className="rounded-full bg-red-500/20 border border-red-500/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-400 font-mono">
+              <span className="rounded-full border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] px-2.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cl-danger)]">
                 Integrity Violation • Disqualified
               </span>
-              <h2 className="text-xl font-bold text-red-400 mt-1 tracking-tight">
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--cl-danger)]">
                 Live Assessment Terminated
               </h2>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-5 space-y-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-red-400 font-mono">
+          <div className="space-y-2 rounded-2xl border border-[var(--cl-danger)]/30 bg-[var(--cl-danger-soft)] p-5">
+            <h4 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cl-danger)]">
               Disqualification Reason:
             </h4>
-            <p className="text-sm font-medium text-red-200 leading-relaxed">
+            <p className="text-sm font-medium leading-relaxed text-[var(--cl-text)]">
               {disqualificationReason}
             </p>
           </div>
 
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
+            <h4 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
               Recorded Violation Audit Trail:
             </h4>
-            <div className="space-y-2 max-h-60 overflow-y-auto cl-scrollbar">
+            <div className="cl-scrollbar max-h-60 space-y-2 overflow-y-auto overscroll-contain">
               {proctorViolations.map((v, idx) => (
                 <div
                   key={v.id || idx}
-                  className="flex items-center justify-between rounded-xl border border-red-500/20 bg-slate-900/60 px-4 py-2.5 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-[var(--cl-danger)]/25 bg-[var(--cl-surface-soft)] px-4 py-2.5 text-xs"
                 >
-                  <div className="flex items-center gap-2 text-red-300">
-                    <span className="font-mono font-bold text-red-400">#{idx + 1}</span>
-                    <span>{v.type}</span>
-                    <span className="text-[10px] text-slate-400">
+                  <div className="flex items-center gap-2 text-[var(--cl-danger)]">
+                    <span className="font-mono font-bold">#{idx + 1}</span>
+                    <span className="text-[var(--cl-text)]">{v.type}</span>
+                    <span className="text-xs text-[var(--cl-muted)]">
                       (Question {v.questionOrder})
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-400">
+                  <span className="font-mono text-xs text-[var(--cl-muted)]">
                     {v.timestamp}
                   </span>
                 </div>
@@ -851,15 +842,15 @@ export default function LiveInterviewRoom({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-            <span className="text-xs text-slate-500">
+          <div className="flex items-center justify-between border-t border-[var(--cl-border)] pt-4">
+            <span className="text-xs text-[var(--cl-muted)]">
               Security incident has been logged in assessment audit report.
             </span>
             {onExit && (
               <button
                 type="button"
                 onClick={onExit}
-                className="rounded-xl bg-red-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-red-500 transition shadow-lg"
+                className="rounded-xl bg-[var(--cl-danger)] px-5 py-2.5 text-xs font-semibold text-[var(--cl-bg-dark)] transition hover:opacity-90"
               >
                 Exit Assessment
               </button>
@@ -873,48 +864,48 @@ export default function LiveInterviewRoom({
   // 2. Interview Complete State
   if (interviewComplete) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#07090e] p-6 text-slate-100 overflow-y-auto">
-        <div className="max-w-2xl w-full rounded-3xl border border-slate-800 bg-[#0d111a] p-8 text-center shadow-2xl space-y-6 animate-fade-in">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-            <CheckCircle2 className="h-8 w-8" />
+      <div className="fixed inset-0 z-50 flex min-h-dvh items-center justify-center overflow-y-auto overscroll-contain bg-[var(--cl-bg)] p-6 text-[var(--cl-text)]">
+        <div className="w-full max-w-2xl space-y-6 rounded-3xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-8 text-center shadow-[var(--shadow-soft)]">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] text-[var(--cl-success)]">
+            <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
           </div>
 
           <div>
-            <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.2em] text-emerald-400">
+            <span className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--cl-success)]">
               Interview Finished
             </span>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-white">
-              All Questions Completed & Evaluated
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--cl-text)]">
+              All Questions Recorded
             </h2>
-            <p className="mt-2 text-sm text-slate-400">
-              Your responses have been recorded, benchmarked against role rubrics, and stored in your interview portfolio.
+            <p className="mt-2 text-sm text-[var(--cl-muted)]">
+              Your responses are saved. Continue to review evaluated scores, exemplar STAR answers, and skill gaps.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 rounded-2xl border border-slate-800 bg-slate-900/50 p-4 text-xs text-slate-400">
+          <div className="grid grid-cols-3 gap-3 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4 text-xs text-[var(--cl-muted)]">
             <div className="text-center">
-              <span className="block font-semibold text-white text-base">
+              <span className="block text-base font-semibold text-[var(--cl-text)]">
                 {questions.length} / {questions.length}
               </span>
-              <span className="text-[11px]">Questions Answered</span>
+              <span className="text-xs">Questions Answered</span>
             </div>
-            <div className="text-center border-x border-slate-800">
-              <span className="block font-semibold text-white text-base font-mono">
+            <div className="border-x border-[var(--cl-border)] text-center">
+              <span className="block font-mono text-base font-semibold text-[var(--cl-text)]">
                 {formatTimer(elapsedSeconds)}
               </span>
-              <span className="text-[11px]">Total Time</span>
+              <span className="text-xs">Total Time</span>
             </div>
             <div className="text-center">
-              <span className="block font-semibold text-white text-base">
+              <span className="block text-base font-semibold text-[var(--cl-text)]">
                 {proctorFlagsCount === 0 ? '100% Clean' : `${proctorFlagsCount} Flags`}
               </span>
-              <span className="text-[11px]">Integrity Audit</span>
+              <span className="text-xs">Integrity Audit</span>
             </div>
           </div>
 
           {roadmapSynced && (
-            <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-300">
-              Weak competencies &amp; missing repository practices automatically synced to your Learning Roadmap.
+            <div className="rounded-2xl border border-[var(--cl-accent)]/35 bg-[var(--cl-accent-soft)] px-4 py-2.5 text-xs font-medium text-[var(--cl-accent)]">
+              Weak competencies &amp; missing repository practices synced to your Learning Roadmap.
             </div>
           )}
 
@@ -924,7 +915,7 @@ export default function LiveInterviewRoom({
               void exitAppFullscreen()
               onFinish(session.id)
             }}
-            className="w-full rounded-2xl bg-indigo-600 py-3.5 text-xs font-semibold text-white shadow-lg hover:bg-indigo-500 transition"
+            className="w-full rounded-2xl bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
           >
             View Performance Summary, Better Answers &amp; Skill Gaps
           </button>
@@ -933,35 +924,31 @@ export default function LiveInterviewRoom({
     )
   }
 
-  // 3. Immersive Single Fullscreen Chakra AI-Style Stage
+  // 3. Immersive Single Fullscreen Stage (Dynamic viewport + WCAG-AA Ink & Teal tokens)
   return (
-    <div className="fixed inset-0 z-50 h-screen w-screen bg-[#07090e] text-slate-100 flex flex-col overflow-hidden select-none font-sans">
-      {/* Background ambient radial illumination */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(99,102,241,0.12),rgba(255,255,255,0))]" />
-
+    <div className="fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden select-none bg-[var(--cl-bg)] font-sans text-[var(--cl-text)]">
       {/* Top Cockpit Header */}
-      <header className="relative z-10 border-b border-slate-800/80 bg-[#0a0d16]/90 px-4 sm:px-6 py-3 backdrop-blur-xl flex items-center justify-between gap-4">
-        {/* Left: Branding & Session Context */}
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-cyan-500/20 border border-indigo-500/30 text-indigo-400 shrink-0">
-            <Radio className="h-4 w-4 animate-pulse" />
+      <header className="relative z-10 flex items-center justify-between gap-4 border-b border-[var(--cl-border)] bg-[var(--cl-surface)] px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--cl-accent)]/35 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]">
+            <Radio className="h-4 w-4" aria-hidden="true" />
           </div>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-400">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--cl-accent)]">
                 Live AI Interview Room
               </span>
               {resumeTitle && (
-                <span className="truncate max-w-[200px] sm:max-w-xs rounded-md bg-slate-800/80 border border-slate-700/60 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                <span className="hidden max-w-xs truncate rounded-md border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-2 py-0.5 text-xs font-medium text-[var(--cl-text-soft)] sm:inline">
                   {resumeTitle}
                 </span>
               )}
             </div>
-            <h2 className="text-xs font-semibold text-slate-200 truncate flex items-center gap-2">
+            <h2 className="flex items-center gap-2 truncate text-xs font-semibold text-[var(--cl-text)]">
               <span>Question {activeQuestionIndex + 1} of {questions.length}</span>
               {currentQuestion?.target_competency && (
-                <span className="text-slate-400 font-normal hidden md:inline">
+                <span className="hidden font-normal text-[var(--cl-muted)] md:inline">
                   • {currentQuestion.target_competency}
                 </span>
               )}
@@ -969,10 +956,9 @@ export default function LiveInterviewRoom({
           </div>
         </div>
 
-        {/* Center: Stepper & Split Clocks */}
-        <div className="hidden lg:flex items-center gap-3">
-          {/* Question Capsules */}
-          <div className="flex items-center gap-1.5 bg-slate-900/80 border border-slate-800/90 rounded-full px-3 py-1">
+        {/* Center: Stepper & Clocks */}
+        <div className="hidden items-center gap-3 lg:flex">
+          <div className="flex items-center gap-1.5 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-3 py-1">
             {questions.map((q, idx) => {
               const isPast = idx < activeQuestionIndex
               const isCurr = idx === activeQuestionIndex
@@ -981,10 +967,10 @@ export default function LiveInterviewRoom({
                   key={q.id || idx}
                   className={`h-2 rounded-full transition-all duration-300 ${
                     isPast
-                      ? 'w-5 bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.4)]'
+                      ? 'w-5 bg-[var(--cl-success)]'
                       : isCurr
-                      ? 'w-8 bg-gradient-to-r from-indigo-500 to-cyan-400 shadow-[0_0_10px_rgba(99,102,241,0.6)] animate-pulse'
-                      : 'w-2 bg-slate-800'
+                      ? 'w-8 bg-[var(--cl-accent)]'
+                      : 'w-2 bg-[var(--cl-border-strong)]'
                   }`}
                   title={`Question ${idx + 1}`}
                 />
@@ -992,66 +978,67 @@ export default function LiveInterviewRoom({
             })}
           </div>
 
-          {/* Timers */}
-          <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-1 text-xs font-mono text-slate-300 shadow-inner">
-            <Clock className="h-3.5 w-3.5 text-slate-400" />
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-3 py-1 font-mono text-xs text-[var(--cl-text)]">
+            <Clock className="h-3.5 w-3.5 text-[var(--cl-muted)]" aria-hidden="true" />
             <span>Q: {formatTimer(questionElapsedSeconds)}</span>
-            <span className="text-slate-600">|</span>
-            <span className="text-slate-400">Total: {formatTimer(elapsedSeconds)}</span>
+            <span className="text-[var(--cl-border-strong)]">|</span>
+            <span className="text-[var(--cl-muted)]">Total: {formatTimer(elapsedSeconds)}</span>
           </div>
         </div>
 
-        {/* Right: Security Badge & Action Controls */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Proctoring Status Pill */}
+        {/* Right: Mode Pill & Controls */}
+        <div className="flex shrink-0 items-center gap-2">
           {mode === 'proctored' ? (
             <div
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-mono font-medium border shadow-sm transition ${
+              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-xs font-medium ${
                 proctorViolations.length > 0
-                  ? 'border-red-500/40 bg-red-950/30 text-red-400'
-                  : 'border-emerald-500/30 bg-emerald-950/20 text-emerald-400'
+                  ? 'border-[var(--cl-danger)]/40 bg-[var(--cl-danger-soft)] text-[var(--cl-danger)]'
+                  : 'border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] text-[var(--cl-success)]'
               }`}
             >
               {proctorViolations.length > 0 ? (
                 <>
-                  <ShieldAlert className="h-3.5 w-3.5" />
+                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{proctorViolations.length} / 3 Warnings Used</span>
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Verified Clean (0/3 Warnings)</span>
                   <span className="sm:hidden">0/3 Safe</span>
                 </>
               )}
             </div>
           ) : (
-            <span className="rounded-xl bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 text-xs font-mono font-medium text-indigo-300">
-              Coaching Mode
+            <span className="rounded-xl border border-[var(--cl-accent)]/30 bg-[var(--cl-accent-soft)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--cl-accent)]">
+              {responseFormat === 'text' ? 'Typed Practice' : 'Coaching Mode'}
             </span>
           )}
 
-          {/* Fullscreen Button */}
           <button
             type="button"
             onClick={handleToggleFullscreen}
-            className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 p-2 text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
-            title={isFullscreenActive ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            aria-label={isFullscreenActive ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            className="flex items-center gap-1 rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-2 text-xs text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
           >
-            {isFullscreenActive ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+            {isFullscreenActive ? (
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
           </button>
 
-          {/* Scratchpad Trigger */}
           <button
             type="button"
             onClick={() => setScratchpadOpen((o) => !o)}
-            className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-mono border transition ${
+            aria-pressed={scratchpadOpen}
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-xs transition ${
               scratchpadOpen
-                ? 'border-indigo-500 bg-indigo-600 text-white shadow-lg'
-                : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:bg-slate-800'
+                ? 'border-[var(--cl-accent)] bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)]'
+                : 'border-[var(--cl-border)] bg-[var(--cl-surface-soft)] text-[var(--cl-text)] hover:border-[var(--cl-accent)]'
             }`}
           >
-            <Code2 className="h-3.5 w-3.5" />
+            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Scratchpad</span>
           </button>
 
@@ -1059,7 +1046,7 @@ export default function LiveInterviewRoom({
             <button
               type="button"
               onClick={onExit}
-              className="rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition"
+              className="rounded-xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3 py-1.5 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
             >
               Exit Room
             </button>
@@ -1069,60 +1056,58 @@ export default function LiveInterviewRoom({
 
       {/* Submission Feedback Toast Banner */}
       {submissionFeedback && (
-        <div className="relative z-20 mx-auto mt-2 max-w-xl w-full px-4 animate-fade-in">
-          <div className="flex items-center justify-between rounded-2xl border border-emerald-500/40 bg-emerald-950/80 px-4 py-2.5 text-xs text-emerald-300 shadow-xl backdrop-blur-xl">
+        <div role="status" className="relative z-20 mx-auto mt-2 w-full max-w-xl px-4">
+          <div className="flex items-center justify-between rounded-2xl border border-[var(--cl-success)]/40 bg-[var(--cl-success-soft)] px-4 py-2.5 text-xs text-[var(--cl-success)] shadow-sm">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                <strong>Question {submissionFeedback.questionNumber} Accepted!</strong> {submissionFeedback.message}
+                <strong>Question {submissionFeedback.questionNumber} Accepted!</strong>{' '}
+                {submissionFeedback.message}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-emerald-400/80">Next Question...</span>
+            <span className="font-mono text-xs">Next Question...</span>
           </div>
         </div>
       )}
 
-      {/* Main Conversational Stage (Center Focused, HackerRank Chakra AI Inspired) */}
-      <main className="relative z-10 flex-1 overflow-y-auto px-4 py-4 sm:py-6 cl-scrollbar flex flex-col justify-between">
-        <div className="mx-auto max-w-4xl w-full space-y-4">
-          {/* 1. AI Interviewer Card with Dynamic Karaoke Word Reading Animation */}
-          <section className="relative overflow-hidden rounded-3xl border border-slate-800/90 bg-[#0b0e17]/90 p-5 sm:p-7 shadow-2xl backdrop-blur-xl space-y-4">
-            {/* Top metadata & speech visualizer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/60 pb-3">
+      {/* Main Conversational Stage */}
+      <main className="cl-scrollbar relative z-10 flex flex-1 flex-col justify-between overflow-y-auto overscroll-contain px-4 py-4 sm:py-6">
+        <div className="mx-auto w-full max-w-4xl space-y-4">
+          {/* 1. Question Prompt Card */}
+          <section className="relative space-y-4 overflow-hidden rounded-3xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cl-border)] pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shadow-inner">
-                  <Sparkles className="h-3.5 w-3.5" />
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--cl-accent)]/30 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-400">
-                      Chakra AI Examiner
+                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--cl-accent)]">
+                      Interview prompt
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono">
-                      • Question {activeQuestionIndex + 1} of {questions.length}
+                    <span className="font-mono text-xs text-[var(--cl-muted)]">
+                      • {activeQuestionIndex + 1} of {questions.length}
                     </span>
                     {currentQuestion?.is_follow_up && (
-                      <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[9px] font-mono font-semibold uppercase tracking-wider text-amber-300">
+                      <span className="rounded-full border border-[var(--cl-warning)]/40 bg-[var(--cl-warning-soft)] px-2 py-0.5 text-xs font-medium text-[var(--cl-warning)]">
                         Adaptive Escalation
                       </span>
                     )}
                   </div>
-                  <span className="text-xs font-semibold text-slate-200">
+                  <span className="text-xs font-semibold text-[var(--cl-text)]">
                     {currentQuestion?.target_competency || 'System Architecture'}
                   </span>
                 </div>
               </div>
 
-              {/* Audio reading dynamic state indicator & replay */}
               <div className="flex items-center gap-2">
                 {isAiSpeaking ? (
-                  <div className="flex items-center gap-1.5 rounded-full bg-indigo-950/40 border border-indigo-500/30 px-3 py-1 text-[11px] font-mono text-indigo-300">
-                    {/* Animated speech wave bars */}
-                    <div className="flex items-center gap-0.5 h-3">
+                  <div className="flex items-center gap-1.5 rounded-full border border-[var(--cl-accent)]/35 bg-[var(--cl-accent-soft)] px-3 py-1 font-mono text-xs text-[var(--cl-accent)]">
+                    <div className="flex h-3 items-center gap-0.5" aria-hidden="true">
                       {[0.4, 1.0, 0.7, 1.2, 0.5, 0.9].map((scale, i) => (
                         <span
                           key={i}
-                          className="w-1 bg-indigo-400 rounded-full animate-pulse"
+                          className="w-1 animate-pulse rounded-full bg-[var(--cl-accent)]"
                           style={{
                             height: `${Math.max(4, Math.round(12 * scale))}px`,
                             animationDelay: `${i * 120}ms`,
@@ -1136,18 +1121,18 @@ export default function LiveInterviewRoom({
                   <button
                     type="button"
                     onClick={handleReplayQuestion}
-                    className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"
+                    className="flex items-center gap-1.5 rounded-xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
                   >
-                    <Volume2 className="h-3.5 w-3.5 text-indigo-400" />
+                    <Volume2 className="h-3.5 w-3.5 text-[var(--cl-accent)]" aria-hidden="true" />
                     <span>Listen Again</span>
                   </button>
                 )}
               </div>
             </div>
 
-            {/* Question Text with Live Reading Highlight Animation */}
+            {/* Question Heading — primary readable element */}
             <div className="relative">
-              <h3 className="text-base sm:text-lg font-normal leading-relaxed text-slate-100 tracking-wide">
+              <h3 className="text-xl font-semibold leading-snug tracking-tight text-[var(--cl-text)] sm:text-2xl">
                 <span className="sr-only">&quot;{currentQuestion?.question}&quot;</span>
                 <span aria-hidden="true">
                   <span>&quot;</span>
@@ -1158,14 +1143,14 @@ export default function LiveInterviewRoom({
                     return (
                       <span
                         key={idx}
-                        className={`inline-block mr-1.5 transition-all duration-200 ${
+                        className={`mr-1.5 inline-block transition-all duration-150 ${
                           isCurrent
-                            ? 'text-transparent bg-gradient-to-r from-indigo-300 via-cyan-300 to-emerald-300 bg-clip-text font-semibold scale-105 underline decoration-indigo-400 decoration-2 underline-offset-4 drop-shadow-[0_0_12px_rgba(99,102,241,0.5)]'
+                            ? 'font-bold text-[var(--cl-accent)] underline decoration-[var(--cl-accent)] decoration-2 underline-offset-4'
                             : isPast
-                            ? 'text-slate-100 font-medium'
+                            ? 'font-medium text-[var(--cl-text)]'
                             : isAiSpeaking
-                            ? 'text-slate-400/80'
-                            : 'text-slate-100'
+                            ? 'text-[var(--cl-muted)]'
+                            : 'text-[var(--cl-text)]'
                         }`}
                       >
                         {word}
@@ -1177,62 +1162,70 @@ export default function LiveInterviewRoom({
               </h3>
             </div>
 
-            {/* "Show Me Your Own Code" Live GitHub Snippet Card */}
+            {/* Live GitHub Snippet Card with semantic <figure>/<figcaption>/<pre><code> */}
             {currentQuestion?.code_context?.code && (
-              <div
+              <figure
                 data-testid="live-code-context-card"
-                className="rounded-2xl border border-cyan-500/30 bg-[#070b14] overflow-hidden shadow-lg"
+                className="overflow-hidden rounded-2xl border border-[var(--cl-border-strong)] bg-[#0E171A] text-[#EFF6F5] shadow-sm"
+                style={{ colorScheme: 'dark' }}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/80 px-3.5 py-2 text-[11px]">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Code2 className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-                    <span className="font-mono font-semibold text-cyan-300 truncate">
+                <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#162326] px-3.5 py-2 text-xs">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Code2 className="h-3.5 w-3.5 shrink-0 text-[#69D7D0]" aria-hidden="true" />
+                    <span className="truncate font-mono font-semibold text-[#69D7D0]">
                       {currentQuestion.code_context.repo || 'GitHub Repository'}
                     </span>
-                    <span className="text-slate-500">/</span>
-                    <span className="font-mono text-slate-200 truncate">
+                    <span className="text-[#849D9F]">/</span>
+                    <span className="truncate font-mono text-[#EFF6F5]">
                       {currentQuestion.code_context.file_path}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
+                  <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs">
                     {currentQuestion.code_context.language && (
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 uppercase text-slate-300">
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 uppercase text-[#D3E3E2]">
                         {currentQuestion.code_context.language}
                       </span>
                     )}
-                    <span className="rounded bg-cyan-500/15 border border-cyan-500/30 px-1.5 py-0.5 text-cyan-300">
+                    <span className="rounded border border-[#69D7D0]/35 bg-[#69D7D0]/15 px-1.5 py-0.5 text-[#69D7D0]">
                       L{currentQuestion.code_context.start_line || 1}–{currentQuestion.code_context.end_line || 20}
                     </span>
-                    <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-slate-400">
+                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[#AEC3C3]">
                       Read-Only
                     </span>
                   </div>
-                </div>
-                <pre className="max-h-56 overflow-auto p-3 text-[11px] leading-relaxed font-mono text-slate-200 cl-scrollbar select-text">
-                  {String(currentQuestion.code_context.code)
-                    .split('\n')
-                    .map((lineText, idx) => (
-                      <div key={idx} className="flex gap-3">
-                        <span className="w-7 shrink-0 select-none text-right text-slate-600">
-                          {(currentQuestion.code_context.start_line || 1) + idx}
-                        </span>
-                        <span className="whitespace-pre">{lineText}</span>
-                      </div>
-                    ))}
+                </figcaption>
+                <pre
+                  role="region"
+                  aria-label={`${currentQuestion.code_context.file_path || 'Code'} snippet`}
+                  tabIndex={0}
+                  className="cl-scrollbar max-h-56 overflow-auto p-3 font-mono text-xs leading-relaxed text-[#EFF6F5] select-text"
+                >
+                  <code>
+                    {String(currentQuestion.code_context.code)
+                      .split('\n')
+                      .map((lineText, idx) => (
+                        <div key={idx} className="flex gap-3">
+                          <span className="w-7 shrink-0 select-none text-right text-[#849D9F]">
+                            {(currentQuestion.code_context.start_line || 1) + idx}
+                          </span>
+                          <span className="whitespace-pre">{lineText}</span>
+                        </div>
+                      ))}
+                  </code>
                 </pre>
                 {currentQuestion.code_context.focus_hint && (
-                  <div className="border-t border-slate-800/70 bg-slate-900/40 px-3.5 py-1.5 text-[11px] text-slate-400">
+                  <div className="border-t border-white/10 bg-[#131F22] px-3.5 py-1.5 text-xs text-[#AEC3C3]">
                     {currentQuestion.code_context.focus_hint}
                   </div>
                 )}
-              </div>
+              </figure>
             )}
 
             {/* Assessment Focus & Resume Evidence */}
             <div className="space-y-2 pt-1">
               {currentQuestion?.assessment_objective && (
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  <strong className="text-slate-300 font-mono text-[10px] uppercase tracking-wider block mb-0.5">
+                <p className="text-xs leading-relaxed text-[var(--cl-muted)]">
+                  <strong className="mb-0.5 block font-mono text-xs uppercase tracking-wider text-[var(--cl-text)]">
                     Assessment Focus:
                   </strong>
                   {currentQuestion.assessment_objective}
@@ -1240,21 +1233,27 @@ export default function LiveInterviewRoom({
               )}
 
               {currentQuestion?.supporting_resume_evidence && (
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3 text-xs text-slate-300 transition">
-                  <div
-                    className="flex items-center justify-between cursor-pointer"
+                <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-3 text-xs text-[var(--cl-text-soft)]">
+                  <button
+                    type="button"
                     onClick={() => setEvidenceExpanded((v) => !v)}
+                    aria-expanded={evidenceExpanded}
+                    className="flex w-full items-center justify-between text-left"
                   >
-                    <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-indigo-300 font-semibold">
-                      <FileText className="h-3.5 w-3.5" />
+                    <span className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cl-accent)]">
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                       Grounded In Your Resume
                     </span>
-                    <button type="button" className="text-slate-400 hover:text-white">
-                      {evidenceExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-                  </div>
+                    <span className="text-[var(--cl-muted)]">
+                      {evidenceExpanded ? (
+                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
                   {evidenceExpanded && (
-                    <p className="mt-1.5 text-xs text-slate-300 leading-snug">
+                    <p className="mt-1.5 text-xs leading-snug text-[var(--cl-text)]">
                       {currentQuestion.supporting_resume_evidence}
                     </p>
                   )}
@@ -1263,32 +1262,30 @@ export default function LiveInterviewRoom({
             </div>
           </section>
 
-          {/* 2. Candidate Dialogue & Response Terminal */}
-          <section className="rounded-3xl border border-slate-800/90 bg-[#0b0e17]/90 p-5 sm:p-6 shadow-2xl backdrop-blur-xl space-y-3.5">
-            {/* Header: Response Status & Dictation Controls */}
+          {/* 2. Candidate Response Terminal */}
+          <section className="space-y-3.5 rounded-3xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-200">
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cl-text)]">
                   Candidate Response
                 </span>
 
-                {/* Voice Status Indicator Pill */}
                 <div
-                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                     isCandidateSpeaking
-                      ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-400'
+                      ? 'border-[var(--cl-success)]/40 bg-[var(--cl-success-soft)] text-[var(--cl-success)]'
                       : isListening
-                      ? 'border-amber-500/40 bg-amber-950/30 text-amber-300'
-                      : 'border-slate-800 bg-slate-900/60 text-slate-400'
+                      ? 'border-[var(--cl-warning)]/40 bg-[var(--cl-warning-soft)] text-[var(--cl-warning)]'
+                      : 'border-[var(--cl-border)] bg-[var(--cl-surface-soft)] text-[var(--cl-muted)]'
                   }`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
                       isCandidateSpeaking
-                        ? 'bg-emerald-400 animate-pulse'
+                        ? 'animate-pulse bg-[var(--cl-success)]'
                         : isListening
-                        ? 'bg-amber-400'
-                        : 'bg-slate-500'
+                        ? 'bg-[var(--cl-warning)]'
+                        : 'bg-[var(--cl-faint)]'
                     }`}
                   />
                   <span>
@@ -1296,6 +1293,8 @@ export default function LiveInterviewRoom({
                       ? 'Hearing Your Voice (Speaking)'
                       : isListening
                       ? 'Mic Active • Dictate or Type'
+                      : responseFormat === 'text'
+                      ? 'Typed Answer Mode'
                       : 'Microphone paused'}
                   </span>
                 </div>
@@ -1306,20 +1305,20 @@ export default function LiveInterviewRoom({
                 <button
                   type="button"
                   onClick={isListening ? stopListening : startListening}
-                  className={`flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-medium border transition ${
+                  className={`flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium transition ${
                     isListening
-                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                      ? 'border-[var(--cl-warning)]/45 bg-[var(--cl-warning-soft)] text-[var(--cl-warning)]'
+                      : 'border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] text-[var(--cl-text)] hover:border-[var(--cl-accent)]'
                   }`}
                 >
                   {isListening ? (
                     <>
-                      <MicOff className="h-3 w-3" />
+                      <MicOff className="h-3 w-3" aria-hidden="true" />
                       Pause Mic
                     </>
                   ) : (
                     <>
-                      <Mic className="h-3 w-3 text-emerald-400" />
+                      <Mic className="h-3 w-3 text-[var(--cl-success)]" aria-hidden="true" />
                       Start Mic
                     </>
                   )}
@@ -1328,10 +1327,10 @@ export default function LiveInterviewRoom({
                 <button
                   type="button"
                   onClick={handleClearAnswer}
-                  className="flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  className="flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs text-[var(--cl-muted)] transition hover:bg-[var(--cl-surface-soft)] hover:text-[var(--cl-text)]"
                   title="Clear Answer"
                 >
-                  <RotateCcw className="h-3 w-3" />
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   Clear
                 </button>
               </div>
@@ -1339,41 +1338,48 @@ export default function LiveInterviewRoom({
 
             {/* Answer Textarea with Live Streaming Sync */}
             <div className="relative">
+              <label htmlFor="candidate-answer-input" className="sr-only">
+                Your interview answer
+              </label>
               <textarea
+                id="candidate-answer-input"
                 value={displayedAnswer}
                 onChange={(e) => setCandidateAnswer(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Speak clearly into your microphone, or type and edit your answer directly here..."
                 rows={5}
-                className="w-full resize-y rounded-2xl border border-slate-800 bg-slate-950/80 p-4 text-xs sm:text-sm leading-relaxed text-slate-100 placeholder:text-slate-600 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40 focus:outline-none transition shadow-inner font-sans cl-scrollbar"
+                className="cl-scrollbar w-full resize-y rounded-2xl border border-[var(--cl-input-border)] bg-[var(--cl-input-bg)] p-4 font-sans text-sm leading-relaxed text-[var(--cl-text)] placeholder:text-[var(--cl-faint)] focus:border-[var(--cl-accent)]"
               />
 
               {/* Real-time Voice Stream Preview Ribbon */}
               {interimTranscript && isListening && (
-                <div className="mt-1 flex items-center gap-2 rounded-xl border border-dashed border-emerald-500/40 bg-emerald-950/30 px-3.5 py-2 text-xs text-emerald-300 italic animate-pulse">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
-                  <span className="font-semibold text-emerald-400 not-italic font-mono text-[11px]">
+                <div className="mt-1 flex items-center gap-2 rounded-xl border border-dashed border-[var(--cl-success)]/45 bg-[var(--cl-success-soft)] px-3.5 py-2 text-xs italic text-[var(--cl-success)]">
+                  <span className="h-2 w-2 shrink-0 animate-ping rounded-full bg-[var(--cl-success)]" />
+                  <span className="font-mono text-xs font-semibold not-italic">
                     Live Voice Stream:
                   </span>
-                  <span className="truncate">"{interimTranscript}"</span>
+                  <span className="truncate">&quot;{interimTranscript}&quot;</span>
                 </div>
               )}
             </div>
 
             {/* Submission Error Banner */}
             {submitError && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-400">
-                <AlertCircle className="h-4 w-4 shrink-0" />
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] p-3 text-xs text-[var(--cl-danger)]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{submitError}</span>
               </div>
             )}
 
             {/* Dialogue Action Footer */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
-                <span className="font-semibold text-slate-300">{wordCount} words</span>
-                <span className="text-slate-600">•</span>
-                <span className="hidden sm:inline-block text-slate-400 text-[11px]">
+              <div className="flex items-center gap-3 font-mono text-xs text-[var(--cl-muted)]">
+                <span className="font-semibold text-[var(--cl-text)]">{wordCount} words</span>
+                <span className="text-[var(--cl-border-strong)]">•</span>
+                <span className="hidden text-xs text-[var(--cl-muted)] sm:inline-block">
                   STAR Method: Situation, Task, Action, Result
                 </span>
               </div>
@@ -1383,16 +1389,16 @@ export default function LiveInterviewRoom({
                   type="button"
                   disabled={submitting}
                   onClick={handleSubmitAnswer}
-                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-6 py-2.5 text-xs font-semibold text-white shadow-xl shadow-indigo-500/20 hover:from-indigo-500 hover:to-indigo-400 disabled:opacity-50 transition"
+                  className="flex items-center gap-2 rounded-xl bg-[var(--cl-accent)] px-6 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Evaluating & Saving...
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      Evaluating &amp; Saving...
                     </>
                   ) : (
                     <>
-                      <Send className="h-3.5 w-3.5" />
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
                       Submit Answer
                     </>
                   )}
@@ -1403,229 +1409,230 @@ export default function LiveInterviewRoom({
 
           {/* Slide-out Technical Scratchpad */}
           {scratchpadOpen && (
-            <section className="rounded-3xl border border-slate-800 bg-[#0b0e17]/95 p-4 shadow-2xl backdrop-blur-xl space-y-2 animate-fade-in">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-mono font-semibold uppercase tracking-wider text-indigo-400">
-                  Candidate Scratchpad & Code Workspace
-                </span>
-                <span className="text-[10px]">Notes are submitted with your answer</span>
+            <section className="space-y-2 rounded-3xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-4 shadow-[var(--shadow-soft)]">
+              <div className="flex items-center justify-between text-xs text-[var(--cl-muted)]">
+                <label
+                  htmlFor="scratchpad-notes-input"
+                  className="font-mono font-semibold uppercase tracking-wider text-[var(--cl-accent)]"
+                >
+                  Candidate Scratchpad &amp; Code Workspace
+                </label>
+                <span className="text-xs">Notes are submitted with your answer</span>
               </div>
               <textarea
+                id="scratchpad-notes-input"
                 value={scratchpadText}
                 onChange={(e) => setScratchpadText(e.target.value)}
                 placeholder="Write code snippets, architectural trade-offs, or algorithm outlines here..."
                 rows={4}
-                className="w-full font-mono text-xs rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none cl-scrollbar"
+                className="cl-scrollbar w-full rounded-xl border border-[var(--cl-input-border)] bg-[var(--cl-input-bg)] p-3 font-mono text-xs text-[var(--cl-text)] placeholder:text-[var(--cl-faint)] focus:border-[var(--cl-accent)]"
               />
             </section>
           )}
         </div>
       </main>
 
-      {/* 4. Floating Picture-in-Picture Studio Camera Monitor (Bottom-Right or Bottom-Left) */}
-      <aside
-        className={`fixed z-40 transition-all duration-300 ${
-          cameraPosition === 'bottom-left' ? 'bottom-5 left-5' : 'bottom-5 right-5'
-        } w-64 sm:w-72 md:w-80 aspect-video rounded-2xl border border-slate-700/80 bg-slate-950/95 shadow-2xl backdrop-blur-2xl overflow-hidden`}
-        aria-label="Candidate Camera Feed"
-      >
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          className={`h-full w-full object-cover scale-x-[-1] transition-opacity duration-300 ${
-            isCameraOn ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-
-        {/* Camera Off Placeholder */}
-        {!isCameraOn && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 bg-slate-950">
-            <VideoOff className="h-8 w-8 mb-1 opacity-50" />
-            <span className="text-xs font-medium">Camera Feed Paused</span>
-          </div>
-        )}
-
-        {/* Reticle Guide */}
-        {isCameraOn && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div
-              className={`relative h-32 w-28 rounded-2xl border transition-all duration-300 ${
-                faceCount > 1
-                  ? 'border-red-500 bg-red-500/10 shadow-[0_0_20px_rgba(239,68,68,0.5)] animate-pulse'
-                  : isFaceAligned && faceCount === 1
-                  ? 'border-emerald-400/40'
-                  : 'border-white/15'
-              }`}
-            >
-              <span className={`absolute -top-1 -left-1 h-2.5 w-2.5 border-t-2 border-l-2 ${faceCount > 1 ? 'border-red-500' : 'border-emerald-400'}`} />
-              <span className={`absolute -top-1 -right-1 h-2.5 w-2.5 border-t-2 border-r-2 ${faceCount > 1 ? 'border-red-500' : 'border-emerald-400'}`} />
-              <span className={`absolute -bottom-1 -left-1 h-2.5 w-2.5 border-b-2 border-l-2 ${faceCount > 1 ? 'border-red-500' : 'border-emerald-400'}`} />
-              <span className={`absolute -bottom-1 -right-1 h-2.5 w-2.5 border-b-2 border-r-2 ${faceCount > 1 ? 'border-red-500' : 'border-emerald-400'}`} />
-            </div>
-          </div>
-        )}
-
-        {/* Top-Left: Camera Broadcast & Face Verification Pill */}
-        <div className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-black/85 px-2.5 py-0.5 text-[10px] backdrop-blur-md border border-white/10 shadow-lg">
-          {registeredFace?.snapshotUrl && (
-            <img
-              src={registeredFace.snapshotUrl}
-              alt="Candidate"
-              className="h-3.5 w-3.5 rounded-full object-cover border border-emerald-400"
-            />
-          )}
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              !isCameraOn
-                ? 'bg-slate-500'
-                : faceCount > 1
-                ? 'bg-red-500 animate-pulse'
-                : faceCount === 1
-                ? 'bg-emerald-400'
-                : 'bg-amber-400'
+      {/* 4. Floating Picture-in-Picture Studio Camera Monitor */}
+      {(responseFormat !== 'text' || isCameraOn) && (
+        <aside
+          className={`fixed z-40 transition-all duration-300 ${
+            cameraPosition === 'bottom-left' ? 'bottom-5 left-5' : 'bottom-5 right-5'
+          } aspect-video w-64 overflow-hidden rounded-2xl border border-[var(--cl-border-strong)] bg-[#0E171A] shadow-2xl sm:w-72 md:w-80`}
+          aria-label="Candidate Camera Feed"
+        >
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`h-full w-full scale-x-[-1] object-cover transition-opacity duration-300 ${
+              isCameraOn ? 'opacity-100' : 'opacity-0'
             }`}
           />
-          <span
-            className={`font-mono text-[9px] ${
-              faceCount > 1
-                ? 'text-red-400 font-bold'
+
+          {!isCameraOn && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0E171A] text-[#AEC3C3]">
+              <VideoOff className="mb-1 h-8 w-8 opacity-60" aria-hidden="true" />
+              <span className="text-xs font-medium">Camera Feed Paused</span>
+            </div>
+          )}
+
+          {isCameraOn && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div
+                className={`relative h-32 w-28 rounded-2xl border transition-all duration-300 ${
+                  faceCount > 1
+                    ? 'animate-pulse border-[#FF9CAB] bg-[#FF9CAB]/15'
+                    : isFaceAligned && faceCount === 1
+                    ? 'border-[#78DFB1]/60'
+                    : 'border-white/20'
+                }`}
+              >
+                <span className={`absolute -top-1 -left-1 h-2.5 w-2.5 border-t-2 border-l-2 ${faceCount > 1 ? 'border-[#FF9CAB]' : 'border-[#78DFB1]'}`} />
+                <span className={`absolute -top-1 -right-1 h-2.5 w-2.5 border-t-2 border-r-2 ${faceCount > 1 ? 'border-[#FF9CAB]' : 'border-[#78DFB1]'}`} />
+                <span className={`absolute -bottom-1 -left-1 h-2.5 w-2.5 border-b-2 border-l-2 ${faceCount > 1 ? 'border-[#FF9CAB]' : 'border-[#78DFB1]'}`} />
+                <span className={`absolute -bottom-1 -right-1 h-2.5 w-2.5 border-b-2 border-r-2 ${faceCount > 1 ? 'border-[#FF9CAB]' : 'border-[#78DFB1]'}`} />
+              </div>
+            </div>
+          )}
+
+          <div className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0E171A]/85 px-2.5 py-0.5 text-xs text-[#EFF6F5] backdrop-blur-md">
+            {registeredFace?.snapshotUrl && (
+              <img
+                src={registeredFace.snapshotUrl}
+                alt="Candidate"
+                className="h-3.5 w-3.5 rounded-full border border-[#78DFB1] object-cover"
+              />
+            )}
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                !isCameraOn
+                  ? 'bg-[#849D9F]'
+                  : faceCount > 1
+                  ? 'animate-pulse bg-[#FF9CAB]'
+                  : faceCount === 1
+                  ? 'bg-[#78DFB1]'
+                  : 'bg-[#FFD087]'
+              }`}
+            />
+            <span className="font-mono text-xs">
+              {!isCameraOn
+                ? 'Paused'
+                : faceCount > 1
+                ? `ALERT: Multiple Faces (${faceCount})`
                 : faceCount === 1
-                ? 'text-emerald-300'
-                : 'text-slate-300'
-            }`}
-          >
-            {!isCameraOn
-              ? 'Paused'
-              : faceCount > 1
-              ? `ALERT: Multiple Faces (${faceCount})`
-              : faceCount === 1
-              ? (registeredFace ? 'Candidate Verified' : '1 Face Verified')
-              : 'Face Out of View'}
-          </span>
-        </div>
-
-        {/* Prominent Multi-Face Alert Overlay Bar */}
-        {isCameraOn && faceCount > 1 && (
-          <div className="absolute top-9 left-2 right-2 rounded-xl border border-red-500/50 bg-red-600/95 p-1.5 text-center text-[10px] font-bold text-white shadow-2xl backdrop-blur-md animate-pulse">
-            ⚠️ INTEGRITY ALERT: Multiple Faces Detected in Camera Frame! Ensure only the candidate is present.
-          </div>
-        )}
-
-        {/* Top-Right: Camera Mirror Controls & Position Swap */}
-        <div className="absolute top-2 right-2 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setCameraPosition((p) => (p === 'bottom-right' ? 'bottom-left' : 'bottom-right'))}
-            className="rounded-full p-1.5 backdrop-blur-md border border-white/15 bg-black/60 text-slate-300 hover:text-white hover:bg-black/90 transition"
-            title={cameraPosition === 'bottom-right' ? 'Dock Camera Bottom-Left' : 'Dock Camera Bottom-Right'}
-          >
-            <ArrowLeftRight className="h-3 w-3" />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleMic}
-            className={`rounded-full p-1.5 backdrop-blur-md border transition ${
-              isMicOn
-                ? 'border-white/15 bg-black/60 text-white hover:bg-black/90'
-                : 'border-red-500/50 bg-red-500 text-white'
-            }`}
-            title={isMicOn ? 'Mute Microphone' : 'Unmute Microphone'}
-          >
-            {isMicOn ? <Mic className="h-3 w-3" /> : <MicOff className="h-3 w-3" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleCamera}
-            className={`rounded-full p-1.5 backdrop-blur-md border transition ${
-              isCameraOn
-                ? 'border-white/15 bg-black/60 text-white hover:bg-black/90'
-                : 'border-red-500/50 bg-red-500 text-white'
-            }`}
-            title={isCameraOn ? 'Turn Off Camera' : 'Turn On Camera'}
-          >
-            {isCameraOn ? <Video className="h-3 w-3" /> : <VideoOff className="h-3 w-3" />}
-          </button>
-        </div>
-
-        {/* Bottom-Left: Calibrated Audio VU Meter */}
-        <div className="absolute bottom-2 left-2 flex items-center gap-2 rounded-full bg-black/85 px-2.5 py-0.5 text-xs backdrop-blur-md border border-white/10 shadow-lg">
-          <Mic className={`h-3 w-3 shrink-0 ${isCandidateSpeaking ? 'text-emerald-400' : 'text-slate-400'}`} />
-
-          <div className="flex items-center gap-0.5 h-2.5 w-12">
-            {[0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4].map((mult, i) => {
-              const threshold = (i + 1) * 14
-              const isActive = audioLevel >= threshold
-              return (
-                <span
-                  key={i}
-                  className={`w-0.5 rounded-sm transition-all duration-75 ${
-                    isActive
-                      ? i >= 5
-                        ? 'bg-red-400 h-2.5'
-                        : i >= 3
-                        ? 'bg-amber-400 h-2'
-                        : 'bg-emerald-400 h-1.5'
-                      : 'bg-slate-700/60 h-1'
-                  }`}
-                />
-              )
-            })}
+                ? (registeredFace ? 'Candidate Verified' : '1 Face Verified')
+                : 'Face Out of View'}
+            </span>
           </div>
 
-          <span className="text-[9px] font-mono text-slate-300 min-w-[24px]">
-            {audioLevel}%
-          </span>
-        </div>
-      </aside>
+          {isCameraOn && faceCount > 1 && (
+            <div className="absolute top-9 right-2 left-2 animate-pulse rounded-xl border border-[#FF9CAB]/50 bg-[#A32B40] p-1.5 text-center text-xs font-bold text-white shadow-lg">
+              ⚠️ INTEGRITY ALERT: Multiple Faces Detected in Camera Frame! Ensure only the candidate is present.
+            </div>
+          )}
+
+          <div className="absolute top-2 right-2 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                setCameraPosition((p) => (p === 'bottom-right' ? 'bottom-left' : 'bottom-right'))
+              }
+              aria-label={cameraPosition === 'bottom-right' ? 'Dock Camera Bottom-Left' : 'Dock Camera Bottom-Right'}
+              className="rounded-full border border-white/15 bg-[#0E171A]/75 p-1.5 text-[#D3E3E2] transition hover:text-white"
+            >
+              <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleMic}
+              aria-label={isMicOn ? 'Mute Microphone' : 'Unmute Microphone'}
+              className={`rounded-full border p-1.5 transition ${
+                isMicOn
+                  ? 'border-white/15 bg-[#0E171A]/75 text-white'
+                  : 'border-[#FF9CAB] bg-[#A32B40] text-white'
+              }`}
+            >
+              {isMicOn ? <Mic className="h-3 w-3" aria-hidden="true" /> : <MicOff className="h-3 w-3" aria-hidden="true" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleCamera}
+              aria-label={isCameraOn ? 'Turn Off Camera' : 'Turn On Camera'}
+              className={`rounded-full border p-1.5 transition ${
+                isCameraOn
+                  ? 'border-white/15 bg-[#0E171A]/75 text-white'
+                  : 'border-[#FF9CAB] bg-[#A32B40] text-white'
+              }`}
+            >
+              {isCameraOn ? <Video className="h-3 w-3" aria-hidden="true" /> : <VideoOff className="h-3 w-3" aria-hidden="true" />}
+            </button>
+          </div>
+
+          <div className="absolute bottom-2 left-2 flex items-center gap-2 rounded-full border border-white/15 bg-[#0E171A]/85 px-2.5 py-0.5 text-xs text-[#EFF6F5] backdrop-blur-md">
+            <Mic
+              className={`h-3 w-3 shrink-0 ${isCandidateSpeaking ? 'text-[#78DFB1]' : 'text-[#AEC3C3]'}`}
+              aria-hidden="true"
+            />
+
+            <div className="flex h-2.5 w-12 items-center gap-0.5" aria-hidden="true">
+              {[0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4].map((_, i) => {
+                const threshold = (i + 1) * 14
+                const isActive = audioLevel >= threshold
+                return (
+                  <span
+                    key={i}
+                    className={`w-0.5 rounded-sm transition-all duration-75 ${
+                      isActive
+                        ? i >= 5
+                          ? 'h-2.5 bg-[#FF9CAB]'
+                          : i >= 3
+                          ? 'h-2 bg-[#FFD087]'
+                          : 'h-1.5 bg-[#78DFB1]'
+                        : 'h-1 bg-white/25'
+                    }`}
+                  />
+                )
+              })}
+            </div>
+
+            <span className="min-w-[28px] font-mono text-xs text-[#D3E3E2]">
+              {audioLevel}%
+            </span>
+          </div>
+        </aside>
+      )}
 
       {/* Integrity Violation Warning Modal */}
       {activeWarning && !isDisqualified && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-fade-in"
+          aria-labelledby="proctor-warning-heading"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
         >
-          <div className="max-w-lg w-full rounded-3xl border border-amber-500/40 bg-[#0d111a] p-6 shadow-2xl space-y-4 text-slate-100">
+          <div className="w-full max-w-lg space-y-4 rounded-3xl border border-[var(--cl-warning)]/45 bg-[var(--cl-surface)] p-6 text-[var(--cl-text)] shadow-2xl">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 shrink-0">
-                <AlertTriangle className="h-6 w-6" />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--cl-warning)]/40 bg-[var(--cl-warning-soft)] text-[var(--cl-warning)]">
+                <AlertTriangle className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
-                <span className="rounded-full bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400">
+                <span className="rounded-full border border-[var(--cl-warning)]/40 bg-[var(--cl-warning-soft)] px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--cl-warning)]">
                   Proctor Warning {activeWarning.count} of 3
                 </span>
-                <h3 className="text-base font-bold text-white mt-0.5">
+                <h3
+                  id="proctor-warning-heading"
+                  className="mt-1 text-base font-bold text-[var(--cl-text)]"
+                >
                   Proctored Environment Alert
                 </h3>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-amber-400">
+            <div className="space-y-1.5 rounded-2xl border border-[var(--cl-warning)]/35 bg-[var(--cl-warning-soft)] p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-[var(--cl-warning)]">
                 <span>Detected: {activeWarning.type}</span>
-                <span className="font-mono text-[10px] text-amber-500">{activeWarning.timestamp}</span>
+                <span className="font-mono text-xs">{activeWarning.timestamp}</span>
               </div>
-              <p className="text-xs text-amber-200/90 leading-relaxed">
+              <p className="text-xs leading-relaxed text-[var(--cl-text)]">
                 {activeWarning.message}
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-[11px] text-slate-400 leading-relaxed">
-              <span className="font-mono font-semibold text-amber-400 block mb-0.5">
+            <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-3 text-xs leading-relaxed text-[var(--cl-muted)]">
+              <span className="mb-0.5 block font-mono font-semibold text-[var(--cl-warning)]">
                 Rule Reminder:
               </span>
-              Full focus is required on this window. Tab switches, window minimization, or launching external tools are counted as violations. Exceeding 3 warnings triggers immediate disqualification and ejection from the interview.
+              Full focus is required on this window. Tab switches, window minimization, or launching external tools are counted as violations. Exceeding 3 warnings triggers disqualification.
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="flex justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setActiveWarning(null)}
-                className="w-full sm:w-auto rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-semibold text-black hover:bg-amber-400 transition shadow-lg"
+                className="w-full rounded-xl bg-[var(--cl-accent)] px-5 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] sm:w-auto"
               >
                 I Understand — Return to Interview
               </button>
@@ -1639,36 +1646,40 @@ export default function LiveInterviewRoom({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-fade-in"
+          aria-labelledby="fullscreen-lockdown-heading"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
         >
-          <div className="max-w-md w-full rounded-3xl border border-red-500/50 bg-[#0d111a] p-6 shadow-2xl space-y-4 text-slate-100 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/20 border border-red-500/40 text-red-400">
-              <Lock className="h-7 w-7" />
+          <div className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--cl-danger)]/50 bg-[var(--cl-surface)] p-6 text-center text-[var(--cl-text)] shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--cl-danger)]/40 bg-[var(--cl-danger-soft)] text-[var(--cl-danger)]">
+              <Lock className="h-7 w-7" aria-hidden="true" />
             </div>
 
             <div>
-              <span className="rounded-full bg-red-500/20 border border-red-500/40 px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-red-400">
+              <span className="rounded-full border border-[var(--cl-danger)]/40 bg-[var(--cl-danger-soft)] px-2.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--cl-danger)]">
                 Security Lockdown Required
               </span>
-              <h3 className="text-lg font-bold text-white mt-1.5 tracking-tight">
+              <h3
+                id="fullscreen-lockdown-heading"
+                className="mt-1.5 text-lg font-bold tracking-tight text-[var(--cl-text)]"
+              >
                 Fullscreen Mode Required
               </h3>
-              <p className="text-xs text-slate-300 mt-2 leading-relaxed">
+              <p className="mt-2 text-xs leading-relaxed text-[var(--cl-muted)]">
                 Proctored examinations mandate fullscreen mode throughout the test. Exiting fullscreen, minimizing, or shortening the browser window is logged as a security violation.
               </p>
             </div>
 
-            <div className="rounded-xl border border-red-500/25 bg-red-950/20 p-3 text-xs text-red-300 font-mono">
+            <div className="rounded-xl border border-[var(--cl-danger)]/30 bg-[var(--cl-danger-soft)] p-3 font-mono text-xs text-[var(--cl-danger)]">
               Display Lockdown Enforcement Active
             </div>
 
             <button
               type="button"
               onClick={handleReenterFullscreen}
-              className="w-full rounded-xl bg-red-600 py-3 text-xs font-semibold text-white hover:bg-red-500 shadow-xl transition flex items-center justify-center gap-2"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--cl-danger)] py-3 text-xs font-semibold text-[var(--cl-bg-dark)] transition hover:opacity-90"
             >
-              <Maximize2 className="h-4 w-4" />
-              <span>Enter Fullscreen & Resume</span>
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+              <span>Enter Fullscreen &amp; Resume</span>
             </button>
           </div>
         </div>

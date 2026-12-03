@@ -18,7 +18,7 @@ import ResumeUpload from './ResumeUpload'
 import SkillGroup from './SkillGroup'
 
 function sortResumesNewestFirst(resumes) {
-  return [...resumes].sort((first, second) => {
+  return resumes.toSorted((first, second) => {
     const firstTime = new Date(
       first.created_at || 0,
     ).getTime()
@@ -210,7 +210,7 @@ function getVisibleSectionViews(sectionViews) {
   )
 }
 
-function ResumeWorkspace() {
+function ResumeWorkspace({ onNavigateToRoles }) {
   const [resumes, setResumes] = useState([])
   const [analysis, setAnalysis] = useState(null)
   const [selectedFile, setSelectedFile] = useState(null)
@@ -219,11 +219,15 @@ function ResumeWorkspace() {
   const [isUploading, setIsUploading] = useState(false)
 
   const [loadError, setLoadError] = useState('')
-  const [analysisError, setAnalysisError] =
-    useState('')
+  const [analysisError, setAnalysisError] = useState('')
   const [uploadError, setUploadError] = useState('')
-  const [uploadMessage, setUploadMessage] =
-    useState('')
+  const [uploadMessage, setUploadMessage] = useState('')
+
+  const [confirmedSkillSet, setConfirmedSkillSet] = useState({})
+  const [customSkills, setCustomSkills] = useState([])
+  const [newSkillDraft, setNewSkillDraft] = useState('')
+  const [fallbackPasteText, setFallbackPasteText] = useState('')
+  const [showReplaceUpload, setShowReplaceUpload] = useState(false)
 
   const currentResume = useMemo(() => {
     return sortResumesNewestFirst(resumes)[0] || null
@@ -287,6 +291,53 @@ function ResumeWorkspace() {
     visibleSectionViews,
     skillGroups,
   ])
+
+  const extractedSkillsList = useMemo(
+    () => Array.from(new Set([...Object.values(skillGroups).flat(), ...customSkills])),
+    [skillGroups, customSkills],
+  )
+
+  const evidenceRows = useMemo(() => {
+    return visibleSectionViews
+      .slice(0, 3)
+      .map(({ section, items }) => {
+        const firstEntry = items?.[0]
+        const rawPassage =
+          firstEntry?.raw_text ||
+          firstEntry?.content?.join(' ') ||
+          section.raw_content?.join(' ') ||
+          ''
+        return {
+          title: section.title || section.canonical_type,
+          passage: rawPassage.slice(0, 220),
+          factCount: Array.isArray(items) ? items.length : 0,
+        }
+      })
+      .filter((row) => row.passage)
+  }, [visibleSectionViews])
+
+  const isExtractionUncertain =
+    Boolean(analysisError) ||
+    !structuredResume ||
+    (extractedSkillsList.length === 0 && visibleSectionViews.length === 0)
+
+  const handleAddCustomSkill = (event) => {
+    event.preventDefault()
+    const trimmed = newSkillDraft.trim()
+    if (!trimmed) return
+    if (!extractedSkillsList.some((item) => item.toLowerCase() === trimmed.toLowerCase())) {
+      setCustomSkills((prev) => [...prev, trimmed])
+      setConfirmedSkillSet((prev) => ({ ...prev, [trimmed]: true }))
+    }
+    setNewSkillDraft('')
+  }
+
+  const toggleConfirmSkill = (skillName) => {
+    setConfirmedSkillSet((prev) => ({
+      ...prev,
+      [skillName]: prev[skillName] === false ? true : !prev[skillName],
+    }))
+  }
 
   const { user } = useAuth()
   const activeUserId = user?.id || CAREERLENS_DEV_USER_ID
@@ -484,39 +535,68 @@ function ResumeWorkspace() {
   }
 
   return (
-    <div className="space-y-8">
-      <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-        <div className="relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[linear-gradient(145deg,var(--cl-surface),var(--cl-surface-muted))] p-6 shadow-[var(--shadow-soft)] sm:p-8">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full border border-[var(--cl-border)] opacity-40" />
-
-          <div className="relative">
-            <div className="flex items-center gap-3">
-              <span className="h-2 w-2 rounded-full bg-[var(--cl-accent)]" />
-
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--cl-accent)]">
-                Resume Intelligence
+    <div className="space-y-6">
+      {/* Compact active resume summary & primary action */}
+      <section className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
+        <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-[var(--cl-accent)]">
+                Active résumé
+              </p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight text-[var(--cl-text)] sm:text-2xl">
+                {currentResume.original_filename || `Resume #${currentResume.id}`}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--cl-muted)]">
+                {extractedSkillsList.length} skills · {displayedSectionCount} structured sections extracted
               </p>
             </div>
 
-            <h1 className="mt-5 max-w-3xl text-4xl font-semibold tracking-tight text-[var(--cl-text)] sm:text-5xl">
-              Your resume is now structured career evidence.
-            </h1>
-
-            <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--cl-muted)]">
-              CareerLens has transformed the uploaded document
-              into structured information that can power the
-              rest of your career intelligence workflow.
-            </p>
-
-            {analysisError ? (
-              <div
-                className="mt-6 rounded-[var(--radius-md)] border border-[rgba(251,191,36,0.3)] bg-[rgba(251,191,36,0.08)] p-4 text-sm leading-6 text-[var(--cl-text-soft)]"
-                role="status"
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowReplaceUpload((prev) => !prev)}
+                className="rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-3.5 py-2 text-sm font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
               >
-                {analysisError}
-              </div>
-            ) : null}
+                {showReplaceUpload ? 'Hide upload' : 'Upload new file'}
+              </button>
+              {onNavigateToRoles ? (
+                <button
+                  type="button"
+                  onClick={onNavigateToRoles}
+                  className="rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                >
+                  Use this résumé for a role
+                </button>
+              ) : null}
+            </div>
           </div>
+
+          {isExtractionUncertain ? (
+            <div
+              className="mt-4 rounded-[var(--radius-md)] border border-[var(--cl-warning)]/40 bg-[var(--cl-warning-soft)] p-4 text-sm text-[var(--cl-text)]"
+              role="status"
+            >
+              <p className="font-semibold text-[var(--cl-warning)]">
+                Limited or uncertain extraction detected
+              </p>
+              <p className="mt-1 text-xs text-[var(--cl-text-soft)]">
+                {analysisError ||
+                  'Some sections could not be parsed cleanly from this PDF/DOCX. Paste key highlights below or add missing skills manually.'}
+              </p>
+              <label htmlFor="resume-paste-fallback" className="mt-3 block text-xs font-medium text-[var(--cl-text)]">
+                Paste résumé text fallback
+              </label>
+              <textarea
+                id="resume-paste-fallback"
+                rows={3}
+                value={fallbackPasteText}
+                onChange={(event) => setFallbackPasteText(event.target.value)}
+                placeholder="Paste experience bullets or skills if your file was image-based..."
+                className="mt-1.5 w-full rounded-[var(--radius-sm)] border border-[var(--cl-input-border)] bg-[var(--cl-input-bg)] p-2.5 text-sm text-[var(--cl-text)] placeholder-[var(--cl-faint)]"
+              />
+            </div>
+          ) : null}
         </div>
 
         <ResumeSummary
@@ -526,7 +606,7 @@ function ResumeWorkspace() {
         />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[0.72fr_1.28fr]">
+      {showReplaceUpload ? (
         <ResumeUpload
           inputId="resume-file-replace"
           selectedFile={selectedFile}
@@ -535,186 +615,172 @@ function ResumeWorkspace() {
           uploadMessage={uploadMessage}
           onFileChange={handleFileChange}
           onUpload={handleUpload}
-          title="Replace resume"
-          description="Upload a newer PDF or DOCX. CareerLens will store it and refresh the analysis view."
+          title="Replace résumé"
+          description="Accepted formats: PDF or DOCX · Max size: 10 MB."
         />
+      ) : null}
 
-        <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6 shadow-[var(--shadow-soft)]">
-          <div className="flex items-end justify-between gap-4 border-b border-[var(--cl-border)] pb-5">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--cl-faint)]">
-                Candidate profile
+      {/* Passage -> Extracted fact -> Confirm or edit */}
+      <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cl-border)] pb-4">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--cl-text)]">
+              Verify or edit extracted facts
+            </h2>
+            <p className="mt-0.5 text-sm text-[var(--cl-muted)]">
+              Confirm detected skills or add missing ones before matching roles.
+            </p>
+          </div>
+          <span className="text-xs font-medium text-[var(--cl-muted)]">
+            {extractedSkillsList.length} skills listed
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4">
+            <p className="text-xs font-semibold text-[var(--cl-muted)]">
+              Source passages detected
+            </p>
+            {evidenceRows.length > 0 ? (
+              <ul className="mt-3 space-y-2.5">
+                {evidenceRows.map((row) => (
+                  <li
+                    key={row.title}
+                    className="rounded-[var(--radius-sm)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[var(--cl-accent)]">
+                        {row.title}
+                      </span>
+                      <span className="text-xs text-[var(--cl-muted)]">
+                        {row.factCount} {row.factCount === 1 ? 'entry' : 'entries'}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-[var(--cl-text-soft)]">
+                      “{row.passage}”
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-xs text-[var(--cl-muted)]">
+                No text passages detected yet. Use the paste fallback above or upload a selectable PDF/DOCX.
               </p>
-
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--cl-text)]">
-                What CareerLens detected
-              </h2>
-            </div>
-
-            {structuredResume ? (
-              <span className="text-xs text-[var(--cl-muted)]">
-                Structured data
-              </span>
-            ) : null}
+            )}
           </div>
 
-          {structuredResume ? (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4">
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  Name
-                </p>
-
-                <p className="mt-2 text-lg font-semibold text-[var(--cl-text)]">
-                  {structuredResume.name ||
-                    'Not detected'}
-                </p>
-              </div>
-
-              <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4">
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  Email
-                </p>
-
-                <p className="mt-2 break-words text-sm font-semibold text-[var(--cl-text)]">
-                  {structuredResume.email ||
-                    'Not detected'}
-                </p>
-              </div>
-
-              <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4">
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  Sections
-                </p>
-
-                <p className="mt-2 text-lg font-semibold text-[var(--cl-text)]">
-                  {displayedSectionCount}
-                </p>
-              </div>
-
-              <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4">
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  Projects
-                </p>
-
-                <p className="mt-2 text-lg font-semibold text-[var(--cl-text)]">
-                  {structuredResume.project_entries
-                    ?.length || 0}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p className="mt-5 text-sm leading-6 text-[var(--cl-muted)]">
-              Resume metadata is available, but structured
-              analysis has not been loaded yet.
+          <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4">
+            <p className="text-xs font-semibold text-[var(--cl-muted)]">
+              Extracted skills (click to confirm)
             </p>
-          )}
-        </section>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {extractedSkillsList.map((skill) => {
+                const isConfirmed = Boolean(confirmedSkillSet[skill])
+                return (
+                  <button
+                    key={skill}
+                    type="button"
+                    onClick={() => toggleConfirmSkill(skill)}
+                    aria-pressed={isConfirmed}
+                    className={[
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
+                      isConfirmed
+                        ? 'border-[var(--cl-success)]/40 bg-[var(--cl-success-soft)] text-[var(--cl-success)]'
+                        : 'border-[var(--cl-border-strong)] bg-[var(--cl-surface)] text-[var(--cl-text)] hover:border-[var(--cl-accent)]',
+                    ].join(' ')}
+                  >
+                    <span>{isConfirmed ? '✓' : '+'}</span>
+                    <span>{skill}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <form onSubmit={handleAddCustomSkill} className="mt-4 flex gap-2">
+              <label htmlFor="add-resume-skill" className="sr-only">
+                Add missing skill
+              </label>
+              <input
+                id="add-resume-skill"
+                type="text"
+                value={newSkillDraft}
+                onChange={(event) => setNewSkillDraft(event.target.value)}
+                placeholder="Add a missing skill..."
+                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--cl-input-border)] bg-[var(--cl-input-bg)] px-3 py-1.5 text-sm text-[var(--cl-text)] placeholder-[var(--cl-faint)]"
+              />
+              <button
+                type="submit"
+                className="rounded-[var(--radius-sm)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+              >
+                Add
+              </button>
+            </form>
+          </div>
+        </div>
       </section>
 
       {Object.keys(skillGroups).length > 0 ? (
-        <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6 shadow-[var(--shadow-soft)]">
-          <div className="flex flex-col gap-2 border-b border-[var(--cl-border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--cl-faint)]">
-                Skills
-              </p>
-
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--cl-text)]">
-                Capabilities CareerLens detected
-              </h2>
-            </div>
-
+        <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--cl-border)] pb-4">
+            <h2 className="text-lg font-semibold text-[var(--cl-text)]">
+              Skills by category
+            </h2>
             <span className="text-xs text-[var(--cl-muted)]">
-              {Object.values(skillGroups).flat().length}{' '}
-              skills
+              {Object.values(skillGroups).flat().length} skills
             </span>
           </div>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
-            {Object.entries(skillGroups).map(
-              ([category, skills]) => (
-                <SkillGroup
-                  key={category}
-                  category={category}
-                  skills={skills}
-                />
-              ),
-            )}
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            {Object.entries(skillGroups).map(([category, skills]) => (
+              <SkillGroup key={category} category={category} skills={skills} />
+            ))}
           </div>
         </section>
       ) : null}
 
       {structuredResume ? (
-        <section className="space-y-6">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--cl-faint)]">
-                Resume evidence
-              </p>
-
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--cl-text)]">
-                Your structured profile
-              </h2>
-            </div>
-
-            <span className="hidden text-xs text-[var(--cl-muted)] sm:block">
-              {displayedSectionCount}{' '}
-              {displayedSectionCount === 1
-                ? 'section'
-                : 'sections'}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-lg font-semibold text-[var(--cl-text)]">
+              Parsed sections
+            </h2>
+            <span className="text-xs text-[var(--cl-muted)]">
+              {displayedSectionCount} {displayedSectionCount === 1 ? 'section' : 'sections'}
             </span>
           </div>
 
-          <div className="space-y-6">
-            {visibleSectionViews.map(
-              ({ section, items }) => (
-                <ResumeSection
-                  key={`${section.title}-${section.canonical_type}`}
-                  section={section}
-                  items={items}
-                />
-              ),
-            )}
+          <div className="space-y-4">
+            {visibleSectionViews.map(({ section, items }) => (
+              <ResumeSection
+                key={`${section.title}-${section.canonical_type}`}
+                section={section}
+                items={items}
+              />
+            ))}
           </div>
         </section>
       ) : null}
 
-      <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6 shadow-[var(--shadow-soft)]">
-        <div className="border-b border-[var(--cl-border)] pb-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--cl-faint)]">
-            Intelligence pipeline
-          </p>
-
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--cl-text)]">
-            How this resume becomes useful
-          </h2>
+      {onNavigateToRoles ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] p-5">
+          <div>
+            <p className="text-sm font-semibold text-[var(--cl-text)]">
+              Ready to match roles?
+            </p>
+            <p className="text-xs text-[var(--cl-muted)]">
+              Compare your verified résumé against active positions and prepare for targeted questions.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onNavigateToRoles}
+            className="rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+          >
+            Use this résumé for a role
+          </button>
         </div>
-
-        <div className="mt-6 grid gap-px overflow-hidden rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-border)] md:grid-cols-3 lg:grid-cols-6">
-          {[
-            'Resume',
-            'Skills',
-            'Job matching',
-            'Skill gaps',
-            'Learning roadmap',
-            'Interview preparation',
-          ].map((step, index) => (
-            <div
-              key={step}
-              className="bg-[var(--cl-surface-muted)] p-4"
-            >
-              <p className="font-mono text-[10px] text-[var(--cl-accent)]">
-                {String(index + 1).padStart(2, '0')}
-              </p>
-
-              <p className="mt-3 text-sm font-medium leading-5 text-[var(--cl-text)]">
-                {step}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+      ) : null}
     </div>
   )
 }

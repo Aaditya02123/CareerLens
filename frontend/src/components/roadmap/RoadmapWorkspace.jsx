@@ -62,7 +62,7 @@ const GAP_STATUS_ORDER = {
 }
 
 function sortResumesNewestFirst(resumes) {
-  return [...resumes].sort((first, second) => {
+  return resumes.toSorted((first, second) => {
     const firstTime = new Date(first.created_at || 0).getTime()
     const secondTime = new Date(second.created_at || 0).getTime()
 
@@ -370,42 +370,55 @@ function CompletionFeedback({
   skill,
   nextItem,
   onContinue,
+  onPracticeRetry,
 }) {
   return (
     <section
-      className="mb-5 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.045] p-5"
+      className="rounded-[var(--radius-lg)] border border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] p-5"
       aria-labelledby="roadmap-completion-feedback-heading"
     >
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-success)]">
         Skill completed
       </p>
 
       <h3
         id="roadmap-completion-feedback-heading"
-        className="mt-2 text-lg font-medium text-emerald-100/90"
+        className="mt-1 text-lg font-semibold text-[var(--cl-text)]"
       >
         {skill || 'This skill'} is now complete.
       </h3>
 
       {nextItem ? (
-        <>
-          <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-            Your next recommended skill is {nextItem.skill || 'the next roadmap item'}.
-          </p>
-
-          <button
-            type="button"
-            onClick={onContinue}
-            className="mt-4 rounded-lg border border-emerald-200/25 px-3 py-2 text-xs font-medium text-emerald-100/80 transition hover:bg-emerald-200/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200/70"
-          >
-            Continue to next skill
-          </button>
-        </>
+        <p className="mt-1 text-sm text-[var(--cl-text-soft)]">
+          Your next recommended skill is {nextItem.skill || 'the next roadmap item'}.
+        </p>
       ) : (
-        <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
+        <p className="mt-1 text-sm text-[var(--cl-text-soft)]">
           You have completed every skill in this roadmap.
         </p>
       )}
+
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        {nextItem ? (
+          <button
+            type="button"
+            onClick={onContinue}
+            className="rounded-[var(--radius-sm)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+          >
+            Continue to next skill
+          </button>
+        ) : null}
+
+        {onPracticeRetry ? (
+          <button
+            type="button"
+            onClick={() => onPracticeRetry({ skill })}
+            className="rounded-[var(--radius-sm)] bg-[var(--cl-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+          >
+            Practice a retry question
+          </button>
+        ) : null}
+      </div>
     </section>
   )
 }
@@ -702,9 +715,10 @@ function RecommendedNextSkill({
   )
 }
 
-export default function RoadmapWorkspace() {
+export default function RoadmapWorkspace({ onPracticeRetry } = {}) {
   const { user } = useAuth()
   const activeUserId = user?.id || CAREERLENS_DEV_USER_ID
+  const [editPlanOpen, setEditPlanOpen] = useState(false)
 
   const [resume, setResume] = useState(null)
   const [jobs, setJobs] = useState([])
@@ -1259,468 +1273,397 @@ export default function RoadmapWorkspace() {
   const hasJobs = jobs.length > 0
 
   return (
-    <section className="space-y-6">
-      <div className="space-y-6">
-        <header className="mb-7">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--cl-accent)]">
-            Learning intelligence
-          </p>
-
-          <h1 className="text-3xl font-medium tracking-[-0.035em]">
-            Learning roadmap
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--cl-muted)]">
-            Turn the remaining skill gaps for a target role into
-            a focused, trackable learning plan.
-          </p>
-        </header>
-
-        <section className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5">
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
-                Resume context
-              </p>
-
-              {resumeLoading ? (
-                <div
-                  className="mt-3 h-10 animate-pulse rounded-lg bg-[var(--cl-surface-muted)]"
-                  aria-label="Loading resume"
-                />
-              ) : resumeError ? (
-                <div className="mt-3" role="alert">
-                  <p className="text-sm text-red-200/75">
-                    {resumeError}
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={loadResume}
-                    className="mt-3 rounded-lg border border-[var(--cl-border)] px-3 py-2 text-xs text-[var(--cl-text-soft)] transition hover:border-[var(--cl-accent)] hover:text-[var(--cl-text)]"
-                  >
-                    Try again
-                  </button>
-                </div>
-              ) : !hasResume ? (
-                <p className="mt-3 text-sm leading-6 text-[var(--cl-muted)]">
-                  Upload a resume before creating a personalized roadmap.
-                </p>
-              ) : (
-                <p className="mt-3 truncate text-sm text-[var(--cl-text-soft)]">
-                  {resume.original_filename || 'Latest resume'}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="roadmap-target-job"
-                className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]"
-              >
-                Target job
-              </label>
-
-              {jobsLoading ? (
-                <div
-                  className="mt-3 h-10 animate-pulse rounded-lg bg-[var(--cl-surface-muted)]"
-                  aria-label="Loading jobs"
-                />
-              ) : jobsError ? (
-                <div className="mt-3" role="alert">
-                  <p className="text-sm text-red-200/75">
-                    {jobsError}
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={loadJobs}
-                    className="mt-3 rounded-lg border border-[var(--cl-border)] px-3 py-2 text-xs text-[var(--cl-text-soft)] transition hover:border-[var(--cl-accent)] hover:text-[var(--cl-text)]"
-                  >
-                    Try again
-                  </button>
-                </div>
-              ) : !hasJobs ? (
-                <p className="mt-3 text-sm leading-6 text-[var(--cl-muted)]">
-                  No jobs are available to use as a target.
-                </p>
-              ) : (
-                <select
-                  id="roadmap-target-job"
-                  value={selectedJobId}
-                  onChange={handleJobChange}
-                  className="mt-3 w-full rounded-lg border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2.5 text-sm text-[var(--cl-text-soft)] outline-none transition focus:border-[var(--cl-accent)]"
-                >
-                  <option value="">Select a target job</option>
-
-                  {jobs.map((job) => (
-                    <option key={job.id} value={job.id}>
-                      {job.title || 'Untitled role'}
-                      {job.company ? ` — ${job.company}` : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <LearningPreferencesPanel
-          userId={activeUserId}
-          onSaved={handlePreferencesSaved}
-        />
-
-        {!resumeLoading && !hasResume && (
-          <section className="mt-6 rounded-2xl border border-[var(--cl-accent-soft)] bg-[var(--cl-accent-soft)] p-6">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
-              Resume required
+    <section className="space-y-5">
+      {/* Compact context bar */}
+      <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-4 sm:p-5">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <p className="text-xs font-semibold text-[var(--cl-accent)]">
+              Résumé context
             </p>
 
-            <h2 className="mt-2 text-lg font-medium">
-              Upload a resume to unlock your roadmap.
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-              CareerLens uses the latest analyzed resume to identify
-              skills that need attention for a selected job.
-            </p>
-          </section>
-        )}
-
-        {!jobsLoading && hasResume && hasJobs && !selectedJob && (
-          <section className="mt-6 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6">
-            <p className="text-sm font-medium text-[var(--cl-text-soft)]">
-              Choose a target job to view your roadmap.
-            </p>
-
-            <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-              Select a role above and CareerLens will load the persisted
-              learning plan for that match.
-            </p>
-          </section>
-        )}
-
-        {selectedJob && (
-          <section
-            className="mt-6"
-            aria-live="polite"
-            aria-busy={roadmapLoading}
-          >
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  Target roadmap
-                </p>
-
-                <h2 className="mt-1 text-xl font-medium tracking-[-0.025em]">
-                  {selectedJob.title || 'Selected opportunity'}
-                </h2>
-              </div>
-
-              {roadmap && (
-                <span className="text-xs text-[var(--cl-faint)]">
-                  {roadmap.total_items} skill
-                  {roadmap.total_items === 1 ? '' : 's'} to work on
-                </span>
-              )}
-            </div>
-
-            <RoadmapScheduleSummary
-              schedule={schedule}
-              loading={scheduleLoading}
-              error={scheduleError}
-              onRetry={handleRetrySchedule}
-            />
-
-            {roadmapLoading ? (
+            {resumeLoading ? (
               <div
-                className="space-y-3"
-                aria-label="Loading learning roadmap"
-              >
-                {[1, 2].map((item) => (
-                  <div
-                    key={item}
-                    className="h-32 animate-pulse rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)]"
-                  />
-                ))}
-              </div>
-            ) : roadmapError ? (
-              <div
-                className="rounded-2xl border border-red-300/15 bg-red-300/[0.035] p-6"
-                role="alert"
-              >
-                <p className="text-sm text-red-100/80">
-                  Unable to load this learning roadmap.
-                </p>
-
-                <p className="mt-2 text-xs leading-5 text-red-100/55">
-                  {roadmapError}
-                </p>
-
+                className="mt-2 h-10 animate-pulse rounded-lg bg-[var(--cl-surface-muted)]"
+                aria-label="Loading resume"
+              />
+            ) : resumeError ? (
+              <div className="mt-2" role="alert">
+                <p className="text-sm text-[var(--cl-danger)]">{resumeError}</p>
                 <button
                   type="button"
-                  onClick={handleRetryRoadmap}
-                  className="mt-4 rounded-lg border border-red-200/20 px-3 py-2 text-xs font-medium text-red-100/75 transition hover:bg-red-200/10"
+                  onClick={loadResume}
+                  className="mt-2 rounded-lg border border-[var(--cl-border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
                 >
-                  Retry
+                  Try again
                 </button>
               </div>
-            ) : roadmap ? (
-              <>
-                <RoadmapProgressSummary summary={progressSummary} />
-                <RoadmapEffortSummary roadmap={roadmap} />
-                <LearningJourneyTimeline items={roadmapItems} />
+            ) : !hasResume ? (
+              <p className="mt-2 text-sm text-[var(--cl-muted)]">
+                Upload a résumé before creating a personalized roadmap.
+              </p>
+            ) : (
+              <p className="mt-2 truncate text-sm font-medium text-[var(--cl-text)]">
+                {resume.original_filename || 'Latest resume'}
+              </p>
+            )}
+          </div>
 
-                {completionFeedback && !roadmapIsComplete && (
-                  <CompletionFeedback
-                    skill={completionFeedback.skill}
-                    nextItem={recommendedItem}
-                    onContinue={() => {
-                      if (recommendedItem) {
-                        setFocusedItemId(String(recommendedItem.id))
-                      }
-                    }}
-                  />
-                )}
+          <div>
+            <label
+              htmlFor="roadmap-target-job"
+              className="text-xs font-semibold text-[var(--cl-accent)]"
+            >
+              Target job
+            </label>
 
-                {focusedItem ? (
-                  <FocusedLearningView
-                    item={focusedItem}
-                    isUpdating={Boolean(updatingItems[focusedItem.id])}
-                    updateError={progressErrors[focusedItem.id] || ''}
-                    onProgressChange={handleProgressChange}
-                    resourceData={
-                      resourceCache[
-                        getResourceCacheKey(
-                          activeUserId,
-                          focusedItem.skill,
-                        )
-                      ] || null
-                    }
-                    resourceLoading={Boolean(
-                      resourceStates[
-                        getResourceCacheKey(
-                          activeUserId,
-                          focusedItem.skill,
-                        )
-                      ]?.loading,
-                    )}
-                    resourceError={
-                      resourceStates[
-                        getResourceCacheKey(
-                          activeUserId,
-                          focusedItem.skill,
-                        )
-                      ]?.error || ''
-                    }
-                    isResourcesExpanded={Boolean(
-                      expandedResources[`focused-${focusedItem.id}`],
-                    )}
-                    onToggleResources={() =>
-                      handleToggleResources(
-                        focusedItem,
-                        `focused-${focusedItem.id}`,
-                      )
-                    }
-                    onRetryResources={() =>
-                      handleRetryResources(focusedItem.skill)
-                    }
-                    onBack={() => setFocusedItemId('')}
-                  />
-                ) : (
-                  <>
-                    {roadmapItems.length === 0 ? (
-                  <section
-                    className="mb-5 rounded-2xl border border-emerald-300/15 bg-emerald-300/[0.035] p-6"
-                    aria-labelledby="roadmap-empty-heading"
-                  >
-                    <h3
-                      id="roadmap-empty-heading"
-                      className="text-sm font-medium text-emerald-100/80"
-                    >
-                      No learning gaps are currently listed.
-                    </h3>
+            {jobsLoading ? (
+              <div
+                className="mt-2 h-10 animate-pulse rounded-lg bg-[var(--cl-surface-muted)]"
+                aria-label="Loading jobs"
+              />
+            ) : jobsError ? (
+              <div className="mt-2" role="alert">
+                <p className="text-sm text-[var(--cl-danger)]">{jobsError}</p>
+                <button
+                  type="button"
+                  onClick={loadJobs}
+                  className="mt-2 rounded-lg border border-[var(--cl-border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : !hasJobs ? (
+              <p className="mt-2 text-sm text-[var(--cl-muted)]">
+                No jobs are available to use as a target.
+              </p>
+            ) : (
+              <select
+                id="roadmap-target-job"
+                value={selectedJobId}
+                onChange={handleJobChange}
+                className="mt-2 w-full rounded-[var(--radius-sm)] border border-[var(--cl-input-border)] bg-[var(--cl-input-bg)] px-3 py-2 text-sm text-[var(--cl-text)] outline-none transition focus:border-[var(--cl-accent)]"
+              >
+                <option value="">Select a target job</option>
+                {jobs.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    {job.title || 'Untitled role'}
+                    {job.company ? ` — ${job.company}` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+      </section>
 
-                    <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-                      There is no next skill to recommend for this roadmap.
-                    </p>
-                  </section>
-                ) : recommendedItem ? (
-                  <RecommendedNextSkill
-                    item={recommendedItem}
-                    resourceKey={`recommended-${recommendedItem.id}`}
-                    resourceData={
-                      resourceCache[
-                        getResourceCacheKey(
-                          activeUserId,
-                          recommendedItem.skill,
-                        )
-                      ] || null
-                    }
-                    resourceLoading={Boolean(
-                      resourceStates[
-                        getResourceCacheKey(
-                          activeUserId,
-                          recommendedItem.skill,
-                        )
-                      ]?.loading,
-                    )}
-                    resourceError={
-                      resourceStates[
-                        getResourceCacheKey(
-                          activeUserId,
-                          recommendedItem.skill,
-                        )
-                      ]?.error || ''
-                    }
-                    isResourcesExpanded={Boolean(
-                      expandedResources[
-                        `recommended-${recommendedItem.id}`
-                      ],
-                    )}
-                    onToggleResources={() =>
-                      handleToggleResources(
-                        recommendedItem,
-                        `recommended-${recommendedItem.id}`,
-                      )
-                    }
-                    onRetryResources={() =>
-                      handleRetryResources(recommendedItem.skill)
-                    }
-                    onStartLearning={() =>
+      {!resumeLoading && !hasResume && (
+        <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] p-5">
+          <p className="text-xs font-semibold text-[var(--cl-accent)]">Résumé required</p>
+          <h2 className="mt-1 text-lg font-semibold text-[var(--cl-text)]">
+            Upload a résumé to unlock your roadmap.
+          </h2>
+          <p className="mt-1 text-sm text-[var(--cl-muted)]">
+            CareerLens uses your analyzed résumé to prioritize the gaps for a selected role.
+          </p>
+        </section>
+      )}
+
+      {!jobsLoading && hasResume && hasJobs && !selectedJob && (
+        <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5">
+          <p className="text-sm font-semibold text-[var(--cl-text)]">
+            Choose a target job to view today&apos;s task.
+          </p>
+          <p className="mt-1 text-sm text-[var(--cl-muted)]">
+            Select a role above to load your prioritized skill gaps.
+          </p>
+        </section>
+      )}
+
+      {selectedJob && (
+        <section className="space-y-5" aria-live="polite" aria-busy={roadmapLoading}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-[var(--cl-text)]">
+                {selectedJob.title || 'Selected opportunity'}
+              </h2>
+              {roadmap && (
+                <p className="text-xs text-[var(--cl-muted)]">
+                  {roadmap.total_items} {roadmap.total_items === 1 ? 'skill' : 'skills'} in plan
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setEditPlanOpen((prev) => !prev)}
+              aria-expanded={editPlanOpen}
+              className="rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+            >
+              {editPlanOpen ? 'Hide plan settings' : 'Edit plan'}
+            </button>
+          </div>
+
+          {roadmapLoading ? (
+            <div className="space-y-3" aria-label="Loading learning roadmap">
+              {[1, 2].map((item) => (
+                <div
+                  key={item}
+                  className="h-32 animate-pulse rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)]"
+                />
+              ))}
+            </div>
+          ) : roadmapError ? (
+            <div
+              className="rounded-[var(--radius-lg)] border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] p-5"
+              role="alert"
+            >
+              <p className="text-sm font-medium text-[var(--cl-danger)]">
+                Unable to load this learning roadmap.
+              </p>
+              <p className="mt-1 text-xs text-[var(--cl-text-soft)]">{roadmapError}</p>
+              <button
+                type="button"
+                onClick={handleRetryRoadmap}
+                className="mt-3 rounded-[var(--radius-sm)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+              >
+                Retry
+              </button>
+            </div>
+          ) : roadmap ? (
+            <>
+              {completionFeedback && !roadmapIsComplete && (
+                <CompletionFeedback
+                  skill={completionFeedback.skill}
+                  nextItem={recommendedItem}
+                  onPracticeRetry={onPracticeRetry}
+                  onContinue={() => {
+                    if (recommendedItem) {
                       setFocusedItemId(String(recommendedItem.id))
                     }
-                  />
-                ) : (
-                  <section
-                    className="mb-5 rounded-2xl border border-emerald-300/15 bg-emerald-300/[0.035] p-6"
-                    aria-labelledby="roadmap-complete-heading"
-                  >
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/75">
-                      Roadmap complete
-                    </p>
+                  }}
+                />
+              )}
 
-                    <h3
-                      id="roadmap-complete-heading"
-                      className="mt-2 text-lg font-medium text-emerald-100/90"
+              {/* Primary first-viewport focus: Today's task comes BEFORE schedule/preferences */}
+              {focusedItem ? (
+                <FocusedLearningView
+                  item={focusedItem}
+                  isUpdating={Boolean(updatingItems[focusedItem.id])}
+                  updateError={progressErrors[focusedItem.id] || ''}
+                  onProgressChange={handleProgressChange}
+                  onPracticeRetry={onPracticeRetry}
+                  resourceData={
+                    resourceCache[
+                      getResourceCacheKey(activeUserId, focusedItem.skill)
+                    ] || null
+                  }
+                  resourceLoading={Boolean(
+                    resourceStates[
+                      getResourceCacheKey(activeUserId, focusedItem.skill)
+                    ]?.loading,
+                  )}
+                  resourceError={
+                    resourceStates[
+                      getResourceCacheKey(activeUserId, focusedItem.skill)
+                    ]?.error || ''
+                  }
+                  isResourcesExpanded={Boolean(
+                    expandedResources[`focused-${focusedItem.id}`],
+                  )}
+                  onToggleResources={() =>
+                    handleToggleResources(focusedItem, `focused-${focusedItem.id}`)
+                  }
+                  onRetryResources={() => handleRetryResources(focusedItem.skill)}
+                  onBack={() => setFocusedItemId('')}
+                />
+              ) : (
+                <>
+                  {roadmapItems.length === 0 ? (
+                    <section
+                      className="rounded-[var(--radius-lg)] border border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] p-5"
+                      aria-labelledby="roadmap-empty-heading"
                     >
-                      All roadmap skills are completed.
-                    </h3>
-
-                      <p className="mt-2 text-sm text-emerald-100/70">
-                        {progressSummary.completed} of {progressSummary.total}{' '}
-                        skills completed · 100%
+                      <h3
+                        id="roadmap-empty-heading"
+                        className="text-sm font-semibold text-[var(--cl-success)]"
+                      >
+                        No learning gaps are currently listed.
+                      </h3>
+                      <p className="mt-1 text-sm text-[var(--cl-text-soft)]">
+                        There is no next skill to recommend for this roadmap.
                       </p>
-
-                      <div
-                        className="mt-4 h-2 overflow-hidden rounded-full bg-emerald-100/10"
-                        role="progressbar"
+                    </section>
+                  ) : recommendedItem ? (
+                    <RecommendedNextSkill
+                      item={recommendedItem}
+                      resourceKey={`recommended-${recommendedItem.id}`}
+                      resourceData={
+                        resourceCache[
+                          getResourceCacheKey(activeUserId, recommendedItem.skill)
+                        ] || null
+                      }
+                      resourceLoading={Boolean(
+                        resourceStates[
+                          getResourceCacheKey(activeUserId, recommendedItem.skill)
+                        ]?.loading,
+                      )}
+                      resourceError={
+                        resourceStates[
+                          getResourceCacheKey(activeUserId, recommendedItem.skill)
+                        ]?.error || ''
+                      }
+                      isResourcesExpanded={Boolean(
+                        expandedResources[`recommended-${recommendedItem.id}`],
+                      )}
+                      onToggleResources={() =>
+                        handleToggleResources(
+                          recommendedItem,
+                          `recommended-${recommendedItem.id}`,
+                        )
+                      }
+                      onRetryResources={() =>
+                        handleRetryResources(recommendedItem.skill)
+                      }
+                      onStartLearning={() =>
+                        setFocusedItemId(String(recommendedItem.id))
+                      }
+                    />
+                  ) : (
+                    <section
+                      className="rounded-[var(--radius-lg)] border border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] p-5"
+                      aria-labelledby="roadmap-complete-heading"
+                    >
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-success)]">
+                        Roadmap complete
+                      </p>
+                      <h3
+                        id="roadmap-complete-heading"
+                        className="mt-1 text-lg font-semibold text-[var(--cl-text)]"
+                      >
+                        All roadmap skills are completed.
+                      </h3>
+                      <p className="mt-1 text-sm text-[var(--cl-text-soft)]">
+                        {progressSummary.completed} of {progressSummary.total} skills completed · 100%
+                      </p>
+                      <progress
+                        className="cl-progress mt-3"
                         aria-label="Overall roadmap completion"
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                        aria-valuenow="100"
-                      >
-                        <div className="h-full w-full rounded-full bg-emerald-200/75" />
-                      </div>
+                        max={progressSummary.total || 100}
+                        value={progressSummary.completed || 100}
+                      />
+                      {onPracticeRetry ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPracticeRetry({
+                              skill: selectedJob?.title || 'Target role',
+                            })
+                          }
+                          className="mt-4 rounded-[var(--radius-sm)] bg-[var(--cl-accent)] px-4 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                        >
+                          Practice a retry question
+                        </button>
+                      ) : null}
+                    </section>
+                  )}
 
-                    <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-                      Keep building evidence for these skills and revisit
-                      the roadmap when your target role changes.
-                    </p>
-                  </section>
-                )}
-
-                    <RoadmapProgressFilters
-                  selectedFilter={selectedFilter}
-                  filterCounts={progressFilterCounts}
-                  onFilterChange={setSelectedFilter}
-                    />
-
-                    <RoadmapSearchAndSort
-                  searchQuery={searchQuery}
-                  sortOption={sortOption}
-                  onSearchChange={setSearchQuery}
-                  onSortChange={setSortOption}
-                    />
-
-                    {filteredAndSortedRoadmapItems.length === 0 ? (
-                  <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6">
-                    <p className="text-sm font-medium text-[var(--cl-text-soft)]">
-                      No roadmap items match the current search and filters.
-                    </p>
-
-                    <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-                      Try another skill name or reset the active filter and
-                      search.
-                    </p>
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        className="rounded-lg border border-[var(--cl-accent-soft)] px-3 py-2 text-xs font-medium text-[var(--cl-accent)]/85 transition hover:bg-[var(--cl-accent)]/10"
-                      >
-                        Clear search
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFilter('all')}
-                        className="rounded-lg border border-[var(--cl-border)] px-3 py-2 text-xs font-medium text-[var(--cl-text-soft)] transition hover:border-[var(--cl-border-strong)] hover:text-[var(--cl-text)]"
-                      >
-                        Show all skills
-                      </button>
+                  {/* Collapsed plan preferences below Today's task */}
+                  {editPlanOpen && (
+                    <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4 sm:p-5">
+                      <LearningPreferencesPanel
+                        userId={activeUserId}
+                        onSaved={handlePreferencesSaved}
+                      />
                     </div>
-                  </div>
-                    ) : (
-                  <div
-                    className="space-y-3"
-                    data-testid="roadmap-items"
-                  >
-                    {filteredAndSortedRoadmapItems.map((item) => {
-                      const resourceCacheKey = getResourceCacheKey(
-                        activeUserId,
-                        item.skill,
-                      )
-                      const resourceState =
-                        resourceStates[resourceCacheKey] || {}
+                  )}
 
-                      return (
-                        <RoadmapItem
-                          key={item.id}
-                          item={item}
-                          resourceKey={String(item.id)}
-                          isUpdating={Boolean(updatingItems[item.id])}
-                          updateError={progressErrors[item.id] || ''}
-                          onProgressChange={handleProgressChange}
-                          resourceData={
-                            resourceCache[resourceCacheKey] || null
-                          }
-                          resourceLoading={Boolean(
-                            resourceState.loading,
-                          )}
-                          resourceError={resourceState.error || ''}
-                          isResourcesExpanded={Boolean(
-                            expandedResources[String(item.id)],
-                          )}
-                          onToggleResources={() =>
-                            handleToggleResources(item, String(item.id))
-                          }
-                          onRetryResources={() =>
-                            handleRetryResources(item.skill)
-                          }
-                        />
-                      )
-                    })}
-                  </div>
-                    )}
-                  </>
-                )}
-              </>
-            ) : null}
-          </section>
-        )}
-      </div>
+                  <RoadmapScheduleSummary
+                    schedule={schedule}
+                    loading={scheduleLoading}
+                    error={scheduleError}
+                    onRetry={handleRetrySchedule}
+                  />
+                  <RoadmapProgressSummary summary={progressSummary} />
+                  <RoadmapEffortSummary roadmap={roadmap} />
+                  <LearningJourneyTimeline items={roadmapItems} />
+
+                  <RoadmapProgressFilters
+                    selectedFilter={selectedFilter}
+                    filterCounts={progressFilterCounts}
+                    onFilterChange={setSelectedFilter}
+                  />
+
+                  <RoadmapSearchAndSort
+                    searchQuery={searchQuery}
+                    sortOption={sortOption}
+                    onSearchChange={setSearchQuery}
+                    onSortChange={setSortOption}
+                  />
+
+                  {filteredAndSortedRoadmapItems.length === 0 ? (
+                    <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6">
+                      <p className="text-sm font-medium text-[var(--cl-text)]">
+                        No roadmap items match the current search and filters.
+                      </p>
+                      <p className="mt-1 text-sm text-[var(--cl-muted)]">
+                        Try another skill name or reset the active filter and search.
+                      </p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="rounded-lg border border-[var(--cl-accent)]/40 px-3 py-1.5 text-xs font-medium text-[var(--cl-accent)]"
+                        >
+                          Clear search
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedFilter('all')}
+                          className="rounded-lg border border-[var(--cl-border)] px-3 py-1.5 text-xs font-medium text-[var(--cl-text)]"
+                        >
+                          Show all skills
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3" data-testid="roadmap-items">
+                      {filteredAndSortedRoadmapItems.map((item) => {
+                        const resourceCacheKey = getResourceCacheKey(
+                          activeUserId,
+                          item.skill,
+                        )
+                        const resourceState = resourceStates[resourceCacheKey] || {}
+
+                        return (
+                          <RoadmapItem
+                            key={item.id}
+                            item={item}
+                            resourceKey={String(item.id)}
+                            isUpdating={Boolean(updatingItems[item.id])}
+                            updateError={progressErrors[item.id] || ''}
+                            onProgressChange={handleProgressChange}
+                            resourceData={resourceCache[resourceCacheKey] || null}
+                            resourceLoading={Boolean(resourceState.loading)}
+                            resourceError={resourceState.error || ''}
+                            isResourcesExpanded={Boolean(
+                              expandedResources[String(item.id)],
+                            )}
+                            onToggleResources={() =>
+                              handleToggleResources(item, String(item.id))
+                            }
+                            onRetryResources={() => handleRetryResources(item.skill)}
+                          />
+                        )
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          ) : null}
+        </section>
+      )}
     </section>
   )
 }

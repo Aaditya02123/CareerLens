@@ -347,6 +347,18 @@ Record durable decisions here as the project evolves. Each entry should include 
 - **Consequences:** Works at $0 API cost across cloud free tiers or local models, transforms project interviews into deep code-anchored assessments, and prevents server-side code execution or prompt-injection risks.
 - **Alternatives considered:** Cloning repositories locally or wrapping consumer web-cookie proxies was rejected due to execution/SSRF risks, cookie fragility, and Terms-of-Service exposure.
 
+## D-024: Task-First Frontend Hierarchy, Native URL Routing, and WCAG-AA Teal Palette
+
+- **Status:** Accepted
+- **Date:** 2026-12-03
+- **Context:** Usability and viewport inspection at `1440×900` and `390×844` showed excessive pre-content chrome, horizontal mobile navigation overflow, modal focus escaping the sign-in dialog, hardcoded overview readiness metrics for unauthenticated/new users, and planning panels pushing primary learning tasks below the first screen.
+- **Decision:**
+  1. **Measured Ink + Cool Neutral + Teal Theme Tokens (`index.css`):** Replaced high-glare accents and hardcoded pale colors with light/dark CSS variables meeting WCAG-AA contrast (`#006C70` / `#FFFFFF` in light; `#69D7D0` / `#102425` in dark), explicit `--cl-input-border`, and distinct `--cl-focus-ring`.
+  2. **Zero-Dependency URL Routing & Compact Mobile Shell (`App.jsx`, `Sidebar.jsx`, `Topbar.jsx`):** Synchronized sections (`/`, `/resume`, `/jobs`, `/roadmap`, `/interviews`, `/account`) and role handoff query parameters (`?job=...`) with `window.history` and `popstate` scroll restoration. Added a 4-item fixed bottom mobile navigation (`Home`, `Roles`, `Practice`, `More`) eliminating mobile overflow and removing unfinished placeholder routes.
+  3. **Accessible Focus Containment & Honest State (`AuthModal.jsx`, `AuthPage.jsx`, `Dashboard.jsx`):** Trapped `Tab`/`Shift+Tab` inside the modal dialog with trigger focus restoration, separated demo presets from sign-in/registration, removed hardcoded mock scores on Overview in favor of live new-user vs. returning-user states, and reordered Resume, Jobs, Roadmap, and Interview workspaces around primary actions and Type-before-Voice permissions.
+- **Consequences:** Works without external router dependencies while keeping direct refreshes and browser Back/Forward functional; primary tasks fit within the first viewport across desktop and mobile.
+- **Alternatives considered:** Adding `react-router-dom` was deferred per the minimal-dependency rule.
+
 ## Decision template
 
 ```markdown

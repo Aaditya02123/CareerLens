@@ -1,76 +1,114 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import Dashboard from '../components/dashboard/Dashboard'
+import { AuthProvider } from '../context/AuthContext'
+import * as resumesApi from '../services/api/resumes'
+import * as jobsApi from '../services/api/jobs'
+import * as interviewEvalApi from '../services/api/interviewEvaluation'
 
 describe('Dashboard (Overview Page)', () => {
   beforeEach(() => {
     localStorage.clear()
+    vi.restoreAllMocks()
   })
 
   afterEach(() => {
     cleanup()
   })
 
-  it('renders student and fresher lens by default with relevant metrics and pathways', () => {
-    render(<Dashboard />)
+  it('shows honest new-user CTAs with no fabricated scores when no resume is loaded', async () => {
+    const onNavigate = vi.fn()
+    const user = userEvent.setup()
 
-    expect(screen.getByText('Campus to Career: Your Early Tech Pathway.')).toBeInTheDocument()
-    expect(screen.getByText('Student & Fresher Pathway')).toBeInTheDocument()
-    expect(screen.getByText('Campus to Industry Readiness Blueprint')).toBeInTheDocument()
-    expect(screen.getByText('Resume Readiness')).toBeInTheDocument()
-    expect(screen.getByText('Internship & Junior Roles')).toBeInTheDocument()
-    expect(screen.getByText('Roles Aligned with Entry & Project Signals')).toBeInTheDocument()
-    expect(screen.getByText('Backend Engineer Intern')).toBeInTheDocument()
+    render(
+      <AuthProvider>
+        <Dashboard onNavigate={onNavigate} />
+      </AuthProvider>,
+    )
+
+    expect(
+      screen.getByText(/Prepare for your next role with real evidence/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('84%')).not.toBeInTheDocument()
+    expect(screen.queryByText('74%')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Add your résumé/i }))
+    expect(onNavigate).toHaveBeenCalledWith('Resume', undefined)
+
+    await user.click(screen.getByRole('button', { name: /Choose a target role/i }))
+    expect(onNavigate).toHaveBeenCalledWith('Jobs', undefined)
   })
 
-  it('switches to professional track when professional button is clicked', async () => {
+  it('renders returning-user active preparation state with resume, target role, and sessions', async () => {
+    localStorage.setItem('careerlens_auth_token', 'test-jwt')
+    localStorage.setItem(
+      'careerlens_auth_user',
+      JSON.stringify({ id: 7, name: 'Aaditya', email: 'aaditya@example.com' }),
+    )
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ id: 7, name: 'Aaditya', email: 'aaditya@example.com' }),
+        }),
+      ),
+    )
+
+    vi.spyOn(resumesApi, 'fetchUserResumes').mockResolvedValue([
+      {
+        id: 18,
+        original_filename: 'Aaditya_Backend_CV.pdf',
+        created_at: '2026-12-01T10:00:00Z',
+      },
+    ])
+    vi.spyOn(jobsApi, 'fetchRankedJobs').mockResolvedValue([
+      {
+        job_id: 42,
+        title: 'Backend Engineer Intern',
+        company: 'Northstar Labs',
+      },
+    ])
+    vi.spyOn(interviewEvalApi, 'fetchResumeInterviewSessions').mockResolvedValue([
+      {
+        session_id: 9,
+        target_role: 'Backend Engineer Intern',
+        status: 'completed',
+        created_at: '2026-12-02T09:00:00Z',
+      },
+    ])
+
+    const onNavigate = vi.fn()
     const user = userEvent.setup()
-    render(<Dashboard />)
 
-    const professionalBtn = screen.getByRole('button', { name: /Professionals/i })
-    await user.click(professionalBtn)
+    render(
+      <AuthProvider>
+        <Dashboard onNavigate={onNavigate} />
+      </AuthProvider>,
+    )
 
-    expect(screen.getByText('Seniority & Transition: Your Career Velocity.')).toBeInTheDocument()
-    expect(screen.getByText('Professional & Switcher Pathway')).toBeInTheDocument()
-    expect(screen.getByText('Commercial Impact')).toBeInTheDocument()
-    expect(screen.getByText('Roles Aligned with Commercial Experience')).toBeInTheDocument()
-    expect(screen.getByText('Senior Backend Engineer (Platform)')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText(/Aaditya_Backend_CV\.pdf/i)).toBeInTheDocument()
+    })
+
+    expect(screen.getAllByText(/Backend Engineer Intern/i).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: /Resume practice/i }))
+    expect(onNavigate).toHaveBeenCalledWith('Interviews', { jobId: 42 })
   })
 
-  it('switches to dual / unified view displaying both pathways', async () => {
+  it('stores track focus preference cleanly in localStorage', async () => {
     const user = userEvent.setup()
-    render(<Dashboard />)
 
-    const dualViewBtn = screen.getByRole('button', { name: /Dual View/i })
-    await user.click(dualViewBtn)
+    render(
+      <AuthProvider>
+        <Dashboard onNavigate={vi.fn()} />
+      </AuthProvider>,
+    )
 
-    expect(screen.getByText('All-in-One Career Intelligence Workspace.')).toBeInTheDocument()
-    expect(screen.getByText('Student & Fresher Pathway')).toBeInTheDocument()
-    expect(screen.getByText('Professional & Switcher Pathway')).toBeInTheDocument()
-    expect(screen.getByText('Overall Career Signal')).toBeInTheDocument()
-  })
-
-  it('calls onNavigate callback when quick launchpad and action buttons are clicked', async () => {
-    const user = userEvent.setup()
-    const handleNavigate = vi.fn()
-    render(<Dashboard onNavigate={handleNavigate} />)
-
-    const resumeBtn = screen.getByRole('button', { name: /01 · Resume/i })
-    await user.click(resumeBtn)
-    expect(handleNavigate).toHaveBeenCalledWith('Resume')
-
-    const jobsBtn = screen.getByRole('button', { name: /02 · Matching/i })
-    await user.click(jobsBtn)
-    expect(handleNavigate).toHaveBeenCalledWith('Jobs')
-
-    const roadmapBtn = screen.getByRole('button', { name: /03 · Roadmap/i })
-    await user.click(roadmapBtn)
-    expect(handleNavigate).toHaveBeenCalledWith('Roadmap')
-
-    const interviewBtn = screen.getByRole('button', { name: /04 · Practice/i })
-    await user.click(interviewBtn)
-    expect(handleNavigate).toHaveBeenCalledWith('Interviews')
+    const profBtn = screen.getByRole('button', { name: /^Professional$/i })
+    await user.click(profBtn)
+    expect(localStorage.getItem('careerlens-track')).toBe('professional')
   })
 })

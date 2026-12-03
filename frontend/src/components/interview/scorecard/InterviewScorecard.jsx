@@ -13,6 +13,7 @@ export default function InterviewScorecard({
   evaluationErrors,
   onToggleQuestion,
   onEvaluateAnswer,
+  onRetrySimilar,
 }) {
   const actionableFeedback = Array.from(
     new Set(
@@ -54,6 +55,7 @@ export default function InterviewScorecard({
         evaluationErrors={evaluationErrors}
         onToggle={onToggleQuestion}
         onEvaluate={onEvaluateAnswer}
+        onRetrySimilar={onRetrySimilar}
       />
     </div>
   )

@@ -189,7 +189,7 @@ function groupEvidenceBySkill(evidence) {
 
   return Array.from(groups.values()).map((group) => ({
     ...group,
-    supporting: [...group.supporting].sort((left, right) => {
+    supporting: group.supporting.toSorted((left, right) => {
       const leftPriority =
         SUPPORTING_SOURCE_ORDER[left.source_type] ?? 99
 
@@ -379,7 +379,7 @@ function AiSection({
           <button
             type="button"
             onClick={onRetryAi}
-            className="shrink-0 rounded-lg border border-sky-200/20 px-3 py-2 text-xs font-medium text-sky-100/75 transition hover:bg-sky-200/10 hover:text-[var(--cl-text)]"
+            className="shrink-0 rounded-lg border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-3 py-2 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
           >
             Retry
           </button>
@@ -402,6 +402,7 @@ export default function JobIntelligenceModel({
   aiLoading,
   aiError,
   onRetryAi,
+  onPracticeRole,
   onClose,
 }) {
   const closeButtonRef = useRef(null)
@@ -602,28 +603,28 @@ export default function JobIntelligenceModel({
             </div>
           ) : error ? (
             <div
-              className="rounded-xl border border-red-400/15 bg-red-400/[0.04] p-5"
+              className="rounded-xl border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] p-5"
               role="alert"
             >
-              <p className="text-sm font-medium text-red-100">
+              <p className="text-sm font-medium text-[var(--cl-danger)]">
                 Could not load match intelligence.
               </p>
 
-              <p className="mt-2 text-sm leading-6 text-red-100/55">
+              <p className="mt-2 text-sm leading-6 text-[var(--cl-text-soft)]">
                 {error}
               </p>
             </div>
           ) : explanation ? (
             <>
               <section>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-faint)]">
-                  Match intelligence
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-muted)]">
+                  Match breakdown
                 </p>
 
-                <h3 className="mt-2 text-xl font-medium tracking-[-0.02em] text-[var(--cl-text)]">
+                <h3 className="mt-1 text-xl font-semibold tracking-tight text-[var(--cl-text)]">
                   {explanation.match_level
                     ? `${explanation.match_level} alignment`
-                    : 'Your match breakdown'}
+                    : 'Role requirements vs. your résumé'}
                 </h3>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -650,6 +651,66 @@ export default function JobIntelligenceModel({
                 </div>
               </section>
 
+              {/* Side-by-side Role requires | Your résumé says | Supporting quote */}
+              {(explanation.matched_required_skills?.length > 0 ||
+                explanation.missing_required_skills?.length > 0) && (
+                <section className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4">
+                  <h3 className="text-base font-semibold text-[var(--cl-text)]">
+                    Requirement comparison
+                  </h3>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--cl-border)] text-[var(--cl-muted)]">
+                          <th className="py-2 pr-3 font-semibold">Role requires</th>
+                          <th className="py-2 pr-3 font-semibold">Your résumé says</th>
+                          <th className="py-2 font-semibold">Supporting quote</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--cl-border)]">
+                        {(explanation.matched_required_skills || []).map((skill) => {
+                          const matchedGroup = evidenceGroups.find(
+                            (group) =>
+                              group.skill.toLowerCase() === String(skill).toLowerCase(),
+                          )
+                          const quoteItem =
+                            matchedGroup?.supporting?.[0] || matchedGroup?.direct?.[0]
+                          const quoteText = quoteItem?.excerpt
+                            ? truncateExcerpt(quoteItem.excerpt, 140)
+                            : 'Listed in resume skills'
+                          return (
+                            <tr key={`req-matched-${skill}`}>
+                              <td className="py-2.5 pr-3 font-medium text-[var(--cl-text)]">
+                                {skill}
+                              </td>
+                              <td className="py-2.5 pr-3 font-medium text-[var(--cl-success)]">
+                                Evidenced
+                              </td>
+                              <td className="py-2.5 text-[var(--cl-text-soft)]">
+                                “{quoteText}”
+                              </td>
+                            </tr>
+                          )
+                        })}
+                        {(explanation.missing_required_skills || []).map((skill) => (
+                          <tr key={`req-gap-${skill}`}>
+                            <td className="py-2.5 pr-3 font-medium text-[var(--cl-text)]">
+                              {skill}
+                            </td>
+                            <td className="py-2.5 pr-3 font-medium text-[var(--cl-warning)]">
+                              Not detected
+                            </td>
+                            <td className="py-2.5 text-[var(--cl-muted)]">
+                              No direct quote found in uploaded résumé
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
               <AiSection
                 aiExplanation={aiExplanation}
                 aiLoading={aiLoading}
@@ -670,20 +731,15 @@ export default function JobIntelligenceModel({
               />
 
               <section>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
-                  Resume evidence
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]">
+                  Supporting résumé quotes
                 </p>
 
-                <h3 className="mt-2 text-xl font-medium tracking-[-0.02em] text-[var(--cl-text)]">
-                  What in your resume supports this match
+                <h3 className="mt-1 text-lg font-semibold text-[var(--cl-text)]">
+                  Evidence details by skill
                 </h3>
 
-                <p className="mt-2 text-xs leading-5 text-[var(--cl-faint)]">
-                  Evidence is grouped by skill, with direct resume evidence
-                  separated from supporting project and experience evidence.
-                </p>
-
-                <div className="mt-5 space-y-3">
+                <div className="mt-4 space-y-3">
                   {evidenceGroups.length > 0 ? (
                     evidenceGroups.map((group) => (
                       <EvidenceGroup
@@ -693,39 +749,67 @@ export default function JobIntelligenceModel({
                     ))
                   ) : (
                     <div className="rounded-xl border border-dashed border-[var(--cl-border)] bg-[var(--cl-surface-muted)] px-4 py-5 text-sm leading-6 text-[var(--cl-muted)]">
-                      No resume evidence was returned for the matched skills.
+                      No résumé evidence was returned for the matched skills.
                     </div>
                   )}
                 </div>
               </section>
 
               <section className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--cl-faint)]">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-muted)]">
                   Next step
                 </p>
 
                 {aiExplanation?.next_step ? (
-                  <p className="mt-3 text-sm leading-6 text-[var(--cl-text-soft)]">
+                  <p className="mt-2 text-sm leading-6 text-[var(--cl-text-soft)]">
                     {aiExplanation.next_step}
                   </p>
                 ) : aiError ? (
-                  <p className="mt-3 text-sm leading-6 text-[var(--cl-muted)]">
+                  <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
                     The structured next step is temporarily unavailable.
                   </p>
+                ) : null}
+
+                {onPracticeRole ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPracticeRole(job.id)
+                      onClose?.()
+                    }}
+                    className="mt-4 inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                  >
+                    Practice for this role →
+                  </button>
                 ) : null}
               </section>
 
               <section>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--cl-faint)]">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-muted)]">
                   Job description
                 </p>
 
-                <p className="mt-3 text-sm leading-6 text-[var(--cl-muted)]">
+                <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
                   {job.description || 'No job description was provided.'}
                 </p>
               </section>
             </>
-          ) : null}
+          ) : (
+            onPracticeRole && job?.id ? (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPracticeRole(job.id)
+                    onClose?.()
+                  }}
+                  className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                >
+                  Practice for this role →
+                </button>
+              </div>
+            ) : null
+          )}
         </div>
       </aside>
     </div>

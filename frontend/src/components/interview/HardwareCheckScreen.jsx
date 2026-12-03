@@ -172,69 +172,108 @@ export default function HardwareCheckScreen({
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-1 sm:px-2 animate-fade-in text-slate-100">
-      {/* Studio Header Console */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0d1220]/95 p-6 shadow-xl backdrop-blur-xl">
+    <div className="mx-auto max-w-5xl space-y-5 px-1 sm:px-2 text-[var(--cl-text)]">
+      {/* Hardware Pre-Check Header */}
+      <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-400">
-                <Radio className="h-3.5 w-3.5" />
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-[var(--cl-accent)]/30 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]">
+                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
-              <p className="text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-indigo-400">
-                Pre-Flight Hardware & Verification Check
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]">
+                Pre-Flight Hardware &amp; Verification Check
               </p>
             </div>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">
-              System & Environment Setup
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--cl-text)]">
+              System &amp; Environment Setup
             </h1>
-            <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-              Verify video, audio, and network connectivity, and register your face identity before entering the AI Interview Room.
+            <p className="mt-1 text-sm text-[var(--cl-muted)]">
+              Verify camera, audio, and network readiness—or switch to typed practice at any time.
             </p>
           </div>
 
-          {session?.id && (
-            <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 font-mono text-xs text-slate-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span>Session #{session.id}</span>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {interviewMode === 'practice' && (
+              <button
+                type="button"
+                onClick={() => {
+                  proceedingRef.current = true
+                  onProceed({
+                    mode: 'practice',
+                    stream: null,
+                    registeredFace: null,
+                  })
+                }}
+                className="rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+              >
+                Continue by typing
+              </button>
+            )}
+            {session?.id && (
+              <div className="flex items-center gap-2 rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-3 py-1.5 font-mono text-xs text-[var(--cl-text)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--cl-success)]" aria-hidden="true" />
+                <span>Session #{session.id}</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {mediaError && (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-950/20 p-4 text-xs text-red-300">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <p>{mediaError}</p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] p-4 text-sm text-[var(--cl-danger)]"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{mediaError}</p>
+          </div>
+          {interviewMode === 'practice' && (
+            <button
+              type="button"
+              onClick={() => {
+                proceedingRef.current = true
+                onProceed({
+                  mode: 'practice',
+                  stream: null,
+                  registeredFace: null,
+                })
+              }}
+              className="rounded-lg bg-[var(--cl-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+            >
+              Continue by typing
+            </button>
+          )}
         </div>
       )}
 
       {/* Main Studio Setup Grid */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-        {/* Left Column: Video Mirror & Biometric Reticle (7 cols) */}
+        {/* Left Column: Video Mirror & Face Verification (7 cols) */}
         <div className="space-y-4 md:col-span-7">
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-800 bg-black shadow-2xl">
+          <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[#0E171A] shadow-[var(--shadow-soft)]">
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className="h-full w-full object-cover scale-x-[-1]"
+              className="h-full w-full scale-x-[-1] object-cover"
             />
 
-            {/* Technical Reticle Guide */}
+            {/* Framing Guide Reticle */}
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div
-                className={`h-48 w-40 rounded-[45%] border-2 transition-all duration-300 flex items-center justify-center ${
+                className={`flex h-48 w-40 items-center justify-center rounded-[45%] border-2 transition-all duration-300 ${
                   faceCount > 1
-                    ? 'border-red-500 bg-red-500/10 shadow-[0_0_20px_rgba(239,68,68,0.4)] animate-pulse'
+                    ? 'animate-pulse border-[var(--cl-danger)] bg-[var(--cl-danger-soft)]'
                     : isFaceAligned && faceCount === 1
-                    ? 'border-emerald-400 border-solid bg-emerald-500/5 shadow-[0_0_15px_rgba(52,211,153,0.3)]'
-                    : 'border-2 border-dashed border-amber-400/60'
+                    ? 'border-[var(--cl-success)] bg-[var(--cl-success)]/10'
+                    : 'border-dashed border-[var(--cl-warning)]/70'
                 }`}
               >
                 {faceCount > 1 && (
-                  <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider text-white shadow-lg">
+                  <span className="rounded-full bg-[var(--cl-danger)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--cl-bg-dark)] shadow">
                     Multiple Faces ({faceCount})
                   </span>
                 )}
@@ -242,25 +281,17 @@ export default function HardwareCheckScreen({
             </div>
 
             {/* Top-Left: Face Framing Detection Pill */}
-            <div className="absolute top-3 left-3 flex items-center gap-2 rounded-full bg-black/80 px-3 py-1 text-[11px] backdrop-blur-md border border-white/10 shadow-lg">
+            <div className="absolute top-3 left-3 flex items-center gap-2 rounded-full border border-white/15 bg-[#0E171A]/85 px-3 py-1 text-xs text-[#EFF6F5] backdrop-blur-md">
               <span
                 className={`h-2 w-2 rounded-full ${
                   faceCount > 1
-                    ? 'bg-red-500 animate-pulse'
+                    ? 'animate-pulse bg-[#FF9CAB]'
                     : faceCount === 1
-                    ? 'bg-emerald-400'
-                    : 'bg-amber-400'
+                    ? 'bg-[#78DFB1]'
+                    : 'bg-[#FFD087]'
                 }`}
               />
-              <span
-                className={`font-mono text-[10px] ${
-                  faceCount > 1
-                    ? 'text-red-400 font-bold'
-                    : faceCount === 1
-                    ? 'text-emerald-300'
-                    : 'text-amber-300'
-                }`}
-              >
+              <span className="font-mono text-xs">
                 {faceCount > 1
                   ? `Multiple Faces (${faceCount})`
                   : faceCount === 1
@@ -269,25 +300,28 @@ export default function HardwareCheckScreen({
               </span>
             </div>
 
-            {/* Live Audio Indicator Badge */}
-            <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-black/80 px-3 py-1 text-xs backdrop-blur-md border border-white/10 shadow-lg">
-              <Mic className={`h-3.5 w-3.5 ${isSpeaking ? 'text-emerald-400' : 'text-slate-400'}`} />
-              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className="h-full bg-emerald-400 transition-all duration-75"
-                  style={{ width: `${Math.min(100, audioLevel * 1.5)}%` }}
-                />
-              </div>
-              <span className="text-[10px] text-slate-300 font-mono">
+            {/* Bottom-Left: Live Audio Indicator with native <progress> */}
+            <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full border border-white/15 bg-[#0E171A]/85 px-3 py-1 text-xs text-[#EFF6F5] backdrop-blur-md">
+              <Mic
+                className={`h-3.5 w-3.5 ${isSpeaking ? 'text-[#78DFB1]' : 'text-[#AEC3C3]'}`}
+                aria-hidden="true"
+              />
+              <progress
+                className="cl-progress w-16"
+                max={100}
+                value={Math.min(100, audioLevel * 1.5)}
+                aria-label="Microphone volume meter"
+              />
+              <span className="font-mono text-xs text-[#D3E3E2]">
                 {audioLevel}%
               </span>
             </div>
 
-            {/* Camera Status */}
-            <div className="absolute top-3 right-3 rounded-full bg-black/75 px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-300 backdrop-blur-md border border-white/10">
+            {/* Top-Right: Camera Status */}
+            <div className="absolute top-3 right-3 rounded-full border border-white/15 bg-[#0E171A]/85 px-3 py-1 font-mono text-xs text-[#EFF6F5] backdrop-blur-md">
               {hasCamera ? (
-                <span className="flex items-center gap-1.5 text-emerald-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="flex items-center gap-1.5 text-[#78DFB1]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#78DFB1]" />
                   Camera Active
                 </span>
               ) : (
@@ -296,51 +330,51 @@ export default function HardwareCheckScreen({
             </div>
           </div>
 
-          {/* Biometric Face Registration Card */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0d1220]/95 p-4 shadow-xl backdrop-blur-xl space-y-3">
-            <div className="flex items-center justify-between">
+          {/* Face Registration Card */}
+          <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ScanFace className="h-4 w-4 text-indigo-400" />
-                <span className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-200">
+                <ScanFace className="h-4 w-4 text-[var(--cl-accent)]" aria-hidden="true" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--cl-text)]">
                   Candidate Face Registration
                 </span>
               </div>
               {isRegistered ? (
-                <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-950/20 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-400">
-                  <CheckCircle2 className="h-3 w-3" />
+                <span className="flex items-center gap-1 rounded-full border border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--cl-success)]">
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                   Registered
                 </span>
               ) : (
-                <span className="rounded-full border border-amber-500/30 bg-amber-950/20 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-amber-400">
+                <span className="rounded-full border border-[var(--cl-warning)]/35 bg-[var(--cl-warning-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--cl-warning)]">
                   Registration Required
                 </span>
               )}
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs leading-relaxed text-[var(--cl-muted)]">
               {faceStatusMessage}
             </p>
 
-            <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-800/60">
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--cl-border)] pt-3">
               {isRegistered ? (
-                <div className="flex items-center justify-between w-full">
+                <div className="flex w-full items-center justify-between">
                   <div className="flex items-center gap-3">
                     {registeredProfile?.snapshotUrl ? (
                       <img
                         src={registeredProfile.snapshotUrl}
                         alt="Registered Candidate Face"
-                        className="h-11 w-11 rounded-xl object-cover border border-emerald-500/40 shadow-md"
+                        className="h-11 w-11 rounded-xl border border-[var(--cl-success)]/40 object-cover"
                       />
                     ) : (
-                      <div className="h-11 w-11 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                        <CheckCircle2 className="h-5 w-5" />
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] text-[var(--cl-success)]">
+                        <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                       </div>
                     )}
                     <div>
-                      <span className="text-xs font-semibold text-white block">
-                        Identity Verified & Locked
+                      <span className="block text-xs font-semibold text-[var(--cl-text)]">
+                        Identity Verified &amp; Locked
                       </span>
-                      <span className="text-[10px] font-mono text-slate-400">
+                      <span className="font-mono text-xs text-[var(--cl-muted)]">
                         {registeredProfile?.timestamp
                           ? `Timestamp: ${new Date(registeredProfile.timestamp).toLocaleTimeString()}`
                           : 'Identity Verified'}
@@ -350,29 +384,29 @@ export default function HardwareCheckScreen({
                   <button
                     type="button"
                     onClick={resetRegistration}
-                    className="flex items-center gap-1 text-[11px] font-mono text-slate-400 hover:text-white transition"
+                    className="flex items-center gap-1 text-xs font-medium text-[var(--cl-muted)] transition hover:text-[var(--cl-text)]"
                   >
-                    <RefreshCw className="h-3 w-3" />
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     Re-verify
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-[11px] text-slate-400">
+                <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--cl-muted)]">
                     Center face with zero secondary persons in view.
                   </span>
                   <button
                     type="button"
                     disabled={faceCount !== 1}
                     onClick={registerFace}
-                    className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold shadow-md transition ${
+                    className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                       faceCount === 1
-                        ? 'bg-indigo-600 text-white hover:bg-indigo-500'
-                        : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/40'
+                        ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] hover:bg-[var(--cl-accent-hover)]'
+                        : 'cursor-not-allowed border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] text-[var(--cl-faint)]'
                     }`}
                   >
-                    <ScanFace className="h-3.5 w-3.5" />
-                    <span>Register & Verify Face</span>
+                    <ScanFace className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Register &amp; Verify Face</span>
                   </button>
                 </div>
               )}
@@ -380,145 +414,139 @@ export default function HardwareCheckScreen({
           </div>
         </div>
 
-        {/* Right Column: Hardware Diagnostics & Experience Mode (5 cols) */}
+        {/* Right Column: Diagnostics & Mode Selector (5 cols) */}
         <div className="space-y-4 md:col-span-5">
-          {/* Hardware Diagnostic Checklist */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0d1220]/95 p-5 shadow-xl backdrop-blur-xl space-y-2.5">
-            <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-300">
-              Hardware & Integrity Status
-            </h3>
+          <div className="space-y-2.5 rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 shadow-xs">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--cl-text)]">
+              Hardware &amp; Integrity Status
+            </h2>
 
-            {/* Camera */}
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-3">
               <div className="flex items-center gap-2.5">
-                <Camera className="h-4 w-4 text-slate-400" />
-                <span className="text-xs font-medium text-slate-200">Camera</span>
+                <Camera className="h-4 w-4 text-[var(--cl-muted)]" aria-hidden="true" />
+                <span className="text-xs font-medium text-[var(--cl-text)]">Camera</span>
               </div>
               {hasCamera ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-[var(--cl-success)]" aria-label="Camera ready" />
               ) : (
-                <span className="text-[10px] font-mono text-amber-400">Checking...</span>
+                <span className="font-mono text-xs text-[var(--cl-warning)]">Checking...</span>
               )}
             </div>
 
-            {/* Mic */}
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-3">
               <div className="flex items-center gap-2.5">
-                <Mic className="h-4 w-4 text-slate-400" />
-                <span className="text-xs font-medium text-slate-200">Microphone</span>
+                <Mic className="h-4 w-4 text-[var(--cl-muted)]" aria-hidden="true" />
+                <span className="text-xs font-medium text-[var(--cl-text)]">Microphone</span>
               </div>
               {hasMic ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-[var(--cl-success)]" aria-label="Microphone ready" />
               ) : (
-                <span className="text-[10px] font-mono text-amber-400">Checking...</span>
+                <span className="font-mono text-xs text-[var(--cl-warning)]">Checking...</span>
               )}
             </div>
 
-            {/* Face Identity & Interview Norms */}
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-3">
               <div className="flex items-center gap-2.5">
-                <ScanFace className="h-4 w-4 text-slate-400" />
-                <span className="text-xs font-medium text-slate-200">Face Identity & Norms</span>
+                <ScanFace className="h-4 w-4 text-[var(--cl-muted)]" aria-hidden="true" />
+                <span className="text-xs font-medium text-[var(--cl-text)]">Face Identity &amp; Norms</span>
               </div>
               {isRegistered && faceCount === 1 ? (
-                <div className="flex items-center gap-1 text-[10px] font-mono font-semibold text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                <div className="flex items-center gap-1 font-mono text-xs font-semibold text-[var(--cl-success)]">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>1 Face Verified</span>
                 </div>
               ) : faceCount > 1 ? (
-                <div className="flex items-center gap-1 text-[10px] font-mono font-semibold text-red-400">
-                  <AlertCircle className="h-3.5 w-3.5 text-red-400" />
+                <div className="flex items-center gap-1 font-mono text-xs font-semibold text-[var(--cl-danger)]">
+                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Multiple Faces ({faceCount})</span>
                 </div>
               ) : !isRegistered ? (
-                <span className="text-[10px] font-mono text-amber-400">Registration Required</span>
+                <span className="font-mono text-xs text-[var(--cl-warning)]">Registration Required</span>
               ) : (
-                <span className="text-[10px] font-mono text-amber-400">Face Out of View</span>
+                <span className="font-mono text-xs text-[var(--cl-warning)]">Face Out of View</span>
               )}
             </div>
 
-            {/* Speaker Output */}
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-3">
               <div className="flex items-center gap-2.5">
-                <Volume2 className="h-4 w-4 text-slate-400" />
-                <span className="text-xs font-medium text-slate-200">Speaker Output</span>
+                <Volume2 className="h-4 w-4 text-[var(--cl-muted)]" aria-hidden="true" />
+                <span className="text-xs font-medium text-[var(--cl-text)]">Speaker Output</span>
               </div>
               <button
                 type="button"
                 onClick={handlePlaySpeakerTest}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-mono text-slate-200 hover:bg-slate-700 transition"
+                className="rounded-lg border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-2.5 py-1 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
               >
                 {audioPlayed ? 'Test Again' : 'Play Chime'}
               </button>
             </div>
 
-            {/* Network Latency */}
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-3">
               <div className="flex items-center gap-2.5">
-                <Wifi className="h-4 w-4 text-slate-400" />
-                <span className="text-xs font-medium text-slate-200">Network Ping</span>
+                <Wifi className="h-4 w-4 text-[var(--cl-muted)]" aria-hidden="true" />
+                <span className="text-xs font-medium text-[var(--cl-text)]">Network Ping</span>
               </div>
-              <span className="text-xs font-mono text-slate-400">
+              <span className="font-mono text-xs text-[var(--cl-text-soft)]">
                 {networkLoading ? 'Pinging...' : `${networkLatency} ms`}
               </span>
             </div>
           </div>
 
-          {/* Mode Selector */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0d1220]/95 p-5 shadow-xl backdrop-blur-xl space-y-3">
-            <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-300">
+          <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 shadow-xs">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--cl-text)]">
               Select Experience Mode
-            </h3>
+            </h2>
 
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setInterviewMode('practice')}
+                aria-pressed={interviewMode === 'practice'}
                 className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
                   interviewMode === 'practice'
-                    ? 'border-indigo-500 bg-indigo-950/30 text-white shadow-md'
-                    : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:border-slate-700'
+                    ? 'border-[var(--cl-accent)] bg-[var(--cl-accent-soft)] text-[var(--cl-text)]'
+                    : 'border-[var(--cl-border)] bg-[var(--cl-surface-soft)] text-[var(--cl-muted)] hover:border-[var(--cl-border-strong)]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-medium text-xs">
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--cl-text)]">
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--cl-accent)]" aria-hidden="true" />
                   Practice Mode
                 </div>
-                <p className="mt-1 text-[10px] leading-4 text-slate-400">
-                  Coaching, instant exemplar answers, and roadmap skill sync.
+                <p className="mt-1 text-xs leading-4 text-[var(--cl-muted)]">
+                  Coaching, exemplar answers, and roadmap skill sync.
                 </p>
               </button>
 
               <button
                 type="button"
                 onClick={() => setInterviewMode('proctored')}
+                aria-pressed={interviewMode === 'proctored'}
                 className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
                   interviewMode === 'proctored'
-                    ? 'border-red-500/80 bg-red-950/25 text-white shadow-md'
-                    : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:border-slate-700'
+                    ? 'border-[var(--cl-danger)] bg-[var(--cl-danger-soft)] text-[var(--cl-text)]'
+                    : 'border-[var(--cl-border)] bg-[var(--cl-surface-soft)] text-[var(--cl-muted)] hover:border-[var(--cl-border-strong)]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-medium text-xs">
-                  <Shield className="h-3.5 w-3.5 text-red-400" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--cl-text)]">
+                  <Shield className="h-3.5 w-3.5 text-[var(--cl-danger)]" aria-hidden="true" />
                   Proctored Mode
                 </div>
-                <p className="mt-1 text-[10px] leading-4 text-slate-400">
-                  Fullscreen lockdown, tab switch interception & 3-warning audit.
+                <p className="mt-1 text-xs leading-4 text-[var(--cl-muted)]">
+                  Fullscreen lockdown, tab switch guard &amp; 3-warning audit.
                 </p>
               </button>
             </div>
           </div>
 
-          {/* Action Launch Bar */}
           <div className="space-y-2 pt-1">
             {!canProceed && (
-              <p className="text-[11px] text-amber-400 text-center px-1">
+              <p className="px-1 text-center text-xs text-[var(--cl-warning)]">
                 {!hasCamera || !hasMic
                   ? 'Camera and microphone must be active to proceed.'
                   : faceCount > 1
-                  ? '⚠️ Multiple faces detected. Ensure only the candidate is present.'
+                  ? 'Multiple faces detected. Ensure only the candidate is present.'
                   : !isRegistered
-                  ? '📸 Please register your face identity above to meet interview norms.'
+                  ? 'Please register your face identity above to meet interview norms.'
                   : 'Please position your face inside the camera guide to start.'}
               </p>
             )}
@@ -528,7 +556,7 @@ export default function HardwareCheckScreen({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="flex-1 rounded-xl border border-slate-800 bg-slate-900/60 py-3 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition"
+                  className="flex-1 rounded-xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] py-3 text-xs font-semibold text-[var(--cl-text)] transition hover:bg-[var(--cl-surface-soft)]"
                 >
                   Cancel
                 </button>
@@ -537,13 +565,13 @@ export default function HardwareCheckScreen({
                 type="button"
                 disabled={!canProceed}
                 onClick={handleStartInterview}
-                className={`flex items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold shadow-xl transition ${
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold transition ${
                   canProceed
-                    ? 'flex-1 bg-indigo-600 text-white hover:bg-indigo-500'
-                    : 'flex-1 bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/40'
+                    ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] hover:bg-[var(--cl-accent-hover)]'
+                    : 'cursor-not-allowed border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] text-[var(--cl-faint)]'
                 }`}
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 <span>Enter AI Interview Room</span>
               </button>
             </div>

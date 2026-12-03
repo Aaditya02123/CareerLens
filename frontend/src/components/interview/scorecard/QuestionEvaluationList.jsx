@@ -23,9 +23,10 @@ export default function QuestionEvaluationList({
   evaluationErrors,
   onToggle,
   onEvaluate,
+  onRetrySimilar,
 }) {
   const evaluations = Array.isArray(scorecard?.answer_evaluations)
-    ? [...scorecard.answer_evaluations].sort(
+    ? scorecard.answer_evaluations.toSorted(
         (first, second) =>
           Number(first.conversation_order ?? first.question_order ?? 0) -
           Number(second.conversation_order ?? second.question_order ?? 0),
@@ -68,6 +69,7 @@ export default function QuestionEvaluationList({
               error={evaluationErrors?.[evaluation.answer_id]}
               onToggle={() => onToggle(`evaluation-${evaluation.answer_id}`)}
               onEvaluate={() => onEvaluate(evaluation.answer_id)}
+              onRetrySimilar={onRetrySimilar}
             />
           ))}
 

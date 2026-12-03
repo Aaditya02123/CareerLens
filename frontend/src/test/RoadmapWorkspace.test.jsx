@@ -340,6 +340,7 @@ describe('roadmap workflow', () => {
       (await screen.findAllByText('Python documentation')).length,
     ).toBeGreaterThan(0)
 
+    await user.click(screen.getByRole('button', { name: 'Edit plan' }))
     await user.click(
       screen.getByRole('button', { name: 'Save preferences' }),
     )
@@ -444,6 +445,7 @@ describe('roadmap workflow', () => {
     const user = await renderRoadmap()
     const initialCallCount = fetchRoadmapSchedule.mock.calls.length
 
+    await user.click(screen.getByRole('button', { name: 'Edit plan' }))
     await user.click(
       screen.getByRole('button', { name: 'Save preferences' }),
     )

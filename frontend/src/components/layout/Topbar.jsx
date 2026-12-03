@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogIn, LogOut, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, LogIn, LogOut, RotateCcw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
 function SunIcon({ className }) {
@@ -44,43 +44,19 @@ function MoonIcon({ className }) {
   )
 }
 
-function getStatusView(status) {
-  if (status === 'healthy') {
-    return {
-      label: 'System operational',
-      tone: 'text-[var(--cl-success)]',
-      dot: 'bg-[var(--cl-success)]',
-    }
-  }
-
-  if (status === 'loading') {
-    return {
-      label: 'Checking backend',
-      tone: 'text-[var(--cl-muted)]',
-      dot: 'bg-[var(--cl-warning)]',
-    }
-  }
-
-  return {
-    label: 'Backend unavailable',
-    tone: 'text-[var(--cl-muted)]',
-    dot: 'bg-[var(--cl-danger)]',
-  }
-}
-
 function Topbar({
   title,
   description,
   backendStatus,
+  onRetryHealth,
   theme = 'dark',
   onToggleTheme,
+  onNavigate,
 }) {
-  const statusView = getStatusView(backendStatus)
   const { user, isAuthenticated, logout, openAuthModal } = useAuth()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const menuRef = useRef(null)
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     function handleClickOutside(event) {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -102,52 +78,77 @@ function Topbar({
       : 'A'
 
   return (
-    <header className="border-b border-[var(--cl-border)] bg-[var(--cl-bg)]/80 px-4 py-4 backdrop-blur-xl transition-colors duration-200 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--cl-faint)]">
-            CareerLens
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--cl-text)]">
-            {title}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--cl-muted)]">
-            {description}
-          </p>
+    <header className="border-b border-[var(--cl-border)] bg-[var(--cl-bg)]/90 px-4 py-2.5 backdrop-blur-lg transition-colors duration-200 sm:px-6 lg:px-8 lg:py-4">
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('Overview')}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-[var(--cl-border-strong)] bg-[var(--cl-accent-soft)] text-xs font-semibold text-[var(--cl-accent)] lg:hidden"
+              aria-label="Go to CareerLens home"
+            >
+              CL
+            </button>
+          )}
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold tracking-tight text-[var(--cl-text)] sm:text-xl lg:text-2xl">
+              {title}
+            </h1>
+            {description && (
+              <p className="hidden truncate text-sm text-[var(--cl-muted)] lg:mt-0.5 lg:block">
+                {description}
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          {backendStatus === 'unavailable' && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-full border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] px-2.5 py-1 text-xs font-medium text-[var(--cl-danger)]"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Backend offline</span>
+              {onRetryHealth && (
+                <button
+                  type="button"
+                  onClick={onRetryHealth}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--cl-danger)]/35 bg-[var(--cl-surface)] px-2 py-0.5 text-xs font-semibold text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {onToggleTheme && (
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="flex items-center gap-2 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)] px-3 py-2 text-xs font-medium text-[var(--cl-text)] shadow-xs transition hover:border-[var(--cl-border-strong)] hover:bg-[var(--cl-surface-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]"
+              className="flex items-center gap-1.5 rounded-full border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--cl-text)] transition hover:bg-[var(--cl-surface-soft)]"
             >
               {theme === 'dark' ? (
                 <>
                   <SunIcon className="h-4 w-4 text-[var(--cl-accent)]" />
-                  <span className="text-xs font-medium text-[var(--cl-text-soft)]">Light</span>
+                  <span className="hidden text-xs font-medium text-[var(--cl-text-soft)] sm:inline">
+                    Light
+                  </span>
                 </>
               ) : (
                 <>
                   <MoonIcon className="h-4 w-4 text-[var(--cl-accent)]" />
-                  <span className="text-xs font-medium text-[var(--cl-text-soft)]">Dark</span>
+                  <span className="hidden text-xs font-medium text-[var(--cl-text-soft)] sm:inline">
+                    Dark
+                  </span>
                 </>
               )}
             </button>
           )}
-
-          <div className="flex items-center gap-2 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] px-3 py-2">
-            <span
-              className={`h-2 w-2 rounded-full ${statusView.dot}`}
-              aria-hidden="true"
-            />
-            <span className={`text-xs font-medium ${statusView.tone}`}>
-              {statusView.label}
-            </span>
-          </div>
 
           {isAuthenticated ? (
             <div className="relative" ref={menuRef}>
@@ -157,38 +158,31 @@ function Topbar({
                 aria-expanded={dropdownOpen}
                 aria-haspopup="true"
                 aria-label={`User menu for ${user?.name || user?.email}`}
-                className="flex items-center gap-2 rounded-full border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-1 pr-3 text-left transition hover:border-[var(--cl-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]"
+                className="flex items-center gap-2 rounded-full border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-1 pr-2.5 text-left transition hover:border-[var(--cl-accent)]"
               >
                 <div
-                  className="grid h-8 w-8 place-items-center rounded-full bg-[var(--cl-accent)] text-xs font-semibold text-[var(--cl-accent-contrast)]"
-                  aria-label="User profile placeholder"
-                  role="img"
+                  className="grid h-7 w-7 place-items-center rounded-full bg-[var(--cl-accent)] text-xs font-semibold text-[var(--cl-accent-contrast)]"
+                  aria-hidden="true"
                 >
                   {initial}
                 </div>
-                <div className="hidden sm:block">
-                  <span className="block truncate text-xs font-semibold text-[var(--cl-text)]">
-                    {user?.name || 'User'}
-                  </span>
-                </div>
+                <span className="hidden max-w-28 truncate text-xs font-semibold text-[var(--cl-text)] sm:inline">
+                  {user?.name || 'User'}
+                </span>
               </button>
 
               {dropdownOpen && (
                 <div
-                  className="absolute right-0 mt-2 w-56 rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-2 shadow-[var(--shadow-soft)] z-50 animate-in fade-in zoom-in-95 duration-150"
+                  className="absolute right-0 z-50 mt-2 w-56 rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-2 shadow-[var(--shadow-soft)]"
                   role="menu"
                 >
                   <div className="border-b border-[var(--cl-border)] px-3 py-2">
                     <p className="truncate text-xs font-semibold text-[var(--cl-text)]">
-                      {user?.name}
+                      {user?.name || 'User'}
                     </p>
-                    <p className="truncate text-[11px] text-[var(--cl-muted)]">
+                    <p className="truncate text-xs text-[var(--cl-muted)]">
                       {user?.email}
                     </p>
-                    <div className="mt-1.5 flex items-center gap-1 text-[10px] text-[var(--cl-success)]">
-                      <ShieldCheck className="h-3 w-3" />
-                      <span>Authenticated Session</span>
-                    </div>
                   </div>
 
                   <div className="pt-1">
@@ -201,7 +195,7 @@ function Topbar({
                       }}
                       className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs font-medium text-[var(--cl-danger)] transition hover:bg-[var(--cl-danger-soft)]"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Sign Out</span>
                     </button>
                   </div>
@@ -212,9 +206,9 @@ function Topbar({
             <button
               type="button"
               onClick={() => openAuthModal('login')}
-              className="flex items-center gap-1.5 rounded-full bg-[var(--cl-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cl-accent-contrast)] shadow-xs transition hover:bg-[var(--cl-accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--cl-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
             >
-              <LogIn className="h-3.5 w-3.5" />
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Sign In</span>
             </button>
           )}

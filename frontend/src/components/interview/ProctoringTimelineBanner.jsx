@@ -52,10 +52,10 @@ export default function ProctoringTimelineBanner({ sessionId }) {
           <div
             className={`flex h-10 w-10 items-center justify-center rounded-xl ${
               isClean
-                ? 'bg-emerald-500/15 text-emerald-400'
+                ? 'bg-[var(--cl-success-soft)] text-[var(--cl-success)]'
                 : isFlagged
-                ? 'bg-red-500/15 text-red-400'
-                : 'bg-amber-500/15 text-amber-400'
+                ? 'bg-[var(--cl-danger-soft)] text-[var(--cl-danger)]'
+                : 'bg-[var(--cl-warning-soft)] text-[var(--cl-warning)]'
             }`}
           >
             {isClean ? (
@@ -67,16 +67,16 @@ export default function ProctoringTimelineBanner({ sessionId }) {
 
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--cl-faint)]">
-                Berri Proctor Verification
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-muted)]">
+                Session integrity check
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${
                   isClean
-                    ? 'bg-emerald-500/10 text-emerald-400'
+                    ? 'bg-[var(--cl-success-soft)] text-[var(--cl-success)]'
                     : isFlagged
-                    ? 'bg-red-500/10 text-red-400'
-                    : 'bg-amber-500/10 text-amber-400'
+                    ? 'bg-[var(--cl-danger-soft)] text-[var(--cl-danger)]'
+                    : 'bg-[var(--cl-warning-soft)] text-[var(--cl-warning)]'
                 }`}
               >
                 {status.replace('_', ' ')}
