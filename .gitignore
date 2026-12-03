@@ -44,3 +44,9 @@ recordings/
 *.swo
 Thumbs.db
 .DS_Store
+
+# Local agent skill installations (kept on disk for AI agents, excluded from Source Control)
+.agents/
+.claude/
+agent/
+skills-lock.json
