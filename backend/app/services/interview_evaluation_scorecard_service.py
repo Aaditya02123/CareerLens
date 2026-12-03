@@ -958,11 +958,18 @@ class InterviewEvaluationScorecardService:
                     "The evaluation provider returned invalid structured data."
                 )
 
-        weighted_score = 0.0
+        # Scoring formula v2: normalize by the weights of the criteria
+        # actually attached to this question so criterion subsets still map
+        # cleanly to [0.0, 5.0] instead of shrinking under 100.
+        total_applicable_weight = sum(
+            criterion_map[item.criterion_id].weight_percent
+            for item in payload.criterion_evaluations
+        )
+        weighted_sum = 0.0
         criterion_rows: list[dict] = []
         for item in payload.criterion_evaluations:
             criterion = criterion_map[item.criterion_id]
-            weighted_score += item.score * criterion.weight_percent / 100
+            weighted_sum += item.score * criterion.weight_percent
             criterion_rows.append(
                 {
                     "criterion_id": item.criterion_id,
@@ -973,7 +980,11 @@ class InterviewEvaluationScorecardService:
                     "improvement_suggestion": item.improvement_suggestion,
                 }
             )
-        weighted_score = round(weighted_score, 2)
+        weighted_score = (
+            round(weighted_sum / total_applicable_weight, 2)
+            if total_applicable_weight > 0
+            else 0.0
+        )
 
         previous = self.evaluation_repository.list_by_session_id(session_id)
         existing_data = [

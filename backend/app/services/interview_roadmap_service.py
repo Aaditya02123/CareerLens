@@ -46,24 +46,32 @@ class InterviewRoadmapSyncService:
             self.db.add(roadmap)
             self.db.flush()
 
-        # 2. Extract weak competencies from scorecard or answer evaluations
+        # 2. Extract only genuinely observed weak competencies / gaps
         scorecard_stmt = select(InterviewScorecard).where(
             InterviewScorecard.session_id == session_id
         )
         scorecard = self.db.scalar(scorecard_stmt)
 
         candidate_gaps: set[str] = set()
+        has_low_evaluation = any(
+            float(evaluation.weighted_score) < 3.5
+            for evaluation in session.evaluations
+        )
+        scorecard_has_weakness = (
+            scorecard is not None
+            and scorecard.overall_score is not None
+            and float(scorecard.overall_score) < 3.5
+        )
 
-        if scorecard and scorecard.improvement_areas:
+        if scorecard and scorecard.improvement_areas and (scorecard_has_weakness or has_low_evaluation):
             for item in scorecard.improvement_areas:
                 if item and item.strip():
-                    # Clean up sentences to concise competency phrases
                     cleaned = item.split(":")[0].split(".")[0].strip()
                     candidate_gaps.add(cleaned[:60])
 
-        # Also pull low-scoring evaluated questions if any
+        # Pull low-scoring evaluated questions explicitly
         for evaluation in session.evaluations:
-            if float(evaluation.weighted_score) < 3.2:
+            if float(evaluation.weighted_score) < 3.5:
                 candidate_gaps.add(evaluation.competency_reference.strip()[:60])
 
         # Pull missing engineering practices & unverified resume skills from GitHub audit
@@ -75,11 +83,6 @@ class InterviewRoadmapSyncService:
             for skill in github_context.get("unverified_resume_skills", [])[:3]:
                 if isinstance(skill, str) and skill.strip():
                     candidate_gaps.add(f"{skill.strip()} (Practical Verification)"[:60])
-
-        if not candidate_gaps:
-            # If all scored high, use any target competencies from blueprint
-            for comp in blueprint.competencies[:2]:
-                candidate_gaps.add(comp.name.strip()[:60])
 
         # 3. Add to roadmap items if not already present
         existing_items_stmt = select(LearningRoadmapItem.skill).where(

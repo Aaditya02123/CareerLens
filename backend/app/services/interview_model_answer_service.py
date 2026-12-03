@@ -49,18 +49,17 @@ def calculate_delivery_metrics(
     matches = [m.lower() for m in FILLER_PATTERN.findall(text)]
     filler_count = len(matches)
 
-    if duration_seconds and duration_seconds > 5:
-        wpm = int((word_count / duration_seconds) * 60)
+    if duration_seconds is not None and duration_seconds > 5:
+        wpm: int | None = int((word_count / duration_seconds) * 60)
+        if wpm < 110:
+            pacing = "deliberate / slow"
+        elif wpm > 175:
+            pacing = "fast / rushed"
+        else:
+            pacing = "optimal (120-160 WPM)"
     else:
-        # Approximate standard speaking pace: 130-150 WPM
-        wpm = 135 if word_count > 30 else 110
-
-    if wpm < 110:
-        pacing = "deliberate / slow"
-    elif wpm > 175:
-        pacing = "fast / rushed"
-    else:
-        pacing = "optimal (120-160 WPM)"
+        wpm = None
+        pacing = "unavailable (duration not measured)"
 
     # Clarity score: baseline 9.0, docked for filler concentration
     filler_ratio = filler_count / max(1, word_count)
@@ -109,13 +108,12 @@ def build_deterministic_model_answer(
     )
 
     model_answer = (
-        f"**Situation & Task:** While building this component {context_anchor}, the core requirement was to "
-        f"{assessment_objective.lower().rstrip('.')}.\n\n"
-        f"**Action:** First, I mapped the exact failure point under concurrent load {action_details}. "
-        f"I enforced strict input validation, structured error boundaries with backpressure limits, and isolated database/external calls "
-        f"so one slow request could not exhaust shared resources.\n\n"
-        f"**Result:** Under concurrent load tests, p95 latency stayed predictable, connection exhaustion and duplicate writes were eliminated, "
-        f"and automated regression tests verified both happy paths and failure recovery."
+        f"**Situation & Task:** Example structure for explaining work {context_anchor} — "
+        f"open by stating the exact scope needed to {assessment_objective.lower().rstrip('.')}.\n\n"
+        f"**Action:** Walk through the concrete engineering decisions {action_details}. "
+        f"Explain input validation boundaries, error/retry behavior, and why you chose this trade-off over alternatives.\n\n"
+        f"**Result:** Close with one verified observation from your own project "
+        f"(e.g., [insert measured latency/error reduction], behavior verified under tests, or what you would harden next)."
     )
 
     missing_nuances: list[str] = []

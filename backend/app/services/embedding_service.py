@@ -15,11 +15,16 @@ def _get_model() -> SentenceTransformer:
         return SentenceTransformer(MODEL_NAME)
 
 
-def embed_text(text: str) -> list[float]:
-    """Convert text into a sentence-transformer embedding."""
+@lru_cache(maxsize=1024)
+def _embed_text_cached(model_name: str, text: str) -> tuple[float, ...]:
+    """Compute and cache normalized immutable embedding tuples by model + content."""
     embedding = _get_model().encode(
         text,
         normalize_embeddings=False,
     )
+    return tuple(float(value) for value in embedding.tolist())
 
-    return [float(value) for value in embedding.tolist()]
+
+def embed_text(text: str) -> list[float]:
+    """Convert text into a cached sentence-transformer embedding."""
+    return list(_embed_text_cached(MODEL_NAME, text))

@@ -1,3 +1,5 @@
+import os
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -67,12 +69,19 @@ from app.core.security import get_current_user
 app = FastAPI(title="CareerLens API")
 
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
+_cors_origins_env = os.getenv("CORS_ALLOW_ORIGINS", "")
+_allowed_origins = (
+    [origin.strip() for origin in _cors_origins_env.split(",") if origin.strip()]
+    if _cors_origins_env.strip()
+    else [
         "http://127.0.0.1:5173",
         "http://localhost:5173",
-    ],
+    ]
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allowed_origins,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )

@@ -3,7 +3,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.security import get_current_user, require_owned_legacy_session
 from app.models.interview_evaluation import InterviewEvaluationResponse
+from app.models.user import User
 from app.services.interview_evaluation_service import (
     InterviewAnswerNotFoundError,
     InterviewSessionNotFoundError,
@@ -30,8 +32,10 @@ def evaluate_interview_answer(
     session_id: int,
     answer_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> InterviewEvaluationResponse:
     """Generate a deterministic evaluation for an answer."""
+    require_owned_legacy_session(session_id, current_user, db)
     try:
         return evaluate_answer(
             session_id=session_id,
@@ -64,8 +68,10 @@ def evaluate_interview_answer_with_llm(
     session_id: int,
     answer_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> InterviewEvaluationResponse:
     """Generate an opt-in LLM evaluation for an answer."""
+    require_owned_legacy_session(session_id, current_user, db)
     try:
         return evaluate_answer_with_llm(
             session_id=session_id,

@@ -6,11 +6,11 @@ from pydantic import BaseModel, Field
 
 
 class DeliveryMetrics(BaseModel):
-    wpm: int = Field(ge=0, description="Words per minute")
+    wpm: int | None = Field(default=None, ge=0, description="Measured words per minute when duration > 5s")
     word_count: int = Field(ge=0)
     filler_word_count: int = Field(ge=0)
     filler_words_detected: list[str] = Field(default_factory=list)
-    pacing_rating: str = Field(description="slow, optimal, fast")
+    pacing_rating: str = Field(description="slow, optimal, fast, or unavailable")
     clarity_score: float = Field(ge=0.0, le=10.0)
 
 

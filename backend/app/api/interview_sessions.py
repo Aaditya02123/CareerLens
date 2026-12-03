@@ -4,6 +4,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.security import (
+    get_current_user,
+    require_current_user_id,
+    require_owned_legacy_session,
+    require_owned_resume,
+)
+from app.models.user import User
 from app.models.interview_session import (
     InterviewAnswerCreate,
     InterviewAnswerResponse,
@@ -46,7 +53,10 @@ class InterviewSessionStatusUpdate(BaseModel):
 def create_interview_session(
     session_data: InterviewSessionCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> InterviewSessionResponse:
+    require_current_user_id(session_data.user_id, current_user)
+    require_owned_resume(session_data.resume_id, current_user, db)
     try:
         result = InterviewSessionService(db).create_session(
             session_data
@@ -76,7 +86,9 @@ def create_interview_session(
 def list_interview_questions(
     session_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[InterviewQuestionResponse]:
+    require_owned_legacy_session(session_id, current_user, db)
     try:
         return InterviewSessionService(db).list_questions(session_id)
     except InterviewSessionNotFoundError as error:
@@ -95,7 +107,9 @@ def list_interview_questions(
 def get_next_interview_question(
     session_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> InterviewQuestionResponse:
+    require_owned_legacy_session(session_id, current_user, db)
     try:
         return InterviewSessionService(db).get_next_question(
             session_id
@@ -119,7 +133,9 @@ def get_next_interview_question(
 def get_interview_session_progress(
     session_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> InterviewSessionProgressResponse:
+    require_owned_legacy_session(session_id, current_user, db)
     try:
         return InterviewSessionService(db).get_session_progress(
             session_id
@@ -141,7 +157,9 @@ def update_interview_session_status(
     session_id: int,
     status_update: InterviewSessionStatusUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> InterviewSessionResponse:
+    require_owned_legacy_session(session_id, current_user, db)
     try:
         result = InterviewSessionService(db).update_session_status(
             session_id=session_id,
@@ -172,7 +190,9 @@ def submit_interview_answer(
     session_id: int,
     answer_data: InterviewAnswerCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> InterviewAnswerResponse:
+    require_owned_legacy_session(session_id, current_user, db)
     try:
         result = InterviewSessionService(db).submit_answer(
             session_id=session_id,
