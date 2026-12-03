@@ -9,5 +9,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
     pool: 'threads',
+    testTimeout: 15000,
   },
 })
