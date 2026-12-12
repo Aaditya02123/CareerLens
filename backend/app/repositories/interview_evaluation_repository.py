@@ -27,6 +27,7 @@ class InterviewEvaluationRepository:
             .where(
                 InterviewAnswerEvaluation.session_id == session_id,
                 InterviewAnswerEvaluation.answer_id == answer_id,
+                InterviewAnswerEvaluation.provider_name != "DeterministicEvaluator",
             )
         )
         return self.session.scalar(statement)
@@ -38,7 +39,10 @@ class InterviewEvaluationRepository:
         statement = (
             select(InterviewAnswerEvaluation)
             .options(selectinload(InterviewAnswerEvaluation.criteria))
-            .where(InterviewAnswerEvaluation.session_id == session_id)
+            .where(
+                InterviewAnswerEvaluation.session_id == session_id,
+                InterviewAnswerEvaluation.provider_name != "DeterministicEvaluator",
+            )
             .order_by(InterviewAnswerEvaluation.answer_id.asc())
         )
         return list(self.session.scalars(statement).all())
@@ -64,6 +68,15 @@ class InterviewEvaluationRepository:
         criterion_rows: list[dict],
         scorecard: dict,
     ) -> InterviewAnswerEvaluation:
+        # Leave historical heuristic rows intact until a validated replacement
+        # is ready. A failed transaction restores both the row and its criteria.
+        legacy = self.session.scalar(
+            select(InterviewAnswerEvaluation).where(
+                InterviewAnswerEvaluation.session_id == session_id,
+                InterviewAnswerEvaluation.answer_id == answer_id,
+                InterviewAnswerEvaluation.provider_name == "DeterministicEvaluator",
+            ).with_for_update()
+        )
         evaluation = InterviewAnswerEvaluation(
             session_id=session_id,
             answer_id=answer_id,
@@ -76,9 +89,11 @@ class InterviewEvaluationRepository:
             evaluation_status="complete",
             provider_name=provider_name,
         )
-        self.session.add(evaluation)
-
         try:
+            if legacy is not None:
+                self.session.delete(legacy)
+                self.session.flush()
+            self.session.add(evaluation)
             self.session.flush()
             for row in criterion_rows:
                 self.session.add(

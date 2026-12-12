@@ -52,10 +52,17 @@ class InterviewRoadmapSyncService:
         )
         scorecard = self.db.scalar(scorecard_stmt)
 
+        evaluations = [
+            item for item in session.evaluations
+            if getattr(item, "provider_name", None) != "DeterministicEvaluator"
+        ]
+        if len(evaluations) != len(session.evaluations):
+            scorecard = None
+
         candidate_gaps: set[str] = set()
         has_low_evaluation = any(
             float(evaluation.weighted_score) < 3.5
-            for evaluation in session.evaluations
+            for evaluation in evaluations
         )
         scorecard_has_weakness = (
             scorecard is not None
@@ -70,7 +77,7 @@ class InterviewRoadmapSyncService:
                     candidate_gaps.add(cleaned[:60])
 
         # Pull low-scoring evaluated questions explicitly
-        for evaluation in session.evaluations:
+        for evaluation in evaluations:
             if float(evaluation.weighted_score) < 3.5:
                 candidate_gaps.add(evaluation.competency_reference.strip()[:60])
 

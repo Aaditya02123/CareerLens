@@ -11,6 +11,11 @@ from app.services.llm.ollama_generator import (
 )
 
 
+@pytest.fixture(autouse=True)
+def isolated_provider_health(monkeypatch):
+    monkeypatch.setattr("app.services.llm.ollama_generator._retry_at", {})
+
+
 def test_ollama_provider_uses_configured_model():
     provider = OllamaGenerationProvider(
         base_url="http://127.0.0.1:11434",

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from contextlib import contextmanager
 from threading import Lock
 from urllib import error, request
 from typing import Any
@@ -41,6 +42,28 @@ class OllamaTimeoutError(OllamaProviderError):
 
 
 _GENERATION_LOCK = Lock()
+_retry_at: dict[str, float] = {}
+
+
+@contextmanager
+def _generation_slot(base_url: str):
+    """Bound local inference queueing and briefly suppress repeated outages."""
+    if not _GENERATION_LOCK.acquire(timeout=5):
+        raise OllamaProviderUnavailableError("Local generation queue is busy.")
+    try:
+        if time.monotonic() < _retry_at.get(base_url, 0):
+            raise OllamaProviderUnavailableError("Local generation is temporarily unavailable.")
+        try:
+            yield
+        except error.HTTPError as exc:
+            if exc.code >= 500:
+                _retry_at[base_url] = time.monotonic() + 15
+            raise
+        except (error.URLError, TimeoutError, ConnectionError):
+            _retry_at[base_url] = time.monotonic() + 15
+            raise
+    finally:
+        _GENERATION_LOCK.release()
 
 
 def _positive_int_from_environment(name: str, default: int) -> int:
@@ -124,6 +147,9 @@ class OllamaGenerationProvider:
                 "num_ctx": self.num_ctx,
             },
         }
+        if response_format is not None and self.model.startswith("qwen3.5"):
+            # Keep structured calls within the context budget on local Qwen.
+            payload["think"] = False
         if response_format is not None:
             payload["format"] = response_format
 
@@ -142,7 +168,7 @@ class OllamaGenerationProvider:
         try:
             # Ollama's OLLAMA_NUM_PARALLEL is a server setting. This lock also
             # keeps one backend process from issuing concurrent generations.
-            with _GENERATION_LOCK:
+            with _generation_slot(self.base_url):
                 with request.urlopen(
                     http_request,
                     timeout=self.timeout_seconds,
@@ -182,6 +208,9 @@ class OllamaGenerationProvider:
                 provider_wait_ms=elapsed_ms(provider_started_at),
             )
             raise provider_error from exc
+
+        except ConnectionError as exc:
+            raise OllamaProviderUnavailableError("Local generation disconnected.") from exc
 
         except TimeoutError as exc:
             provider_error = OllamaTimeoutError("The Ollama request timed out.")

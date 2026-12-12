@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from decimal import Decimal
 from typing import Any, Literal
@@ -52,6 +52,22 @@ class InterviewExecutionSession(Base):
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    blueprint: Mapped["InterviewBlueprint"] = relationship(viewonly=True)
+
+    @property
+    def expires_at(self) -> datetime | None:
+        if self.started_at is None:
+            return None
+        return self.started_at + timedelta(minutes=self.blueprint.duration_minutes)
+
+    @property
+    def expired(self) -> bool:
+        return (
+            self.status == InterviewExecutionStatus.IN_PROGRESS
+            and self.expires_at is not None
+            and datetime.now(timezone.utc) >= self.expires_at
+        )
 
     questions: Mapped[list[InterviewSessionQuestion]] = relationship(
         "InterviewSessionQuestion",
@@ -240,7 +256,8 @@ class InterviewAdaptiveDecision(Base):
 
 
 class InterviewSessionAnswerCreate(BaseModel):
-    answer: str = Field(min_length=1)
+    session_question_id: int | None = Field(default=None, ge=1)
+    answer: str = Field(min_length=1, max_length=12000)
 
 
 class InterviewSessionQuestionResponse(BaseModel):
@@ -284,6 +301,8 @@ class InterviewExecutionSessionResponse(BaseModel):
     total_questions: int = Field(ge=0)
     answered_questions: int = Field(ge=0)
     remaining_questions: int = Field(ge=0)
+    expires_at: datetime | None = None
+    expired: bool = False
     completion_percentage: float = Field(ge=0.0, le=100.0)
     current_question_position: int | None = Field(default=None, ge=1)
     next_question: InterviewSessionQuestionResponse | None = None

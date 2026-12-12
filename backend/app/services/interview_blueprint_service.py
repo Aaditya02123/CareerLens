@@ -5,6 +5,7 @@ import time
 from typing import Any
 
 from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.interview_blueprint import (
@@ -34,6 +35,7 @@ from app.repositories.resume_analysis_repository import (
     ResumeAnalysisRepository,
 )
 from app.repositories.resume_repository import ResumeRepository
+from app.services.resume_analysis_service import analyze_resume
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.ollama_generator import get_ollama_generation_provider
 from app.services.llm.structured import (
@@ -556,6 +558,8 @@ def build_deterministic_interview_blueprint_payload(
         if s and s.strip().casefold() in resume_text
     ]
 
+    # Reserve the first skills for the dedicated technical questions.
+    remaining_skills = iter(verified_skills[2:])
     for idx in range(num_questions):
         q_num = idx + 1
         comp_name = comp_names[idx % len(comp_names)]
@@ -673,14 +677,31 @@ def build_deterministic_interview_blueprint_payload(
             relevance_reason = "Evaluates alignment with team engineering standards and communication."
 
         else:
-            evidence = verified_skills[idx % len(verified_skills)] if verified_skills else None
-            question_text = (
-                "If the data volume or request throughput of the backend services in your resume increased by 20x, "
-                "where would the primary bottlenecks emerge? How would you redesign database access, caching, and background workers to sustain low latency?"
+            evidence = next(remaining_skills, None)
+            if not evidence and verified_skills:
+                evidence = verified_skills[idx % len(verified_skills)]
+            topic = evidence or "a technical project you choose"
+            prompts = (
+                "Describe a design decision involving {}. What alternatives did you consider?",
+                "How did you verify that your work with {} was correct?",
+                "Describe a limitation of {} and how you would measure its impact.",
+                "How would you diagnose a failure involving {}?",
+                "How would you explain the trade-offs of {} to a teammate?",
+                "What would you change first if the workload for {} doubled?",
+                "How would you test a change to {} before release?",
+                "Which requirement most influenced your approach to {}?",
+                "How would you monitor {} once deployed?",
+                "What risks would you examine before replacing {}?",
+                "How would you isolate a slow operation involving {}?",
+                "Which assumptions behind {} would you test first?",
+                "How would you handle invalid input while working with {}?",
+                "How would you document a difficult decision involving {}?",
+                "What evidence would justify investing more time in {}?",
             )
+            question_text = prompts[idx % len(prompts)].format(topic)
             category = "technical"
-            assessment_objective = "Assess system design intuition, caching strategies, and horizontal scaling capabilities."
-            relevance_reason = "Evaluates forward-looking architecture and scalability intuition."
+            assessment_objective = f"Assess concrete reasoning and technical decisions involving {topic}."
+            relevance_reason = "Checks technical reasoning through a candidate example."
 
         questions.append(
             BlueprintQuestionDraft(
@@ -713,6 +734,37 @@ def build_deterministic_interview_blueprint_payload(
     )
 
 
+def resolve_practice_job(session: Session, role: str, job_id: int | None) -> int:
+    if job_id is not None:
+        return job_id
+    jobs = JobRepository(session)
+    existing = jobs.get_by_title(role)
+    if existing is not None:
+        return existing.id
+
+    source = "careerlens_practice"
+    key = role.casefold()[:255]
+    try:
+        job = jobs.create(
+            title=role,
+            company="CareerLens Verified Track",
+            description=f"Core technical competencies and architectural expectations for {role}.",
+            responsibilities=[f"Deliver robust engineering solutions for {role}"],
+            required_skills=[],
+            preferred_skills=[],
+            experience_level=None,
+            location=None,
+            source=source,
+            source_job_id=key,
+            source_url=None,
+        )
+    except IntegrityError:
+        job = jobs.get_by_source_job_id(source, key)
+        if job is None:
+            raise
+    return job.id
+
+
 def generate_interview_blueprint(
     *,
     resume_id: int,
@@ -738,7 +790,11 @@ def generate_interview_blueprint(
             "The selected job has no usable description."
         )
 
-    analysis = ResumeAnalysisRepository(session).get_by_resume_id(resume_id)
+    analyses = ResumeAnalysisRepository(session)
+    analysis = analyses.get_by_resume_id(resume_id)
+    if analysis is None and getattr(resume, "stored_filename", None):
+        analyze_resume(resume.stored_filename, session)
+        analysis = analyses.get_by_resume_id(resume_id)
     if analysis is None:
         raise BlueprintResumeAnalysisNotFoundError(
             "No persisted resume analysis was found."
@@ -926,6 +982,14 @@ def generate_interview_blueprint(
             raise InterviewBlueprintProviderError(
                 "The interview blueprint provider returned invalid structured data."
             )
+
+    # A structurally valid model response may still repeat a question.
+    seen = {q.question.strip().casefold() for q in payload.questions}
+    if len(seen) != len(payload.questions) and provider is None:
+        payload = build_deterministic_interview_blueprint_payload(
+            config=active_config, job=job, structured_resume=structured_resume,
+            categorized_skills=categorized_skills, repo_dossiers=repo_dossiers,
+        )
 
     repository = InterviewBlueprintRepository(session)
     blueprint = repository.create(

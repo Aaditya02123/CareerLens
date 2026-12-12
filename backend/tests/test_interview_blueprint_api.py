@@ -1,26 +1,16 @@
-from collections.abc import Generator
 from datetime import datetime, timezone
 
 import pytest
-from fastapi.testclient import TestClient
+from interview_client import client  # noqa: F401
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import interview_blueprints as api_module
-from app.core.database import get_db
-from app.main import app
 from app.models.interview_blueprint import InterviewBlueprintResponse
 from app.services.interview_blueprint_service import (
     BlueprintResumeNotFoundError,
     InterviewBlueprintNotFoundError,
 )
 
-
-@pytest.fixture
-def client(monkeypatch) -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
 
 
 def test_create_blueprint_maps_missing_resume_to_404(client, monkeypatch):

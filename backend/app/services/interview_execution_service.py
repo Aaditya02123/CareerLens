@@ -75,7 +75,13 @@ class InterviewExecutionService:
         current_position = (
             next_question.question_order if next_question is not None else None
         )
+        expired = getattr(record, "expired", False)
+        if expired:
+            next_question = None
+            current_position = None
         return InterviewExecutionSessionResponse(
+            expires_at=getattr(record, "expires_at", None),
+            expired=expired,
             id=record.id,
             blueprint_id=record.blueprint_id,
             status=record.status,
@@ -96,7 +102,7 @@ class InterviewExecutionService:
                 InterviewSessionQuestionResponse.model_validate(question)
                 for question in sorted(
                     record.questions,
-                    key=lambda item: item.question_order,
+                    key=lambda item: item.conversation_order,
                 )
             ],
             answers=[
@@ -107,6 +113,9 @@ class InterviewExecutionService:
                 )
             ],
         )
+
+    def list_for_resume(self, resume_id: int) -> list[InterviewExecutionSession]:
+        return self.repository.list_for_resume(resume_id)
 
     def create_session(
         self,
@@ -150,10 +159,19 @@ class InterviewExecutionService:
         answer_data: InterviewSessionAnswerCreate,
     ) -> InterviewExecutionSessionResponse:
         record = self._get_session(session_id, for_update=True)
+        expected_id = answer_data.session_question_id
+        if expected_id is not None:
+            previous = next((a for a in record.answers if a.session_question_id == expected_id), None)
+            if previous is not None:
+                if previous.answer == answer_data.answer:
+                    return self._response(record, self.repository)
+                raise InterviewExecutionAnswerError("This question already has a different answer.")
         if record.status != InterviewExecutionStatus.IN_PROGRESS:
             raise InvalidInterviewExecutionTransitionError(
                 "Answers can only be submitted to an in-progress session."
             )
+        if getattr(record, "expired", False):
+            raise InterviewExecutionAnswerError("Time is up. Review your saved answers.")
         if not answer_data.answer.strip():
             raise InterviewExecutionAnswerError("Answer cannot be empty.")
 
@@ -162,6 +180,9 @@ class InterviewExecutionService:
             raise InterviewExecutionAnswerError(
                 "No unanswered interview question remains."
             )
+
+        if expected_id is not None and question.id != expected_id:
+            raise InterviewExecutionAnswerError("This is no longer the active question. Reload the session.")
 
         try:
             self.repository.create_answer_and_advance(

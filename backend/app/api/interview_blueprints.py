@@ -3,22 +3,20 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.interview_limits import limit_interview_generation
 from app.core.security import get_current_user, require_owned_blueprint, require_owned_resume
 from app.models.interview_blueprint import (
-    InterviewBlueprint,
     InterviewBlueprintConfig,
     InterviewBlueprintResponse,
 )
 from app.models.interview_execution import (
-    InterviewExecutionSession,
     InterviewExecutionSessionResponse,
 )
-from app.models.jobs import Job
+from app.services.resume_service import ResumeExtractionError, ResumeNotFoundError
 from app.models.user import User
 from app.services.interview_blueprint_service import (
     BlueprintJobDescriptionError,
@@ -29,6 +27,7 @@ from app.services.interview_blueprint_service import (
     InterviewBlueprintProviderError,
     delete_interview_blueprint,
     generate_interview_blueprint,
+    resolve_practice_job,
     get_interview_blueprint,
     list_interview_blueprints,
 )
@@ -45,7 +44,9 @@ router = APIRouter(tags=["Interview Blueprints"])
 
 
 class ResumeInterviewQuickStartRequest(BaseModel):
-    target_role: str = "Full Stack Engineer"
+    model_config = {"str_strip_whitespace": True}
+
+    target_role: str = Field(default="Full Stack Engineer", min_length=1, max_length=255)
     interview_type: Literal["mixed", "technical", "behavioral", "scenario_based", "problem_solving"] = "mixed"
     difficulty: Literal["easy", "medium", "hard", "adaptive"] = "adaptive"
     duration_minutes: int = Field(default=30, ge=5, le=180)
@@ -70,6 +71,7 @@ class ResumeInterviewSessionSummary(BaseModel):
 
 @router.post(
     "/interview-preparation/resumes/{resume_id}/jobs/{job_id}/blueprint",
+    dependencies=[Depends(limit_interview_generation)],
     response_model=InterviewBlueprintResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -97,6 +99,8 @@ def create_interview_blueprint(
         raise HTTPException(404, str(error)) from error
     except BlueprintJobDescriptionError as error:
         raise HTTPException(400, str(error)) from error
+    except (ResumeExtractionError, ResumeNotFoundError) as error:
+        raise HTTPException(422, str(error)) from error
     except (InterviewBlueprintProviderError, OllamaConfigurationError, OllamaProviderError) as error:
         raise HTTPException(
             503,
@@ -185,6 +189,7 @@ def remove_interview_blueprint(
 
 @router.post(
     "/interview-preparation/resumes/{resume_id}/quick-start",
+    dependencies=[Depends(limit_interview_generation)],
     response_model=InterviewExecutionSessionResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -198,32 +203,6 @@ def quick_start_resume_interview(
     require_owned_resume(resume_id, current_user, db)
     req = request or ResumeInterviewQuickStartRequest()
 
-    # Resolve job context
-    job = None
-    if req.job_id is not None:
-        job = db.get(Job, req.job_id)
-        if job is None:
-            raise HTTPException(404, "The specified job was not found.")
-    else:
-        # Match by title or fallback to first job
-        job = db.query(Job).filter(Job.title.ilike(f"%{req.target_role}%")).first()
-        if job is None:
-            job = db.query(Job).first()
-
-    if job is None:
-        # Create baseline target role job
-        job = Job(
-            title=req.target_role,
-            company="CareerLens Verified Track",
-            description=f"Core technical competencies and architectural expectations for {req.target_role}.",
-            responsibilities=[f"Deliver robust engineering solutions for {req.target_role}"],
-            required_skills=["Python", "FastAPI", "React", "Problem Solving"],
-            preferred_skills=["System Design", "Cloud Architecture"],
-        )
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-
     # Generate grounded blueprint
     config = InterviewBlueprintConfig(
         interview_type=req.interview_type,
@@ -235,9 +214,10 @@ def quick_start_resume_interview(
         github_token=req.github_token,
     )
     try:
+        job_id = resolve_practice_job(db, req.target_role, req.job_id)
         blueprint_resp = generate_interview_blueprint(
             resume_id=resume_id,
-            job_id=job.id,
+            job_id=job_id,
             session=db,
             config=config,
         )
@@ -249,11 +229,12 @@ def quick_start_resume_interview(
         raise HTTPException(404, str(error)) from error
     except BlueprintJobDescriptionError as error:
         raise HTTPException(400, str(error)) from error
-    except Exception as error:
-        raise HTTPException(
-            500,
-            f"Failed to generate interview blueprint: {str(error)}",
-        ) from error
+    except (ResumeExtractionError, ResumeNotFoundError) as error:
+        raise HTTPException(422, str(error)) from error
+    except (InterviewBlueprintProviderError, OllamaProviderError, OllamaConfigurationError) as error:
+        raise HTTPException(503, "Interview generation is temporarily unavailable.") from error
+    except SQLAlchemyError as error:
+        raise HTTPException(500, "The interview could not be saved.") from error
 
     # Create execution session and start it
     exec_service = InterviewExecutionService(db)
@@ -274,25 +255,19 @@ def list_resume_interview_sessions(
     """List previous interview sessions grounded on this resume."""
     require_owned_resume(resume_id, current_user, db)
 
-    statement = (
-        select(InterviewExecutionSession, InterviewBlueprint.target_role)
-        .join(InterviewBlueprint, InterviewExecutionSession.blueprint_id == InterviewBlueprint.id)
-        .where(InterviewBlueprint.resume_id == resume_id)
-        .order_by(InterviewExecutionSession.created_at.desc())
-    )
-    rows = db.execute(statement).all()
+    rows = InterviewExecutionService(db).list_for_resume(resume_id)
 
     return [
         ResumeInterviewSessionSummary(
             id=sess.id,
             blueprint_id=sess.blueprint_id,
-            status=sess.status.value if hasattr(sess.status, "value") else str(sess.status),
-            target_role=target_role,
+            status="expired" if sess.expired else sess.status.value,
+            target_role=sess.blueprint.target_role,
             total_questions=sess.total_questions,
             answered_questions=sess.answered_questions,
             created_at=sess.created_at,
             started_at=sess.started_at,
             completed_at=sess.completed_at,
         )
-        for sess, target_role in rows
+        for sess in rows
     ]

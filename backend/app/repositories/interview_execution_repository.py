@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, contains_eager, selectinload
 from psycopg.errors import UniqueViolation
 
 from app.models.interview_blueprint import InterviewBlueprint
@@ -42,6 +42,16 @@ class InterviewExecutionRepository:
 
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def list_for_resume(self, resume_id: int) -> list[InterviewExecutionSession]:
+        statement = (
+            select(InterviewExecutionSession)
+            .join(InterviewExecutionSession.blueprint)
+            .options(contains_eager(InterviewExecutionSession.blueprint))
+            .where(InterviewBlueprint.resume_id == resume_id)
+            .order_by(InterviewExecutionSession.created_at.desc())
+        )
+        return list(self.session.scalars(statement))
 
     def get_blueprint(self, blueprint_id: int) -> InterviewBlueprint | None:
         statement = (
@@ -109,7 +119,7 @@ class InterviewExecutionRepository:
             .where(InterviewExecutionSession.id == session_id)
         )
         if for_update:
-            statement = statement.with_for_update()
+            statement = statement.with_for_update().execution_options(populate_existing=True)
         return self.session.scalar(statement)
 
     def get_by_id_for_update(

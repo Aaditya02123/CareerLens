@@ -26,10 +26,23 @@ class ProviderCriterionEvaluation(BaseModel):
 
     criterion_id: str = Field(min_length=1)
     criterion_name: str = Field(min_length=1)
-    score: int = Field(ge=0, le=5)
-    explanation: str = Field(min_length=1, max_length=1000)
     evidence_excerpts: list[str] = Field(default_factory=list)
+    explanation: str = Field(min_length=1, max_length=1000)
+    score: int = Field(ge=0, le=5)
     improvement_suggestion: str = Field(min_length=1, max_length=1000)
+
+
+class TechnicalEvidence(BaseModel):
+    """One-based answer statement references, with zero for absent evidence."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    correct_mechanism: int = Field(ge=0)
+    second_distinct_mechanism: int = Field(ge=0)
+    outcome: int = Field(ge=0)
+    verification: int = Field(ge=0)
+    explicit_tradeoff: int = Field(ge=0)
+    measured_comparison: int = Field(ge=0)
 
 
 class ProviderAnswerEvaluation(BaseModel):
@@ -38,6 +51,8 @@ class ProviderAnswerEvaluation(BaseModel):
     answer_id: int = Field(ge=1)
     question_id: int = Field(ge=1)
     competency_reference: str = Field(min_length=1)
+    technical_evidence: TechnicalEvidence | None = None
+    demonstrated_claims: list[str] = Field(default_factory=list)
     criterion_evaluations: list[ProviderCriterionEvaluation] = Field(
         min_length=1
     )

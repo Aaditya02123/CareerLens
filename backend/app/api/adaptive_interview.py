@@ -3,6 +3,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.interview_limits import limit_interview_generation
 from app.core.security import get_current_user, require_owned_execution_session
 from app.models.interview_execution import (
     AdaptiveDecisionRequest,
@@ -28,6 +29,7 @@ router = APIRouter(tags=["Interview Sessions"])
 
 @router.post(
     "/interview-preparation/sessions/{session_id}/adaptive-decision",
+    dependencies=[Depends(limit_interview_generation)],
     response_model=AdaptiveDecisionResponse,
 )
 def request_adaptive_decision(

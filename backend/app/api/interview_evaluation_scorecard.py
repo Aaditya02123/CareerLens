@@ -3,6 +3,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.interview_limits import limit_interview_generation
 from app.core.security import get_current_user, require_owned_execution_session
 from app.models.interview_scorecard import (
     AnswerEvaluationResponse,
@@ -35,6 +36,7 @@ def _not_found(error: Exception) -> HTTPException:
 
 @router.post(
     "/interview-preparation/sessions/{session_id}/answers/{answer_id}/evaluate",
+    dependencies=[Depends(limit_interview_generation)],
     response_model=AnswerEvaluationResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -67,6 +69,7 @@ def evaluate_interview_answer(
         raise HTTPException(
             status_code=503,
             detail="Interview answer evaluation is temporarily unavailable.",
+            headers={"Retry-After": "15"},
         ) from error
     except SQLAlchemyError as error:
         raise HTTPException(

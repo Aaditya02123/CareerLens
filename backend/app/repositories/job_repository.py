@@ -51,6 +51,11 @@ class JobRepository:
         self.session.refresh(job)
         return job
 
+    def get_by_title(self, title: str) -> Job | None:
+        return self.session.scalar(
+            select(Job).where(Job.title == title).order_by(Job.id).limit(1)
+        )
+
     def get_by_id(self, job_id: int) -> Job | None:
         """Return a job by ID, if one exists."""
         statement = select(Job).where(Job.id == job_id)

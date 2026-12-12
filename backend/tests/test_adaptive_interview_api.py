@@ -1,12 +1,9 @@
-from collections.abc import Generator
 
 import pytest
-from fastapi.testclient import TestClient
+from interview_client import client  # noqa: F401
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import adaptive_interview as api_module
-from app.core.database import get_db
-from app.main import app
 from app.models.interview_execution import AdaptiveDecisionResponse
 from app.services.adaptive_interview_service import (
     AdaptiveProviderError,
@@ -16,13 +13,6 @@ from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
 
-
-@pytest.fixture
-def client(monkeypatch) -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
 
 
 def test_adaptive_decision_success(client, monkeypatch):
