@@ -101,7 +101,9 @@ export default function LiveInterviewRoom({
     activeStreamRef.current = activeStream
   }, [activeStream])
 
-  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0)
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(() =>
+    Math.max(0, session?.questions?.findIndex(q => q.id === session.next_question?.id) ?? 0)
+  )
   const [candidateAnswer, setCandidateAnswer] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -109,9 +111,16 @@ export default function LiveInterviewRoom({
   const [scratchpadOpen, setScratchpadOpen] = useState(false)
   const [scratchpadText, setScratchpadText] = useState('')
   const [proctorFlagsCount, setProctorFlagsCount] = useState(0)
-  const [isCameraOn, setIsCameraOn] = useState(true)
-  const [isMicOn, setIsMicOn] = useState(true)
-  const [interviewComplete, setInterviewComplete] = useState(false)
+  const [isCameraOn, setIsCameraOn] = useState(responseFormat !== 'text')
+  const [isMicOn, setIsMicOn] = useState(responseFormat !== 'text')
+  const deadline = session?.expires_at ? Date.parse(session.expires_at) : null
+  const [timeLeft, setTimeLeft] = useState(() =>
+    deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null
+  )
+  const [finished, setInterviewComplete] = useState(false)
+  const expired = !finished && (session?.expired || timeLeft === 0)
+  const interviewComplete = finished || expired
+  const [clarification, setClarification] = useState('')
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [questionElapsedSeconds, setQuestionElapsedSeconds] = useState(0)
 
@@ -308,7 +317,7 @@ export default function LiveInterviewRoom({
       mode,
       isDisqualified,
       interviewComplete,
-      currentQuestion?.question_order,
+      currentQuestion,
       activeQuestionIndex,
       session,
       playWarningChime,
@@ -493,13 +502,25 @@ export default function LiveInterviewRoom({
   useEffect(() => {
     if (interviewComplete) return
     const timer = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1)
+      if (deadline) setTimeLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+      setElapsedSeconds(prev => session?.started_at
+        ? Math.max(0, Math.floor((Date.now() - Date.parse(session.started_at)) / 1000))
+        : prev + 1)
       setQuestionElapsedSeconds((prev) => prev + 1)
     }, 1000)
     return () => clearInterval(timer)
-  }, [interviewComplete])
+  }, [deadline, interviewComplete, session?.started_at])
 
   useEffect(() => {
+    if (!expired) return
+    stopListening()
+    cancelAiSpeech()
+    activeStreamRef.current?.getTracks().forEach(track => track.stop())
+    void exitAppFullscreen()
+  }, [expired, stopListening, cancelAiSpeech])
+
+  useEffect(() => {
+    setClarification('')
     setQuestionElapsedSeconds(0)
     answerStartTimeRef.current = Date.now()
   }, [activeQuestionIndex])
@@ -541,7 +562,7 @@ export default function LiveInterviewRoom({
 
   // Question Reading Animation + Speech Synthesis
   useEffect(() => {
-    if (!currentQuestion || hasSpokenQuestionRef.current[currentQuestion.id]) return
+    if (interviewComplete || !currentQuestion || hasSpokenQuestionRef.current[currentQuestion.id]) return
 
     hasSpokenQuestionRef.current[currentQuestion.id] = true
     resetTranscript()
@@ -672,9 +693,28 @@ export default function LiveInterviewRoom({
     prevTranscriptRef.current = ''
   }
 
+  function clarifyQuestion() {
+    const focus = currentQuestion.assessment_objective || currentQuestion.target_competency
+    setClarification([
+      focus,
+      'Use one example. Explain your part, why you chose that approach and how you checked the result.',
+    ].filter(Boolean).join(' '))
+  }
+
   // Answer Submission Flow
   const handleSubmitAnswer = async () => {
-    if (!currentQuestion || submitting) return
+    if (!currentQuestion || submitting || interviewComplete) return
+
+    const request = displayedAnswer.trim().toLowerCase().replace(/[.,!?]/g, '')
+    if (/^(please )?(can you |could you )?(repeat|replay)( the question| that)?( please)?$/.test(request)) {
+      setClarification(currentQuestion.question)
+      handleReplayQuestion()
+      return
+    }
+    if (/^(i (didn't|didn’t|did not|don't|do not) understand( the question)?|(please )?(can you |could you )?(clarify|rephrase)( the question| that)?( please)?)$/.test(request)) {
+      clarifyQuestion()
+      return
+    }
 
     const combinedAnswer = (
       displayedAnswer +
@@ -683,6 +723,11 @@ export default function LiveInterviewRoom({
 
     if (!combinedAnswer) {
       setSubmitError('Please provide or speak your response before submitting.')
+      return
+    }
+
+    if (combinedAnswer.length > 12000) {
+      setSubmitError('Shorten your answer and notes to 12,000 characters combined.')
       return
     }
 
@@ -745,8 +790,8 @@ export default function LiveInterviewRoom({
       setSubmissionFeedback({
         questionNumber: currentQuestion.question_order || activeQuestionIndex + 1,
         message: injectedFollowUp
-          ? 'Answer accepted — Chakra AI is escalating with a targeted follow-up!'
-          : 'Response recorded & evaluated successfully.',
+          ? 'Response recorded. Here’s a follow-up question.'
+          : 'Response recorded.',
       })
 
       if (injectedFollowUp || activeQuestionIndex < totalAfterDecision - 1) {
@@ -765,6 +810,7 @@ export default function LiveInterviewRoom({
         }
       }
     } catch (err) {
+      if (err?.message?.includes('Time is up')) setTimeLeft(0)
       setSubmitError(err?.message || 'Failed to submit answer. Please try again.')
     } finally {
       setSubmitting(false)
@@ -875,17 +921,17 @@ export default function LiveInterviewRoom({
               Interview Finished
             </span>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--cl-text)]">
-              All Questions Recorded
+              {expired ? 'Time is up' : 'All Questions Recorded'}
             </h2>
             <p className="mt-2 text-sm text-[var(--cl-muted)]">
-              Your responses are saved. Continue to review evaluated scores, exemplar STAR answers, and skill gaps.
+              {expired ? 'Only submitted answers were saved. You can review them now.' : 'Your responses are saved. Continue to review your results.'}
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-3 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4 text-xs text-[var(--cl-muted)]">
             <div className="text-center">
               <span className="block text-base font-semibold text-[var(--cl-text)]">
-                {questions.length} / {questions.length}
+                {expired ? activeQuestionIndex : questions.length} / {questions.length}
               </span>
               <span className="text-xs">Questions Answered</span>
             </div>
@@ -982,7 +1028,9 @@ export default function LiveInterviewRoom({
             <Clock className="h-3.5 w-3.5 text-[var(--cl-muted)]" aria-hidden="true" />
             <span>Q: {formatTimer(questionElapsedSeconds)}</span>
             <span className="text-[var(--cl-border-strong)]">|</span>
-            <span className="text-[var(--cl-muted)]">Total: {formatTimer(elapsedSeconds)}</span>
+            <span className="text-[var(--cl-muted)]">
+              {timeLeft === null ? 'Total' : 'Remaining'}: {formatTimer(timeLeft ?? elapsedSeconds)}
+            </span>
           </div>
         </div>
 
@@ -1101,6 +1149,10 @@ export default function LiveInterviewRoom({
               </div>
 
               <div className="flex items-center gap-2">
+                <button type="button" onClick={clarifyQuestion}
+                  className="rounded-xl border border-[var(--cl-border)] px-3 py-1.5 text-xs">
+                  Clarify
+                </button>
                 {isAiSpeaking ? (
                   <div className="flex items-center gap-1.5 rounded-full border border-[var(--cl-accent)]/35 bg-[var(--cl-accent-soft)] px-3 py-1 font-mono text-xs text-[var(--cl-accent)]">
                     <div className="flex h-3 items-center gap-0.5" aria-hidden="true">
@@ -1130,10 +1182,18 @@ export default function LiveInterviewRoom({
               </div>
             </div>
 
+            <div role="status" aria-atomic="true" className="text-sm text-[var(--cl-text-soft)]">
+              {clarification || (questionElapsedSeconds >= 120 && !displayedAnswer.trim()
+                ? 'Take your time. Choose Clarify or Listen Again if you need help.'
+                : '')}
+            </div>
+            {timeLeft !== null && (
+              <p className="text-sm lg:hidden">Remaining {formatTimer(timeLeft)}</p>
+            )}
             {/* Question Heading — primary readable element */}
             <div className="relative">
               <h3 className="text-xl font-semibold leading-snug tracking-tight text-[var(--cl-text)] sm:text-2xl">
-                <span className="sr-only">&quot;{currentQuestion?.question}&quot;</span>
+                <span className="sr-only" aria-live="polite">&quot;{currentQuestion?.question}&quot;</span>
                 <span aria-hidden="true">
                   <span>&quot;</span>
                   {questionWords.map((word, idx) => {
@@ -1370,7 +1430,7 @@ export default function LiveInterviewRoom({
                 className="flex items-center gap-2 rounded-xl border border-[var(--cl-danger)]/35 bg-[var(--cl-danger-soft)] p-3 text-xs text-[var(--cl-danger)]"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{submitError}</span>
+                <span role="alert">{submitError}</span>
               </div>
             )}
 
@@ -1433,7 +1493,7 @@ export default function LiveInterviewRoom({
       </main>
 
       {/* 4. Floating Picture-in-Picture Studio Camera Monitor */}
-      {(responseFormat !== 'text' || isCameraOn) && (
+      {(responseFormat !== 'text') && (
         <aside
           className={`fixed z-40 transition-all duration-300 ${
             cameraPosition === 'bottom-left' ? 'bottom-5 left-5' : 'bottom-5 right-5'

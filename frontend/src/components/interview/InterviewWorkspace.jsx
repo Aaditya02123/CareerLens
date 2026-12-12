@@ -32,6 +32,7 @@ import {
 } from '../../services/api/interviewProctoring'
 import { fetchUserResumes, fetchResumeAnalysis } from '../../services/api/resumes'
 import { fetchJob } from '../../services/api/jobs'
+import { getStoredUser } from '../../services/api/auth'
 import InterviewScorecard from './scorecard/InterviewScorecard'
 import HardwareCheckScreen from './HardwareCheckScreen'
 import LiveInterviewRoom from './LiveInterviewRoom'
@@ -64,8 +65,11 @@ export default function InterviewWorkspace({
   // Resumes and Grounding
   const [resumes, setResumes] = useState([])
   const [resumesLoading, setResumesLoading] = useState(false)
+  const resumeKey = 'careerlens-interview-resume-' + getStoredUser()?.id
   const [selectedResumeId, setSelectedResumeId] = useState(null)
+  const [historyVersion, setHistoryVersion] = useState(0)
   const [selectedResumeAnalysis, setSelectedResumeAnalysis] = useState(null)
+  const [analysisError, setAnalysisError] = useState('')
   const [analysisLoading, setAnalysisLoading] = useState(false)
   const [resumeSessions, setResumeSessions] = useState([])
 
@@ -74,7 +78,7 @@ export default function InterviewWorkspace({
   const [isCustomRole, setIsCustomRole] = useState(false)
   const [customRoleInput, setCustomRoleInput] = useState('')
   const [questionCount, setQuestionCount] = useState(5)
-  const [durationMinutes, setDurationMinutes] = useState(25)
+  const [durationMinutes, setDurationMinutes] = useState(15)
   const [generatingSession, setGeneratingSession] = useState(false)
   const [generateError, setGenerateError] = useState('')
 
@@ -148,9 +152,14 @@ export default function InterviewWorkspace({
         if (!isMounted) return
         const list = Array.isArray(data) ? data : data?.items || []
         setResumes(list)
-        if (list.length > 0 && !selectedResumeId) {
-          setSelectedResumeId(list[0].id)
+        let previousId
+        try {
+          previousId = Number(localStorage.getItem(resumeKey))
+        } catch {
+          // Storage may be disabled. Only restore a resume in the owned list.
         }
+        const previous = list.find(item => item.id === previousId)
+        setSelectedResumeId(previous?.id ?? list[0]?.id ?? null)
       })
       .catch(() => {
         if (!isMounted) return
@@ -163,7 +172,16 @@ export default function InterviewWorkspace({
     return () => {
       isMounted = false
     }
-  }, [selectedResumeId])
+  }, [resumeKey])
+
+  useEffect(() => {
+    if (!selectedResumeId) return
+    try {
+      localStorage.setItem(resumeKey, String(selectedResumeId))
+    } catch {
+      // Selection still works in storage-restricted browsers.
+    }
+  }, [resumeKey, selectedResumeId])
 
   // 2. Fetch analysis and past sessions whenever selectedResumeId changes
   useEffect(() => {
@@ -172,15 +190,18 @@ export default function InterviewWorkspace({
     if (!activeResume) return
 
     let isMounted = true
+    setResumeSessions([])
+    setAnalysisError('')
     setAnalysisLoading(true)
+    setSelectedResumeAnalysis(null)
 
     // Fetch analysis for extracted skills & projects preview
     fetchResumeAnalysis(activeResume.stored_filename)
       .then((analysis) => {
         if (isMounted) setSelectedResumeAnalysis(analysis)
       })
-      .catch(() => {
-        if (isMounted) setSelectedResumeAnalysis(null)
+      .catch(error => {
+        if (isMounted) setAnalysisError(error.message || 'Resume analysis unavailable.')
       })
       .finally(() => {
         if (isMounted) setAnalysisLoading(false)
@@ -215,7 +236,7 @@ export default function InterviewWorkspace({
     return () => {
       isMounted = false
     }
-  }, [selectedResumeId, resumes])
+  }, [selectedResumeId, resumes, historyVersion])
 
   const loadScorecard = useCallback(async (sessionId, requestId) => {
     setScorecardLoading(true)
@@ -385,15 +406,18 @@ export default function InterviewWorkspace({
 
     setValidationError('')
     const numId = Number(normalizedId)
-    void loadSession(numId).then(() => {
-      setInterviewStage('check')
-    })
+    handleResumePastSession(numId)
   }
 
   function handleResumePastSession(pastSessionId) {
-    void loadSession(pastSessionId).then(() => {
-      setInterviewStage('check')
-    })
+    void loadSession(pastSessionId).then(loaded => {
+      if (!loaded) return
+      if (loaded.expired || loaded.status === 'completed') {
+        setWorkspaceTab('review')
+        return
+      }
+      setInterviewStage(responseFormat === 'text' ? 'room' : 'check')
+    }).catch(() => { /* loadSession displays the error */ })
   }
 
   function handleViewPastScorecard(pastSessionId) {
@@ -411,6 +435,7 @@ export default function InterviewWorkspace({
 
   const handleInterviewFinished = async (finishedSessionId) => {
     setInterviewStage('setup')
+    setHistoryVersion(version => version + 1)
     setWorkspaceTab('review')
     if (!finishedSessionId) return
 
@@ -443,10 +468,15 @@ export default function InterviewWorkspace({
         setCompileProgress({ done: 0, total: pendingIds.length })
         for (let i = 0; i < pendingIds.length; i++) {
           if (requestId !== requestIdRef.current) return
+          const answerId = pendingIds[i]
           try {
-            await evaluateInterviewAnswer(finishedSessionId, pendingIds[i])
-          } catch {
-            // Continue evaluating remaining answers
+            await evaluateInterviewAnswer(finishedSessionId, answerId)
+          } catch (error) {
+            if (requestId !== requestIdRef.current) return
+            setEvaluationErrors(previous => ({
+              ...previous,
+              [answerId]: error.message || 'Evaluation pending. Try again later.',
+            }))
           }
           if (requestId === requestIdRef.current) {
             setCompileProgress({ done: i + 1, total: pendingIds.length })
@@ -508,6 +538,7 @@ export default function InterviewWorkspace({
   }
 
   const activeResume = resumes.find((r) => r.id === selectedResumeId)
+  const unfinished = resumeSessions.find(item => item.status === 'in_progress')
   const extractedSkills =
     selectedResumeAnalysis?.categorized_skills?.skills || []
   const extractedProjects =
@@ -568,6 +599,21 @@ export default function InterviewWorkspace({
         <div className="space-y-6">
           {interviewStage === 'setup' && (
             <div className="mx-auto max-w-4xl space-y-6">
+              {unfinished && (
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-4">
+                  <div>
+                    <h2 className="font-semibold">Continue {unfinished.target_role}</h2>
+                    <p className="text-sm text-[var(--cl-muted)]">
+                      {unfinished.answered_questions} of {unfinished.total_questions} answered. The timer continues while away.
+                    </p>
+                  </div>
+                  <button type="button" disabled={sessionLoading}
+                    onClick={() => handleResumePastSession(unfinished.id)}
+                    className="rounded-xl bg-[var(--cl-accent)] px-4 py-2 text-sm font-semibold text-[var(--cl-accent-contrast)]">
+                    Continue interview
+                  </button>
+                </section>
+              )}
               {/* Primary Setup Panel: Grounded AI Interview Configuration */}
               <section className="rounded-3xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6 shadow-[var(--shadow-soft)] sm:p-8 space-y-6">
                 <div>
@@ -605,7 +651,12 @@ export default function InterviewWorkspace({
                           <button
                             key={r.id}
                             type="button"
-                            onClick={() => setSelectedResumeId(r.id)}
+                            onClick={() => {
+                              if (r.id === selectedResumeId) return
+                              setSelectedResumeAnalysis(null)
+                              setResumeSessions([])
+                              setSelectedResumeId(r.id)
+                            }}
                             className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-all ${
                               isSelected
                                 ? 'border-[var(--cl-accent)] bg-[var(--cl-accent)]/5 shadow-sm ring-1 ring-[var(--cl-accent)]/30'
@@ -646,12 +697,15 @@ export default function InterviewWorkspace({
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cl-text-soft)]">
                         Resume Intelligence Snapshot
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Grounded & Ready
-                      </span>
+                      {selectedResumeAnalysis && (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Grounded & Ready
+                        </span>
+                      )}
                     </div>
 
+                    {analysisError && <p role="alert">{analysisError}</p>}
                     {analysisLoading ? (
                       <div className="h-12 animate-pulse rounded-xl bg-[var(--cl-surface)]" />
                     ) : (
@@ -927,6 +981,9 @@ export default function InterviewWorkspace({
                   <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
                     4. Interview Duration & Questions
                   </label>
+                  <p className="mb-2 text-xs text-[var(--cl-muted)]">
+                    Timing starts when you launch, including hardware checks. Return here to resume saved answers before time runs out.
+                  </p>
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { count: 5, mins: 15, label: 'Quick Screening (5 Qs • 15m)' },
@@ -964,7 +1021,7 @@ export default function InterviewWorkspace({
                 {/* Primary Launch CTA Button */}
                 <button
                   type="button"
-                  disabled={generatingSession || !selectedResumeId}
+                  disabled={generatingSession || !selectedResumeId || analysisLoading || !selectedResumeAnalysis}
                   onClick={handleStartGroundedInterview}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
                 >
@@ -1017,7 +1074,7 @@ export default function InterviewWorkspace({
                             </p>
                             <p className="mt-0.5 text-xs text-[var(--cl-muted)]">
                               {new Date(s.created_at).toLocaleDateString()} · {s.answered_questions} of{' '}
-                              {s.total_questions} answered · Session #{s.id}
+                              {s.total_questions} answered · Session #{s.id}{s.status === 'expired' && ' · Time expired'}
                             </p>
                           </div>
                         </div>
@@ -1030,7 +1087,7 @@ export default function InterviewWorkspace({
                           >
                             View Scorecard
                           </button>
-                          {s.status !== 'completed' && (
+                          {s.status !== 'completed' && s.status !== 'expired' && (
                             <button
                               type="button"
                               onClick={() => handleResumePastSession(s.id)}
@@ -1110,7 +1167,10 @@ export default function InterviewWorkspace({
               stream={liveStream}
               registeredFace={registeredFace}
               onFinish={handleInterviewFinished}
-              onExit={() => setInterviewStage('setup')}
+              onExit={() => {
+                setInterviewStage('setup')
+                setHistoryVersion(version => version + 1)
+              }}
             />
           )}
         </div>
@@ -1191,7 +1251,7 @@ export default function InterviewWorkspace({
               </div>
               {compileProgress.total > 0 && (
                 <span className="font-mono text-[11px] font-semibold text-[var(--cl-accent)]">
-                  {compileProgress.done} / {compileProgress.total} answers evaluated
+                  {compileProgress.done} / {compileProgress.total} evaluation requests processed
                 </span>
               )}
             </div>

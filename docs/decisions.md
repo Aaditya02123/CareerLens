@@ -359,6 +359,14 @@ Record durable decisions here as the project evolves. Each entry should include 
 - **Consequences:** Works without external router dependencies while keeping direct refreshes and browser Back/Forward functional; primary tasks fit within the first viewport across desktop and mobile.
 - **Alternatives considered:** Adding `react-router-dom` was deferred per the minimal-dependency rule.
 
+## D-025: Timed interview recovery and evidence-based practice scores
+
+- **Status** Accepted
+- **Date** 2026-12-12
+- **Context** Refreshes, concurrent answers and unavailable generation could change the interview history or produce unsupported grades.
+- **Decision** Derive the deadline from the stored start time and blueprint duration. Validate question identity and progress under the execution repository lock. Keep grading separate from answer storage. Require validated evidence before replacing a legacy heuristic grade. Preserve original quotations when normalizing short answers for local scoring.
+- **Consequences** Saved answers remain reviewable during outages. Regrading requires an available provider. Local admission limits are process scoped. Normalization adds inference time and needs ongoing language checks.
+
 ## Decision template
 
 ```markdown
