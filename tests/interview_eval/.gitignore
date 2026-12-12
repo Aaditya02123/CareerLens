@@ -1,0 +1,6 @@
+artifacts/*.sqlite
+artifacts/resumes/
+artifacts/baseline/
+artifacts/recheck/
+artifacts/preflight.json
+__pycache__/
