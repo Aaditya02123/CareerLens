@@ -1,3 +1,4 @@
+import { cleanDictation } from '../../hooks/cleanDictation'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import {
   Mic,
@@ -64,12 +65,16 @@ async function requestAppFullscreen() {
 }
 
 async function exitAppFullscreen() {
-  if (typeof document === 'undefined') return
+  if (!getIsFullscreen()) return
   try {
     if (document.exitFullscreen) {
       await document.exitFullscreen()
     } else if (document.webkitExitFullscreen) {
       await document.webkitExitFullscreen()
+    } else if (document.msExitFullscreen) {
+      await document.msExitFullscreen()
+    } else if (document.mozCancelFullScreen) {
+      await document.mozCancelFullScreen()
     }
   } catch {
     // Ignore
@@ -89,6 +94,7 @@ export default function LiveInterviewRoom({
 }) {
   const videoRef = useRef(null)
   const hasSpokenQuestionRef = useRef({})
+  const leaving = useRef(false)
   const prevTranscriptRef = useRef('')
   const lastFaceViolationTimeRef = useRef(0)
   const lastResizeViolationTimeRef = useRef(0)
@@ -163,6 +169,7 @@ export default function LiveInterviewRoom({
   }, [currentQuestionText])
 
   const handleFinalChunk = useCallback((chunk) => {
+    chunk = cleanDictation(chunk, true)
     if (chunk) {
       setCandidateAnswer((prev) => (prev ? `${prev.trim()} ${chunk.trim()}` : chunk.trim()))
     }
@@ -232,7 +239,7 @@ export default function LiveInterviewRoom({
   // Proctoring violation handler (strictly active in proctored mode only)
   const triggerProctoringViolation = useCallback(
     (violationType, violationLabel) => {
-      if (isDisqualified || interviewComplete || mode !== 'proctored') return
+      if (leaving.current || isDisqualified || interviewComplete || mode !== 'proctored') return
 
       const now = Date.now()
       if (now - lastViolationTimeRef.current < 1200 &&
@@ -329,15 +336,38 @@ export default function LiveInterviewRoom({
 
   // 1. Fullscreen Enforcement & Automatic Entry on Mount
   useEffect(() => {
-    void requestAppFullscreen()
+    leaving.current = false
+    if (!getIsFullscreen()) {
+      void requestAppFullscreen().then(() => {
+        if (leaving.current) void exitAppFullscreen()
+      })
+    }
+    return () => {
+      leaving.current = true
+      // StrictMode immediately remounts the effect during development.
+      queueMicrotask(() => { if (leaving.current) void exitAppFullscreen() })
+    }
   }, [])
+
+  useEffect(() => {
+    if (isDisqualified || interviewComplete) {
+      leaving.current = true
+      void exitAppFullscreen()
+    }
+  }, [isDisqualified, interviewComplete])
+
+  async function leaveRoom(callback) {
+    leaving.current = true
+    await exitAppFullscreen()
+    callback?.()
+  }
 
   // Fullscreen change listener
   useEffect(() => {
     const handleFullscreenChange = () => {
       const isFull = getIsFullscreen()
       setIsFullscreenActive(isFull)
-      if (!isFull && mode === 'proctored' && !isDisqualified && !interviewComplete) {
+      if (!leaving.current && !isFull && mode === 'proctored' && !isDisqualified && !interviewComplete) {
         setShowFullscreenPrompt(true)
         triggerProctoringViolation(
           'fullscreen_exit',
@@ -436,8 +466,9 @@ export default function LiveInterviewRoom({
   }, [faceCount, mode, isDisqualified, interviewComplete, triggerProctoringViolation])
 
   // Live display: reflects words and letters as they are spoken in real time
-  const displayedAnswer = interimTranscript
-    ? (candidateAnswer ? `${candidateAnswer.trim()} ${interimTranscript.trim()}` : interimTranscript.trim())
+  const pendingSpeech = cleanDictation(interimTranscript)
+  const displayedAnswer = pendingSpeech
+    ? (candidateAnswer ? `${candidateAnswer.trim()} ${pendingSpeech}` : pendingSpeech)
     : candidateAnswer
 
   // Camera & Audio Stream Lifecycle Management
@@ -866,7 +897,7 @@ export default function LiveInterviewRoom({
             {onExit && (
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => leaveRoom(onExit)}
                 className="rounded-xl bg-[var(--cl-danger)] px-5 py-2.5 text-xs font-semibold text-[var(--cl-bg-dark)] transition hover:opacity-90"
               >
                 Exit Assessment
@@ -922,10 +953,7 @@ export default function LiveInterviewRoom({
 
           <button
             type="button"
-            onClick={() => {
-              void exitAppFullscreen()
-              onFinish(session.id)
-            }}
+            onClick={() => leaveRoom(() => onFinish(session.id))}
             className="w-full cv6-btn cv6-btn--dark bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
           >
             View Performance Summary, Better Answers &amp; Skill Gaps
@@ -1056,7 +1084,7 @@ export default function LiveInterviewRoom({
           {onExit && (
             <button
               type="button"
-              onClick={onExit}
+              onClick={() => leaveRoom(onExit)}
               className="rounded-xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] px-3 py-1.5 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
             >
               Exit Room

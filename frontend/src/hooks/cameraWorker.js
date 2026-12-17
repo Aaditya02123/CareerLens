@@ -37,12 +37,22 @@ function scanObjects(frame) {
   // Match the mirrored candidate preview.
   ctx.scale(-1, 1)
   const offset = index === 1 ? (frame.width - size) / 7 : 0
-  ctx.drawImage(frame, -frame.width / 2 - offset, -height / 2)
+  ctx.translate(-frame.width / 2 - offset, -height / 2)
+  ctx.drawImage(frame, 0, 0)
+  const inverse = ctx.getTransform().inverse()
   const sample = canvas.transferToImageBitmap()
   try {
-    return objectDetector.detect(sample).detections.map(({ categories }) => ({
-      label: categories[0].categoryName, score: categories[0].score,
-    }))
+    return objectDetector.detect(sample).detections.map(({ categories, boundingBox: box }) => {
+      // Undo mirroring, rotation and cropping before comparing to face boxes.
+      const center = inverse.transformPoint({
+        x: box.originX + box.width / 2, y: box.originY + box.height / 2,
+      })
+      return {
+        label: categories[0].categoryName, score: categories[0].score, view: index,
+        x: 100 * center.x / frame.width, y: 100 * center.y / frame.height,
+        aspect: Math.max(box.width, box.height) / Math.min(box.width, box.height),
+      }
+    })
   } finally {
     sample.close()
   }

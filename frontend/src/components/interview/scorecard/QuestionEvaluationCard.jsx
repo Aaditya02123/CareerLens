@@ -1,6 +1,6 @@
 import { feedbackText } from './scorecardFeedback'
 import { useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { ArrowRight, Sparkles } from 'lucide-react'
 import { fetchModelAnswerComparison } from '../../../services/api/interviewProctoring'
 import ModelAnswerModal from '../ModelAnswerModal'
 
@@ -163,7 +163,7 @@ export default function QuestionEvaluationCard({
         {evaluation && (
           <div className="space-y-6">
             <div className="[overflow-wrap:anywhere]">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--cl-faint)]">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--cl-muted)]">
                 Candidate answer
               </p>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--cl-text-soft)]">
@@ -171,51 +171,16 @@ export default function QuestionEvaluationCard({
               </p>
             </div>
 
-            {/* Better Answer Candidate Could Have Given */}
-            {evaluation?.better_answer && (
-              <div className="mt-4 rounded-xl border border-[var(--cl-accent)]/30 bg-[var(--cl-accent)]/5 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-[var(--cl-accent)]/20 text-[var(--cl-accent)]">
-                      <Sparkles className="h-3 w-3" />
-                    </span>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]">
-                      Better Answer You Could Have Given (STAR Exemplar)
-                    </p>
-                  </div>
-
-                  <span className="rounded-full bg-[var(--cl-accent)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--cl-accent)]">
-                    Exemplar Benchmark
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-3.5 text-xs leading-relaxed text-[var(--cl-text)] whitespace-pre-wrap">
-                  {evaluation.better_answer}
-                </div>
-
-                {Array.isArray(evaluation.missing_nuances) && evaluation.missing_nuances.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
-                      Key Nuances to Include Next Time:
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {evaluation.missing_nuances.map((nuance, idx) => (
-                        <span
-                          key={idx}
-                          className="rounded-lg border border-[var(--cl-warning)]/35 bg-[var(--cl-warning-soft)] px-2.5 py-1 text-xs leading-snug text-[var(--cl-warning)]"
-                        >
-                          • {nuance}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+            {evaluation.better_answer && (
+              <ExemplarAnswer
+                id={`${titleId}-exemplar`}
+                answer={evaluation.better_answer}
+                tips={evaluation.missing_nuances}
+              />
             )}
 
-
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--cl-accent)]">
+              <p className="text-base font-semibold text-[var(--cl-text)]">
                 Criterion feedback
               </p>
               <div className="mt-3 space-y-3">
@@ -223,7 +188,7 @@ export default function QuestionEvaluationCard({
                   (criterion) => (
                     <div key={criterion.id || criterion.criterion_id} className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] p-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h5 className="text-sm font-medium text-[var(--cl-text)]">
+                        <h5 className="text-base font-semibold text-[var(--cl-text)]">
                           {criterion.criterion_name || 'Criterion'}
                         </h5>
                         <span className="text-xs font-medium text-[var(--cl-accent)]/80">
@@ -239,14 +204,14 @@ export default function QuestionEvaluationCard({
                             Evidence from your answer
                           </p>
                           {criterion.evidence_excerpts.map((excerpt) => (
-                            <p key={excerpt} className="mt-1 text-xs italic leading-5 text-[var(--cl-accent)]/75">
+                            <p key={excerpt} className="mt-1 text-sm italic leading-6 text-[var(--cl-accent)]/75">
                               “{excerpt}”
                             </p>
                           ))}
                         </div>
                       )}
                       {feedbackText(criterion.improvement_suggestion) && (
-                        <p className="mt-3 text-xs leading-5 text-[var(--cl-muted)]">
+                        <p className="mt-3 text-sm leading-6 text-[var(--cl-muted)]">
                           {feedbackText(criterion.improvement_suggestion)}
                         </p>
                       )}
@@ -270,6 +235,63 @@ export default function QuestionEvaluationCard({
         />
       )}
     </article>
+  )
+}
+
+function formatAnswerText(text) {
+  return text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g).map((part, index) => {
+    if (index % 2 === 0) return part
+    if (part.startsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>
+    return (
+      <code key={index} className="rounded-md bg-[var(--cl-surface)] px-1.5 py-0.5 font-mono text-[0.9em]">
+        {part.slice(1, -1)}
+      </code>
+    )
+  })
+}
+
+function ExemplarAnswer({ id, answer, tips }) {
+  const [example, improvement] = answer.trim()
+    .replace(/^Example answer:\s*/i, '')
+    .split(/\n\s*Proposed improvement:\s*/i, 2)
+  const suggestions = Array.isArray(tips) ? [...new Set(tips.filter(Boolean))] : []
+
+  return (
+    <section
+      aria-labelledby={id}
+      className="rounded-2xl border border-[var(--cl-accent)]/20 bg-[var(--cl-accent-soft)] p-4 text-[var(--cl-text)] [overflow-wrap:anywhere] sm:p-6"
+    >
+      <div className="flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)]">
+          <Sparkles className="size-5" aria-hidden="true" />
+        </span>
+        <h5 id={id} className="font-display text-2xl leading-tight sm:text-3xl">Exemplar answer</h5>
+      </div>
+      <div className="mt-4 max-w-[80ch] space-y-3 text-base font-medium leading-7 sm:text-lg sm:leading-8">
+        {example.split(/\n\s*\n/).map((paragraph, index) => (
+          <p key={index} className="whitespace-pre-wrap">{formatAnswerText(paragraph)}</p>
+        ))}
+      </div>
+      {improvement && (
+        <div className="mt-4 max-w-[84ch] border-l-2 border-[var(--cl-accent)] pl-4">
+          <h6 className="text-sm font-semibold">Proposed improvement</h6>
+          <p className="mt-1 whitespace-pre-wrap text-base leading-7">{formatAnswerText(improvement)}</p>
+        </div>
+      )}
+      {suggestions.length > 0 && (
+        <div className="mt-5 border-t border-[var(--cl-border-strong)] pt-4">
+          <h6 className="text-sm font-semibold">What to include next time</h6>
+          <ul className="mt-2 grid gap-x-6 gap-y-2 text-sm leading-6 text-[var(--cl-text-soft)] sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
+            {suggestions.map(tip => (
+              <li key={tip} className="flex items-start gap-2">
+                <ArrowRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-[var(--cl-accent)]" />
+                <span>{formatAnswerText(tip)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   )
 }
 

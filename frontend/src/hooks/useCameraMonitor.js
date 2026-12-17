@@ -25,6 +25,22 @@ export function insideGuide(box, video) {
   return dx <= 3.5 * rem && dy <= 4 * rem
 }
 
+export function confirmedPhone(history, objects, faces) {
+  const phone = objects?.find(item => {
+    if (item.label !== 'cell phone' || item.score < 0.55 || !(item.aspect >= 1.25 && item.aspect <= 3.1)) return false
+    const nearChin = faces.some(face =>
+      Math.abs(item.x - face.x - face.width / 2) <= face.width * 0.65 &&
+      item.y >= face.y + face.height * 0.5 && item.y <= face.y + face.height * 1.5)
+    return !nearChin || item.score >= 0.85
+  })
+  history.push(phone)
+  if (history.length > 8) history.shift()
+  if (!phone) return false
+  const consistent = history.filter(hit => hit && Math.hypot(hit.x - phone.x, hit.y - phone.y) < 12)
+  return consistent.length >= 4 && new Set(consistent.map(hit => hit.view)).size >= 2 &&
+    consistent.some(hit => hit.score >= 0.7)
+}
+
 export function useCameraMonitor(videoRef, enabled) {
   const [result, setResult] = useState(null)
   const supported = typeof Worker !== 'undefined' && typeof createImageBitmap === 'function' && typeof OffscreenCanvas !== 'undefined'
@@ -34,6 +50,8 @@ export function useCameraMonitor(videoRef, enabled) {
     let timer
     let stopped = false
     const history = []
+    const phones = []
+    let phoneActive = false
     let consecutiveFaces = 0
     const fail = () => {
       stopped = true
@@ -45,6 +63,8 @@ export function useCameraMonitor(videoRef, enabled) {
     async function sample() {
       const video = videoRef.current
       if (video?.srcObject?.getVideoTracks().some((track) => track.readyState === 'ended' || track.muted)) {
+        phones.length = 0
+        phoneActive = false
         setResult({ count: 0, aligned: false })
         timer = setTimeout(sample, 250)
         return
@@ -67,16 +87,17 @@ export function useCameraMonitor(videoRef, enabled) {
       if (data.error) return fail()
       if (data.ready) return void sample()
       const { boxes, objects } = data
-      const detected = objects?.find(({ label, score }) => label === 'cell phone' && score >= 0.32)
-        ?? objects?.find(({ score }) => score >= 0.65)
-      const label = detected?.label || ''
+      // Keep a single incident active across brief misses between views.
+      if (confirmedPhone(phones, objects, boxes)) phoneActive = true
+      else if (!phones.some(Boolean)) phoneActive = false
+      const label = objects?.find(item => item.label !== 'cell phone' && item.score >= 0.65)?.label || ''
       history.push(label)
       if (history.length > 6) history.shift()
       consecutiveFaces = boxes.length > 1 ? consecutiveFaces + 1 : 0
       setResult({
         count: boxes.length > 1 && consecutiveFaces < 2 ? 1 : boxes.length,
         aligned: insideGuide(boxes[0], videoRef.current),
-        object: history.filter((item) => item === 'cell phone').length >= 2
+        object: phoneActive
           ? 'cell phone'
           : history.find((item) => item && history.indexOf(item) !== history.lastIndexOf(item)) || '',
       })
