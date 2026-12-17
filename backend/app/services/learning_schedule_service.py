@@ -111,6 +111,7 @@ def _build_response(
         effort = estimate_learning_effort(
             skill=roadmap_item.skill,
             gap_status=roadmap_item.status,
+            reason=roadmap_item.reason,
         )
 
         response_items.append(

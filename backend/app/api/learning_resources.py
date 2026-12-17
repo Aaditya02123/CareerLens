@@ -21,7 +21,7 @@ router = APIRouter()
 
 
 @router.get(
-    "/learning-resources/{skill}",
+    "/learning-resources/{skill:path}",
     response_model=LearningResourceLookupResponse,
 )
 def get_learning_resources(
@@ -42,7 +42,7 @@ def get_learning_resources(
 
 
 @router.get(
-    "/users/{user_id}/learning-resources/{skill}",
+    "/users/{user_id}/learning-resources/{skill:path}",
     response_model=LearningResourceLookupResponse,
 )
 def get_personalized_learning_resources(

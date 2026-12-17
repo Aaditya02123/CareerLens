@@ -11,6 +11,8 @@ from app.models.learning_effort import (
 def estimate_learning_effort(
     skill: str,
     gap_status: LearningEffortGapStatus,
+    *,
+    reason: str = "",
 ) -> LearningEffortResponse:
     """Return a deterministic effort range for a roadmap skill."""
     if not isinstance(skill, str):
@@ -27,6 +29,13 @@ def estimate_learning_effort(
         raise ValueError("skill must not be empty.")
 
     estimate = get_learning_effort_estimate(normalized_skill)
+
+    if estimate is None and reason.startswith("Identified as priority focus during AI Interview Session #"):
+        # Budget one cycle of reviewing the feedback, revising and rehearsing an answer.
+        return LearningEffortResponse(
+            skill=normalized_skill, gap_status=gap_status,
+            minimum_hours=1, maximum_hours=2, available=True,
+        )
 
     if estimate is None:
         return LearningEffortResponse(

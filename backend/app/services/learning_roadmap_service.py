@@ -9,7 +9,24 @@ from app.repositories.learning_roadmap_repository import (
 from app.services.learning_effort_service import (
     estimate_learning_effort,
 )
+from app.services.learning_resource_service import refresh_phase_links
 from app.services.skill_gap_service import get_skill_gap
+
+
+def refresh_roadmap_phases(roadmap):
+    """Recalculate saved phase hours without changing progress or regenerating content."""
+    phases = refresh_phase_links(getattr(roadmap, "phases", None))
+    if not phases:
+        return phases
+    statuses = {item.skill.casefold(): item.skill_gap_status for item in roadmap.items}
+    for blocker in phases["blockers"]:
+        status = statuses.get(blocker["skill"].casefold())
+        if status is None:
+            continue
+        effort = estimate_learning_effort(blocker["skill"], status)
+        if effort.available:
+            blocker.update(minimum=effort.minimum_hours, maximum=effort.maximum_hours)
+    return phases
 
 
 def _response_from_persisted_roadmap(
@@ -22,6 +39,7 @@ def _response_from_persisted_roadmap(
         effort = estimate_learning_effort(
             skill=item.skill,
             gap_status=item.skill_gap_status,
+            reason=item.reason,
         )
 
         response_items.append(
@@ -67,6 +85,7 @@ def _response_from_persisted_roadmap(
         effort_available_items=effort_available_items,
         effort_unavailable_items=effort_unavailable_items,
         roadmap=response_items,
+        phases=refresh_roadmap_phases(roadmap),
     )
 
 

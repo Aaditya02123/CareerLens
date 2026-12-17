@@ -2,6 +2,8 @@ from collections.abc import Mapping
 
 from dataclasses import dataclass
 
+from app.services.skill_normalizer import SKILL_NORMALIZATION_MAP
+
 from app.data.learning_resource_catalog import normalize_skill_key
 
 
@@ -16,60 +18,63 @@ class LearningEffortEstimate:
 
 
 LEARNING_EFFORT_CATALOG: dict[str, LearningEffortEstimate] = {
-    "python": LearningEffortEstimate(
-        partial_min_hours=4,
-        partial_max_hours=8,
-        missing_min_hours=12,
-        missing_max_hours=20,
-    ),
-    "sql": LearningEffortEstimate(
-        partial_min_hours=3,
-        partial_max_hours=6,
-        missing_min_hours=10,
-        missing_max_hours=16,
-    ),
-    "fastapi": LearningEffortEstimate(
-        partial_min_hours=4,
-        partial_max_hours=8,
-        missing_min_hours=12,
-        missing_max_hours=20,
-    ),
-    "postgresql": LearningEffortEstimate(
-        partial_min_hours=3,
-        partial_max_hours=6,
-        missing_min_hours=8,
-        missing_max_hours=14,
-    ),
-    "git": LearningEffortEstimate(
-        partial_min_hours=1,
-        partial_max_hours=3,
-        missing_min_hours=4,
-        missing_max_hours=8,
-    ),
-    "docker": LearningEffortEstimate(
-        partial_min_hours=3,
-        partial_max_hours=6,
-        missing_min_hours=8,
-        missing_max_hours=14,
-    ),
-    "react": LearningEffortEstimate(
-        partial_min_hours=4,
-        partial_max_hours=8,
-        missing_min_hours=12,
-        missing_max_hours=20,
-    ),
-    "machine learning": LearningEffortEstimate(
-        partial_min_hours=8,
-        partial_max_hours=14,
-        missing_min_hours=25,
-        missing_max_hours=40,
-    ),
-    "rest apis": LearningEffortEstimate(
-        partial_min_hours=3,
-        partial_max_hours=6,
-        missing_min_hours=8,
-        missing_max_hours=14,
-    ),
+    # Focused hours to complete and explain a small practical task.
+    # Each row gives partial min/max followed by missing min/max.
+    "python": LearningEffortEstimate(4, 8, 12, 20),
+    "java": LearningEffortEstimate(8, 14, 24, 40),
+    "javascript": LearningEffortEstimate(6, 12, 18, 32),
+    "typescript": LearningEffortEstimate(4, 8, 12, 20),
+    "sql": LearningEffortEstimate(3, 6, 10, 16),
+    "c": LearningEffortEstimate(8, 16, 24, 40),
+    "c++": LearningEffortEstimate(12, 20, 36, 60),
+    "c#": LearningEffortEstimate(7, 14, 22, 36),
+    "go": LearningEffortEstimate(5, 10, 16, 28),
+    "rust": LearningEffortEstimate(12, 20, 36, 60),
+
+    "react": LearningEffortEstimate(4, 8, 12, 20),
+    "next.js": LearningEffortEstimate(5, 10, 16, 26),
+    "angular": LearningEffortEstimate(8, 14, 24, 40),
+    "vue.js": LearningEffortEstimate(4, 8, 12, 20),
+    "tailwind css": LearningEffortEstimate(2, 4, 6, 10),
+    "fastapi": LearningEffortEstimate(4, 8, 12, 20),
+    "django": LearningEffortEstimate(7, 12, 20, 32),
+    "flask": LearningEffortEstimate(3, 6, 8, 14),
+    "sqlalchemy": LearningEffortEstimate(4, 8, 12, 20),
+    "pydantic": LearningEffortEstimate(2, 4, 6, 10),
+    "node.js": LearningEffortEstimate(5, 10, 16, 28),
+    "express.js": LearningEffortEstimate(3, 6, 8, 14),
+    "rest api": LearningEffortEstimate(3, 6, 8, 14),
+    "graphql": LearningEffortEstimate(4, 8, 12, 20),
+
+    "postgresql": LearningEffortEstimate(3, 6, 8, 14),
+    "mysql": LearningEffortEstimate(3, 6, 8, 14),
+    "mongodb": LearningEffortEstimate(4, 8, 12, 20),
+    "redis": LearningEffortEstimate(3, 6, 8, 14),
+    "faiss": LearningEffortEstimate(4, 8, 12, 20),
+    "docker": LearningEffortEstimate(3, 6, 8, 14),
+    "kubernetes": LearningEffortEstimate(10, 18, 28, 48),
+    "ci/cd": LearningEffortEstimate(4, 8, 12, 20),
+    "github actions": LearningEffortEstimate(2, 5, 7, 12),
+    "linux": LearningEffortEstimate(5, 10, 16, 28),
+    "aws": LearningEffortEstimate(10, 18, 30, 50),
+    "azure": LearningEffortEstimate(10, 18, 30, 50),
+    "google cloud": LearningEffortEstimate(10, 18, 30, 50),
+
+    "machine learning": LearningEffortEstimate(8, 14, 25, 40),
+    "deep learning": LearningEffortEstimate(14, 24, 40, 65),
+    "natural language processing": LearningEffortEstimate(10, 18, 30, 50),
+    "computer vision": LearningEffortEstimate(12, 20, 35, 55),
+    "tensorflow": LearningEffortEstimate(6, 12, 18, 30),
+    "pytorch": LearningEffortEstimate(6, 12, 18, 30),
+    "langchain": LearningEffortEstimate(4, 8, 12, 20),
+    "llm": LearningEffortEstimate(8, 16, 24, 40),
+    "rag": LearningEffortEstimate(7, 14, 20, 36),
+
+    "pytest": LearningEffortEstimate(2, 5, 7, 12),
+    "playwright": LearningEffortEstimate(4, 8, 12, 20),
+    "vitest": LearningEffortEstimate(2, 5, 7, 12),
+    "git": LearningEffortEstimate(1, 3, 4, 8),
+    "github": LearningEffortEstimate(1, 3, 4, 8),
 }
 
 
@@ -146,6 +151,5 @@ def get_learning_effort_estimate(
     skill: str,
 ) -> LearningEffortEstimate | None:
     """Return the normalized skill's estimate, if one is cataloged."""
-    return LEARNING_EFFORT_CATALOG.get(
-        normalize_skill_key(skill),
-    )
+    key = normalize_skill_key(skill)
+    return LEARNING_EFFORT_CATALOG.get(SKILL_NORMALIZATION_MAP.get(key, key).casefold())

@@ -66,3 +66,21 @@ def get_learning_resources_for_user(
         resources,
         preferences.preferred_resource_types,
     )
+
+
+def phase_link(resource: LearningResource) -> dict[str, str]:
+    return {"title": resource.title, "url": resource.url, "resource_type": resource.resource_type}
+
+
+def refresh_phase_links(phases):
+    """Update old snapshots at read time without changing saved work or preference order."""
+    if not phases:
+        return phases
+    blockers = []
+    for item in phases["blockers"]:
+        order = {row["url"]: index for index, row in enumerate(item.get("resources", []))}
+        resources = sorted(get_learning_resources_for_skill(item["skill"]),
+                           key=lambda row: order.get(row.url, len(order)))
+        links = [phase_link(row) for row in resources]
+        blockers.append({**item, "resources": links or item.get("resources", [])})
+    return {**phases, "blockers": blockers}

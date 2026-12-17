@@ -1,3 +1,4 @@
+from app.data.resource_links import DOCUMENTATION, TRACKS
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -9,6 +10,9 @@ LearningResourceType = Literal[
     "tutorial",
     "practice",
     "course",
+    "blog",
+    "article",
+    "youtube",
 ]
 
 LearningResourceLevel = Literal[
@@ -223,11 +227,33 @@ LEARNING_RESOURCE_CATALOG: dict[
 }
 
 
+def _extend_catalog():
+    def add(skill, kind, publisher, title, path):
+        resource = LearningResource(f"{skill}-{kind}", skill, title, f"https://{path}",
+                                    publisher, kind, "beginner")
+        LEARNING_RESOURCE_CATALOG[skill] = (*LEARNING_RESOURCE_CATALOG.get(skill, ()), resource)
+
+    for name, path in DOCUMENTATION.items():
+        add(name.casefold(), "official_docs", path.split("/")[0], f"{name} documentation", path)
+    for skills, publisher, blog, channel, article, url in TRACKS:
+        for skill in skills.split("|"):
+            add(skill, "blog", publisher, f"{publisher} blog", blog)
+            add(skill, "article", publisher, article, url)
+            handle = channel if channel.startswith("@") else "channel/" + channel
+            add(skill, "youtube", publisher, f"{publisher} on YouTube", "www.youtube.com/" + handle)
+
+
+_extend_catalog()
+
+
 _ALLOWED_RESOURCE_TYPES = {
     "official_docs",
     "tutorial",
     "practice",
     "course",
+    "blog",
+    "article",
+    "youtube",
 }
 
 _ALLOWED_RESOURCE_LEVELS = {
@@ -367,7 +393,7 @@ def get_learning_resources(
     skill: str,
 ) -> tuple[LearningResource, ...]:
     """Return resources for a normalized skill or an empty tuple."""
-    return LEARNING_RESOURCE_CATALOG.get(
-        normalize_skill_key(skill),
-        (),
-    )
+    aliases = {"nlp": "natural language processing", "dl": "deep learning",
+               "ml": "machine learning", "rest api": "rest apis"}
+    key = normalize_skill_key(skill)
+    return LEARNING_RESOURCE_CATALOG.get(aliases.get(key, key), ())

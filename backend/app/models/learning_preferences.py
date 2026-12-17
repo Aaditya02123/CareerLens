@@ -20,6 +20,9 @@ LearningResourceType = Literal[
     "tutorial",
     "practice",
     "course",
+    "blog",
+    "article",
+    "youtube",
 ]
 
 DEFAULT_WEEKLY_HOURS = 10

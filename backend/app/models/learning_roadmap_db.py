@@ -11,6 +11,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -20,6 +21,7 @@ class LearningRoadmap(Base):
     """Persisted learning roadmap for one resume and job pair."""
 
     __tablename__ = "learning_roadmaps"
+    phases: Mapped[dict | None] = mapped_column(JSONB)
     __table_args__ = (
         UniqueConstraint(
             "resume_id",

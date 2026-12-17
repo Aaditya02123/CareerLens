@@ -55,6 +55,7 @@ class LearningRoadmapItem(BaseModel):
 
 
 class JobLearningRoadmapResponse(BaseModel):
+    phases: dict | None = None
     """Learning roadmap for a resume and target job."""
 
     resume_id: int
