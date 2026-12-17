@@ -1,3 +1,4 @@
+import app.core.init_db  # noqa: F401 - register related ORM models
 from sqlalchemy import inspect
 
 from app.models.learning_roadmap_db import (

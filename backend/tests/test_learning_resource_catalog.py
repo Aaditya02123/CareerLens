@@ -251,3 +251,10 @@ def test_learning_resource_lookup_is_case_and_whitespace_insensitive():
 
 def test_unknown_learning_resource_lookup_returns_empty_tuple():
     assert get_learning_resources("unknown skill") == ()
+
+def test_all_extracted_skills_have_publisher_links():
+    from app.services.skill_extractor import SKILL_VOCABULARY
+
+    for skill in SKILL_VOCABULARY:
+        kinds = {r.resource_type for r in get_learning_resources(skill)}
+        assert {"official_docs", "blog", "article", "youtube"} <= kinds, skill

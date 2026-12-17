@@ -66,11 +66,11 @@ def test_saved_preferences_prioritize_matching_resource_types(monkeypatch):
 
     assert [resource.resource_type for resource in resources] == [
         "practice",
-        "official_docs",
+        "official_docs", "blog", "article", "youtube",
     ]
     assert [resource.id for resource in resources] == [
         "python-exercism",
-        "python-official-tutorial",
+        "python-official-tutorial", "python-blog", "python-article", "python-youtube",
     ]
 
 
@@ -218,3 +218,13 @@ def test_preferences_service_errors_are_preserved(monkeypatch):
             skill="python",
             session=Mock(),
         )
+
+
+def test_saved_plan_gets_new_links_without_overwriting_original():
+    from app.services.learning_resource_service import refresh_phase_links
+    original = {"blockers": [{"skill": "Deep Learning", "resources": []}]}
+    updated = refresh_phase_links(original)
+    assert {"official_docs", "blog", "article", "youtube"} <= {
+        row["resource_type"] for row in updated["blockers"][0]["resources"]
+    }
+    assert not original["blockers"][0]["resources"]

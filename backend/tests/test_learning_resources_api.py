@@ -9,7 +9,15 @@ from app.services.learning_preferences_service import (
     LearningPreferencesUserNotFoundError,
 )
 
+import pytest
+from app.core.security import get_current_user
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def signed_in(monkeypatch):
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: Mock(id=3))
+
 
 
 client = TestClient(app)
@@ -156,3 +164,12 @@ def test_user_aware_endpoint_maps_database_errors_to_500(monkeypatch):
     assert response.json()["detail"] == (
         "Learning resources could not be loaded."
     )
+
+
+@pytest.mark.parametrize("path", ["Deep%20Learning", "Natural%20Language%20Processing", "CI%2FCD", "NLP"])
+def test_learning_tracks(path):
+    response = client.get("/learning-resources/" + path)
+    assert response.status_code == 200
+    resources = response.json()["resources"]
+    assert {"official_docs", "blog", "article", "youtube"} <= {r["resource_type"] for r in resources}
+    assert all(r["url"].startswith("https://") for r in resources)

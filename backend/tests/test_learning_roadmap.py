@@ -744,10 +744,10 @@ def test_unknown_skill_remains_in_roadmap_without_effort(
     skill_gap = make_skill_gap(
         missing=[
             make_skill(
-                "Redis",
+                "Unknown Skill",
                 "missing",
                 "high",
-                "Redis is missing.",
+                "Unknown Skill is missing.",
             ),
         ],
     )
@@ -765,7 +765,7 @@ def test_unknown_skill_remains_in_roadmap_without_effort(
     )
 
     assert len(result.roadmap) == 1
-    assert result.roadmap[0].skill == "Redis"
+    assert result.roadmap[0].skill == "Unknown Skill"
     assert result.roadmap[0].effort_available is False
     assert result.roadmap[0].minimum_hours is None
     assert result.roadmap[0].maximum_hours is None

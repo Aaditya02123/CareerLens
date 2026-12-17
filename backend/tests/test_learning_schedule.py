@@ -388,7 +388,10 @@ def test_resume_analysis_error_is_preserved(monkeypatch):
 @pytest.fixture
 def client():
     previous_overrides = app.dependency_overrides.copy()
-    app.dependency_overrides[get_db] = lambda: object()
+    app.dependency_overrides[api_module.get_current_user] = lambda: SimpleNamespace(id=7)
+    app.dependency_overrides[get_db] = lambda: SimpleNamespace(
+        get=lambda model, key: SimpleNamespace(id=key, user_id=7)
+    )
 
     try:
         with TestClient(app) as test_client:

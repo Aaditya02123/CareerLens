@@ -70,11 +70,11 @@ def test_skill_lookup_is_case_and_whitespace_insensitive():
 
 def test_unknown_skill_returns_unavailable_estimate():
     result = estimate_learning_effort(
-        "Kubernetes",
+        "Unknown Skill",
         "missing",
     )
 
-    assert result.skill == "kubernetes"
+    assert result.skill == "unknown skill"
     assert result.gap_status == "missing"
     assert result.available is False
     assert result.minimum_hours is None
@@ -165,3 +165,35 @@ def test_effort_catalog_rejects_invalid_range():
         match="Partial minimum hours",
     ):
         validate_learning_effort_catalog(catalog)
+
+def test_every_supported_skill_has_both_effort_ranges():
+    from app.services.skill_normalizer import CANONICAL_SKILLS
+
+    assert set(LEARNING_EFFORT_CATALOG) == {s.casefold() for s in CANONICAL_SKILLS}
+    for skill in CANONICAL_SKILLS:
+        partial = estimate_learning_effort(skill, "partial")
+        missing = estimate_learning_effort(skill, "missing")
+        assert partial.available and missing.available, skill
+        assert 0 < partial.minimum_hours <= partial.maximum_hours < missing.minimum_hours <= missing.maximum_hours, skill
+
+
+def test_saved_phases_use_persisted_skill_status():
+    from types import SimpleNamespace
+    from app.services.learning_roadmap_service import refresh_roadmap_phases
+
+    saved = SimpleNamespace(
+        items=[SimpleNamespace(skill="Deep Learning", skill_gap_status="missing"),
+               SimpleNamespace(skill="NLP", skill_gap_status="partial")],
+        phases={"blockers": [{"skill": "Deep Learning", "minimum": None}, {"skill": "NLP"}]},
+    )
+    blocks = refresh_roadmap_phases(saved)["blockers"]
+    assert [(b["minimum"], b["maximum"]) for b in blocks] == [(40, 65), (10, 18)]
+    assert saved.phases["blockers"][0]["minimum"] is None
+
+
+def test_interview_practice_budget_only_applies_to_synced_feedback_without_skill_estimate():
+    reason = "Identified as priority focus during AI Interview Session #42"
+    task = estimate_learning_effort("Core Technical Depth", "missing", reason=reason)
+    assert (task.minimum_hours, task.maximum_hours) == (1, 2)
+    assert estimate_learning_effort("Redis", "missing", reason=reason).minimum_hours == 8
+    assert not estimate_learning_effort("Core Technical Depth", "missing").available
