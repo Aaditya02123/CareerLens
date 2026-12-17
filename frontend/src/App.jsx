@@ -228,10 +228,12 @@ function AppContent() {
         <ResumeWorkspace onNavigateToRoles={() => navigateTo('Jobs')} />
       ) : activeSection === 'Jobs' ? (
         <JobsWorkspace
+          onRoadmap={(jobId) => navigateTo('Roadmap', { jobId })}
           onPracticeRole={(jobId) => navigateTo('Interviews', { jobId })}
         />
       ) : activeSection === 'Roadmap' ? (
         <RoadmapWorkspace
+          initialJobId={selectedJobIdForInterview}
           onPracticeRetry={(practiceTopic) =>
             navigateTo('Interviews', { practiceTopic })
           }

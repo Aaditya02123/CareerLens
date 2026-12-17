@@ -1,4 +1,4 @@
-import { getAuthHeaders } from './auth'
+import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
 
 async function readJsonResponse(response) {
@@ -148,7 +148,8 @@ export async function fetchMatchExplanation(
 
 export async function fetchAiJobExplanation(
   resumeId,
-  jobId
+  jobId,
+  signal
 ) {
   if (!resumeId) {
     throw new Error('A resume ID is required for AI explanation.')
@@ -163,6 +164,7 @@ export async function fetchAiJobExplanation(
       resumeId
     )}/jobs/${encodeURIComponent(jobId)}/ai-explanation`,
     {
+      signal,
       headers: {
         ...getAuthHeaders(),
       },
@@ -170,4 +172,26 @@ export async function fetchAiJobExplanation(
   )
 
   return readJsonResponse(response)
+}
+
+export async function jobRequest(path, data, method = 'POST') {
+  const response = await fetch(API_BASE_URL + path, {
+    method,
+    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  return readJsonResponse(response)
+}
+
+export async function applications() {
+  const id = getStoredUser()?.id
+  if (!id) throw new Error('Sign in to track applications.')
+  return jobRequest(`/users/${id}/applications`, undefined, 'GET')
+}
+
+export async function trackJob(jobId, status, existing) {
+  if (existing) {
+    return jobRequest(`/applications/${existing.id}/status`, { status }, 'PATCH')
+  }
+  return jobRequest('/applications', { job_id: jobId, user_id: getStoredUser()?.id, status })
 }

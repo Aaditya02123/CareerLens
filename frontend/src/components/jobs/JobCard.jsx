@@ -35,6 +35,8 @@ export default function JobCard({
   recommendation,
   resumeFilename = '',
   onSelect,
+  onApply,
+  onSave,
 }) {
   const matchScore = recommendation?.hybrid_score ?? null
   const matchedSkills = recommendation?.matched_required_skills ?? []
@@ -76,6 +78,19 @@ export default function JobCard({
           )}
         </div>
 
+        {recommendation?.readiness && <>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--cl-muted)]">
+            <span className="rounded-full bg-[var(--cl-accent-soft)] px-3 py-1 font-semibold uppercase">{job.source}</span>
+            <span>{recommendation.readiness} · {missingSkills.length} required gaps</span>
+            {recommendation.maximum_hours > 0 && <span>· {recommendation.minimum_hours}–{recommendation.maximum_hours} h</span>}
+            {recommendation.unknown_hours > 0 && <span>· {recommendation.unknown_hours} unestimated</span>}
+            <span>{[job.work_mode, job.salary_text, job.posted_at?.slice(0, 10)].filter(Boolean).join(' · ')}</span>
+          </div>
+          {recommendation.proof.map(item => <p key={item.excerpt} className="line-clamp-2 text-sm text-[var(--cl-text-soft)]">
+            <strong>{item.skill} · {item.source_type}</strong> “{item.excerpt}”
+          </p>)}
+        </>}
+
         {keyRequirements.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-[var(--cl-muted)]">
@@ -101,6 +116,9 @@ export default function JobCard({
               : job.experience_level || job.source || 'Role requirements'}
           </span>
 
+          {onApply && /^https?:\/\//i.test(job.source_url) && <a href={job.source_url} target="_blank" rel="noopener noreferrer"
+            className="cv6-btn cv6-btn--dark px-4 py-2" onClick={() => onApply(job)}>Apply on {job.source} ↗</a>}
+          {onSave && <button type="button" onClick={() => onSave(job)}>Save job</button>}
           <button
             type="button"
             onClick={() => onSelect?.(job)}

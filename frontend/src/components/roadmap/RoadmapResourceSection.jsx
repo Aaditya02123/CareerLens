@@ -1,6 +1,4 @@
-function formatResourceType(resourceType) {
-  return String(resourceType || 'resource').replaceAll('_', ' ')
-}
+import LearningResourceGrid from './LearningResourceGrid'
 
 export default function RoadmapResourceSection({
   resourceKey,
@@ -81,29 +79,7 @@ export default function RoadmapResourceSection({
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
-            {resources.map((resource) => (
-              <article
-                key={resource.id}
-                className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4"
-              >
-                <a
-                  href={resource.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm font-medium text-[var(--cl-accent)]/90 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]"
-                >
-                  {resource.title || 'Learning resource'}
-                </a>
-
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--cl-muted)]">
-                  <span>{resource.provider || 'Unknown provider'}</span>
-                  <span>{formatResourceType(resource.resource_type)}</span>
-                  <span>{resource.level || 'Level unavailable'}</span>
-                </div>
-              </article>
-            ))}
-          </div>
+          <LearningResourceGrid resources={resources} />
         )}
       </div>
     </div>

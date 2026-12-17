@@ -15,6 +15,7 @@ import {
 } from '../../services/api/jobs'
 import { fetchUserResumes } from '../../services/api/resumes'
 
+import LiveDiscovery from './LiveDiscovery'
 import JobCard from './JobCard'
 import JobFilters from './JobFilters'
 import JobIntelligenceModel from './JobIntelligenceModel'
@@ -67,7 +68,8 @@ function matchesClientFilters(job, filters) {
   return true
 }
 
-export default function JobsWorkspace({ onPracticeRole }) {
+export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
+  const [live, setLive] = useState(false)
   const [jobs, setJobs] = useState([])
   const [recommendations, setRecommendations] =
     useState([])
@@ -115,6 +117,7 @@ export default function JobsWorkspace({ onPracticeRole }) {
       const latestResume = getLatestResume(resumes)
 
       setResume(latestResume)
+      if (!latestResume) setLive(false)
 
       const jobList = await fetchJobs({
         limit: 50,
@@ -176,18 +179,22 @@ export default function JobsWorkspace({ onPracticeRole }) {
     async (resumeId, jobId, requestId) => {
       setAiExplanationLoading(true)
       setAiExplanationError('')
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 20000)
 
       try {
         const explanation =
           await fetchAiJobExplanation(
             resumeId,
-            jobId
+            jobId,
+            controller.signal
           )
 
         if (requestId !== aiRequestIdRef.current) {
           return
         }
 
+        if (!explanation?.why_it_fits?.trim()) throw new Error()
         setAiExplanation(explanation)
       } catch {
         if (requestId !== aiRequestIdRef.current) {
@@ -198,6 +205,7 @@ export default function JobsWorkspace({ onPracticeRole }) {
           'AI career insight is temporarily unavailable.'
         )
       } finally {
+        clearTimeout(timer)
         if (requestId === aiRequestIdRef.current) {
           setAiExplanationLoading(false)
         }
@@ -362,6 +370,8 @@ export default function JobsWorkspace({ onPracticeRole }) {
         </button>
       </div>
 
+      {resume?.id && <LiveDiscovery key={resume.id} resume={resume} onSelect={handleSelectJob} onActive={setLive} />}
+      {!live && <>
       <JobFilters
         search={filters.search}
         location={filters.location}
@@ -485,7 +495,10 @@ export default function JobsWorkspace({ onPracticeRole }) {
         </div>
       </div>
 
+      </>}
       <JobIntelligenceModel
+        key={selectedJob?.id}
+        onRoadmap={onRoadmap}
         job={selectedJob}
         explanation={matchExplanation}
         loading={matchExplanationLoading}

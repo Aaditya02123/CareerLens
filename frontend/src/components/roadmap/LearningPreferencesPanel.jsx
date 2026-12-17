@@ -16,6 +16,9 @@ const RESOURCE_TYPES = [
   { value: 'tutorial', label: 'Tutorials' },
   { value: 'practice', label: 'Practice' },
   { value: 'course', label: 'Courses' },
+  { value: 'blog', label: 'Blogs' },
+  { value: 'article', label: 'Articles' },
+  { value: 'youtube', label: 'YouTube channels' },
 ]
 
 const PACE_OPTIONS = [

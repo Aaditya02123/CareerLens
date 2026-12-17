@@ -22,6 +22,7 @@ function GapItem({ item, status }) {
         </span>
       </div>
 
+      {status === 'partial' && item.evidence?.[0] && <blockquote className="mt-2 text-sm">“{item.evidence[0].excerpt}”</blockquote>}
       <p className="mt-2 text-xs leading-5 text-[var(--cl-muted)]">
         {item.reason}
       </p>

@@ -7,7 +7,8 @@ import {
 } from 'react'
 import { useAuth } from '../../context/AuthContext'
 
-import { fetchJobs } from '../../services/api/jobs'
+import JobPhases from '../jobs/JobPhases'
+import { fetchJobs, fetchJob } from '../../services/api/jobs'
 import {
   CAREERLENS_DEV_USER_ID,
   fetchUserResumes,
@@ -715,14 +716,14 @@ function RecommendedNextSkill({
   )
 }
 
-export default function RoadmapWorkspace({ onPracticeRetry } = {}) {
+export default function RoadmapWorkspace({ onPracticeRetry, initialJobId } = {}) {
   const { user } = useAuth()
   const activeUserId = user?.id || CAREERLENS_DEV_USER_ID
   const [editPlanOpen, setEditPlanOpen] = useState(false)
 
   const [resume, setResume] = useState(null)
   const [jobs, setJobs] = useState([])
-  const [selectedJobId, setSelectedJobId] = useState('')
+  const [selectedJobId, setSelectedJobId] = useState(String(initialJobId || ''))
 
   const [resumeLoading, setResumeLoading] = useState(true)
   const [jobsLoading, setJobsLoading] = useState(true)
@@ -920,8 +921,7 @@ export default function RoadmapWorkspace({ onPracticeRetry } = {}) {
           (job) => String(job.id) === currentSelectedJobId,
         )
       ) {
-        invalidateRoadmap()
-        setSelectedJobId('')
+        nextJobs.unshift(await fetchJob(currentSelectedJobId))
       }
 
       setJobs(nextJobs)
@@ -1380,6 +1380,7 @@ export default function RoadmapWorkspace({ onPracticeRetry } = {}) {
         </section>
       )}
 
+      {roadmap?.phases && <JobPhases phases={roadmap.phases} />}
       {selectedJob && (
         <section className="space-y-5" aria-live="polite" aria-busy={roadmapLoading}>
           <div className="flex flex-wrap items-center justify-between gap-3">
