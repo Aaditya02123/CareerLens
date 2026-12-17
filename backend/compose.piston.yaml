@@ -1,0 +1,11 @@
+# Deploy separately on a dedicated runner host. Never mount the repository.
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston
+    privileged: true
+    ports:
+      - "127.0.0.1:2000:2000"
+    volumes:
+      - runtimes:/piston
+volumes:
+  runtimes:

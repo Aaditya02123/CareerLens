@@ -371,3 +371,21 @@ Record durable decisions here as the project evolves. Each entry should include 
 - **Consequences:** Benefits, trade-offs, and follow-up work.
 - **Alternatives considered:** Optional.
 ```
+
+## 2026-12-17 — Interview assessment evidence
+
+Keep the existing five-point rubric for compatibility. Derive percentage scores and fit tiers in Python from persisted role thresholds. Use an isolated Piston instance for server-defined tests and optional Deepgram batch transcription for voice answers. Store code runs and speech evidence with their answer. Keep speaker counts and pauses informational. See [assessment setup](learning-notes/interview-assessment.md).
+
+## 2026-12-17 — Local interview camera checks and interactive latency
+
+A browser worker runs MediaPipe BlazeFace and EfficientDet Lite2. Video stays in the browser. Proctored sessions log a phone event after repeated detections and a no-face event after five continuous seconds outside the visible guide. Other objects only produce a workspace reminder. These detections can be wrong and should be reviewed in context.
+
+Hardware checks overlap question generation. The room queues evaluations in answer order so writes to the aggregate scorecard do not race. The scorecard stores Llama’s example with the evaluation. Detailed coaching remains available on demand.
+
+## 2026-12-17 — Live interview generation with local Llama
+
+Use a dedicated Ollama model setting for the live interview, defaulting to `llama3.2:1b`. Keep the model loaded for 30 minutes after each call and cap generation at 960 tokens. Limit question batches to six. The model generates the content and ratings while Python supplies identifiers, verifies evidence and computes weighted totals. If AI generation fails, return an error and leave unfinished work retryable. Existing scores retain their original provenance. Allow 90 seconds for a blueprint, 25 for an adaptive decision and 75 for grading, including lock contention. These budgets apply per attempt and exclude database access and browser overhead.
+
+## 2026-12-17 — Project evidence for interview grading
+
+Quick start passes repository settings through the existing API. Reuse public repository snapshots for the same resume and repository for up to one hour. Save the selected snapshot on the blueprint so grading and follow-ups see consistent evidence without a second GitHub fetch. Generate the live example independently of the candidate response, then ask Llama for all criterion ratings together. Python maps the ordered labels to 0–5 and computes the weighted total. Keep existing blueprints on their saved rubrics.
