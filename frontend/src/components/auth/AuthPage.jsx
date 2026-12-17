@@ -207,7 +207,7 @@ export default function AuthPage({ isModal = false, onClose = null, initialMode 
             <button
               type="button"
               onClick={() => handleModeChange('register')}
-              className="rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+              className="cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
             >
               Create new account
             </button>
@@ -453,7 +453,7 @@ export default function AuthPage({ isModal = false, onClose = null, initialMode 
               disabled={isSubmitting}
               data-testid="auth-submit-btn"
               aria-label={mode === 'login' ? 'Submit Sign In' : 'Submit Registration'}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
+              className="mt-5 flex w-full items-center justify-center gap-2 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
             >
               {isSubmitting ? (
                 <span>{mode === 'login' ? 'Signing in...' : 'Creating account...'}</span>

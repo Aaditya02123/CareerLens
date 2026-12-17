@@ -21,13 +21,41 @@ const mobileMoreItems = [
   { label: 'Roadmap', section: 'Roadmap', icon: 'roadmap' },
 ]
 
+function CareerLensMark({ className = 'h-5 w-5' }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 28 28"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect width="28" height="28" rx="8" fill="#0B0B0B" />
+      <path
+        d="M8.5 18.5L14 8.5L19.5 18.5"
+        stroke="#8AE9FF"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11 15.2L14 10.5L17 15.2"
+        stroke="#FFFFFF"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="14" cy="19.5" r="1.5" fill="#8AE9FF" />
+    </svg>
+  )
+}
+
 function NavIcon({ type }) {
   const commonProps = {
     className: 'h-4 w-4',
     viewBox: '0 0 24 24',
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: '1.8',
+    strokeWidth: '1.75',
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
     'aria-hidden': 'true',
@@ -114,29 +142,29 @@ function Sidebar({ activeSection, onNavigate }) {
   return (
     <>
       <aside className="hidden border-r border-[var(--cl-border)] bg-[var(--cl-sidebar)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[var(--sidebar-width)] lg:flex-col">
-        <div className="px-6 py-6">
+        <div className="px-5 py-6">
           <button
             type="button"
             className="group flex items-center gap-3 text-left"
             onClick={() => onNavigate('Overview')}
             aria-label="Go to CareerLens overview"
           >
-            <span className="grid h-10 w-10 place-items-center rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-accent-soft)] text-sm font-semibold text-[var(--cl-accent)] transition group-hover:border-[var(--cl-accent)]">
-              CL
+            <span className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--cl-border-strong)] bg-[#0B0B0B] shadow-xs transition group-hover:border-[#8AE9FF]">
+              <CareerLensMark className="h-7 w-7" />
             </span>
             <span>
-              <span className="block text-base font-semibold tracking-tight text-[var(--cl-text)]">
+              <span className="font-display block text-[1.15rem] leading-tight text-[var(--cl-text)]">
                 CareerLens
               </span>
-              <span className="block text-xs font-medium text-[var(--cl-muted)]">
-                Career workspace
+              <span className="block text-[11px] font-medium tracking-wide text-[var(--cl-muted)]">
+                Career Intelligence
               </span>
             </span>
           </button>
         </div>
 
         <nav
-          className="cl-scrollbar flex flex-1 flex-col gap-1.5 px-4"
+          className="cl-scrollbar flex flex-1 flex-col gap-1 px-3.5"
           aria-label="CareerLens sections"
         >
           {navigationItems.map((item) => {
@@ -148,33 +176,41 @@ function Sidebar({ activeSection, onNavigate }) {
                 type="button"
                 onClick={() => onNavigate(item.label)}
                 className={[
-                  'flex w-full items-center gap-3 rounded-[var(--radius-md)] border px-3 py-2.5 text-sm font-medium transition',
+                  'group flex w-full items-center justify-between rounded-full px-3.5 py-2.5 text-sm font-medium tracking-[-0.015em] transition',
                   isActive
-                    ? 'border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] text-[var(--cl-text)]'
-                    : 'border-transparent text-[var(--cl-muted)] hover:border-[var(--cl-border)] hover:bg-[var(--cl-surface-muted)] hover:text-[var(--cl-text-soft)]',
+                    ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] shadow-xs'
+                    : 'text-[var(--cl-muted)] hover:bg-[var(--cl-surface-muted)] hover:text-[var(--cl-text)]',
                 ].join(' ')}
                 aria-current={isActive ? 'page' : undefined}
               >
-                <span
-                  className={[
-                    'grid h-7 w-7 place-items-center rounded-lg border transition',
-                    isActive
-                      ? 'border-[var(--cl-accent)]/40 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
-                      : 'border-[var(--cl-border)] text-[var(--cl-faint)]',
-                  ].join(' ')}
-                >
-                  <NavIcon type={item.icon} />
+                <span className="flex items-center gap-3">
+                  <span
+                    className={[
+                      'grid h-6 w-6 place-items-center rounded-full transition',
+                      isActive
+                        ? 'text-[#8AE9FF] [data-theme=dark]:text-[#0D0D0D]'
+                        : 'text-[var(--cl-faint)] group-hover:text-[var(--cl-text)]',
+                    ].join(' ')}
+                  >
+                    <NavIcon type={item.icon} />
+                  </span>
+                  <span>{item.label}</span>
                 </span>
-                <span>{item.label}</span>
+                {isActive && (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-[#8AE9FF]"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             )
           })}
         </nav>
 
         <div className="border-t border-[var(--cl-border)] p-4">
-          <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-3.5">
+          <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-3.5 shadow-xs">
             <div className="flex items-center gap-3">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--cl-accent-soft)] text-xs font-semibold text-[var(--cl-accent)]">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#0B0B0B] text-xs font-semibold text-[#8AE9FF]">
                 {initial}
               </div>
               <div className="min-w-0 flex-1">
@@ -188,7 +224,7 @@ function Sidebar({ activeSection, onNavigate }) {
                     <button
                       type="button"
                       onClick={() => openAuthModal('login')}
-                      className="font-medium text-[var(--cl-accent)] hover:underline"
+                      className="cv6-nav-link font-medium text-[var(--cl-text)]"
                     >
                       Sign in to save
                     </button>
@@ -200,15 +236,15 @@ function Sidebar({ activeSection, onNavigate }) {
         </div>
       </aside>
 
-      {/* Compact fixed mobile navigation (< lg): fits inside 390px without scrolling */}
+      {/* Compact fixed mobile navigation (< lg) */}
       <nav
         ref={moreRef}
         aria-label="Mobile sections"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--cl-border)] bg-[var(--cl-sidebar)]/95 px-2 py-1.5 backdrop-blur-lg lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--cl-border)] bg-[var(--cl-sidebar)]/95 px-2 py-1.5 backdrop-blur-xl lg:hidden"
       >
         {moreOpen && (
-          <div className="mx-auto mb-2 max-w-md rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-2 shadow-[var(--shadow-soft)]">
-            <div className="mb-1 flex items-center justify-between px-2 py-1">
+          <div className="mx-auto mb-2 max-w-md rounded-2xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-2.5 shadow-[var(--shadow-soft)]">
+            <div className="mb-1.5 flex items-center justify-between px-2 py-1">
               <span className="text-xs font-semibold text-[var(--cl-muted)]">
                 More sections
               </span>
@@ -216,7 +252,7 @@ function Sidebar({ activeSection, onNavigate }) {
                 type="button"
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close more sections"
-                className="rounded p-1 text-[var(--cl-muted)] hover:text-[var(--cl-text)]"
+                className="rounded-full p-1 text-[var(--cl-muted)] hover:text-[var(--cl-text)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -233,9 +269,9 @@ function Sidebar({ activeSection, onNavigate }) {
                       onNavigate(item.section)
                     }}
                     className={[
-                      'flex items-center gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-sm font-medium transition',
+                      'flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition',
                       isActive
-                        ? 'border-[var(--cl-accent)]/40 bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
+                        ? 'border-transparent bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)]'
                         : 'border-[var(--cl-border)] bg-[var(--cl-surface-soft)] text-[var(--cl-text)]',
                     ].join(' ')}
                     aria-current={isActive ? 'page' : undefined}
@@ -262,9 +298,9 @@ function Sidebar({ activeSection, onNavigate }) {
                 }}
                 aria-current={isActive ? 'page' : undefined}
                 className={[
-                  'flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-sm)] px-1 py-1.5 text-xs font-medium transition',
+                  'flex flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-xs font-medium transition',
                   isActive
-                    ? 'bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
+                    ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)]'
                     : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]',
                 ].join(' ')}
               >
@@ -279,9 +315,9 @@ function Sidebar({ activeSection, onNavigate }) {
             onClick={() => setMoreOpen((prev) => !prev)}
             aria-expanded={moreOpen}
             className={[
-              'flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-sm)] px-1 py-1.5 text-xs font-medium transition',
+              'flex flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-xs font-medium transition',
               isMoreSectionActive || moreOpen
-                ? 'bg-[var(--cl-accent-soft)] text-[var(--cl-accent)]'
+                ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)]'
                 : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]',
             ].join(' ')}
           >
