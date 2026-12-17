@@ -389,3 +389,17 @@ Use a dedicated Ollama model setting for the live interview, defaulting to `llam
 ## 2026-12-17 — Project evidence for interview grading
 
 Quick start passes repository settings through the existing API. Reuse public repository snapshots for the same resume and repository for up to one hour. Save the selected snapshot on the blueprint so grading and follow-ups see consistent evidence without a second GitHub fetch. Generate the live example independently of the candidate response, then ask Llama for all criterion ratings together. Python maps the ordered labels to 0–5 and computes the weighted total. Keep existing blueprints on their saved rubrics.
+
+## Live discovery and job-specific learning
+
+CareerLens uses JobSpy for three India boards. Each board has a separate query and location cache in PostgreSQL. Unstop supplements the first search term for internship listings. Adzuna runs on an empty primary batch or explicit selection. Refresh respects a one-minute minimum interval. A failed request can reuse cached IDs for 14 days. Live ranking is restricted to the current batch, with the existing embedding cache. External board requests receive search terms and location only.
+
+Use local Llama 3.2 3B by default for role suggestions and project planning. Keep gap membership and resources outside the model. Related evidence is advisory and contributes no new direct skill points. Persist the generated project and questions in learning_roadmaps.phases alongside existing trackable skill items. External application links never record an application without confirmation.
+
+## 2026-12-18 — Isolate mixed interview questions
+
+Mixed interviews reserve one slot per five for project evidence when available. The remaining slots rotate skill families, starting with role requirements. Each question gets a separate local model request so code from one prompt cannot dominate other questions. Non-project slots omit ownership and repository consistency from grading. Explicit project interviews retain their dedicated scope.
+
+## 2026-12-18 — Source grounding for interview assessment
+
+Use the existing official documentation catalog and bounded background retrieval for all interview skills. Select passages locally without sending candidate data to publishers. Keep project excerpts scoped to the original repository, including for follow-ups. Build the example before showing the model the candidate response. Use the same grading scale for all technologies and preserve the existing scorecard API.
