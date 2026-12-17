@@ -8,12 +8,16 @@ from app.models.interview_execution import (
     InterviewExecutionStatus,
     InterviewSessionAnswerCreate,
     InterviewSessionAnswerResponse,
+    InterviewSessionQuestion,
     InterviewSessionQuestionResponse,
 )
 from app.repositories.interview_execution_repository import (
     DuplicateInterviewExecutionAnswerError,
     InterviewExecutionRepository,
 )
+from app.services.interview_documentation import warm_documentation
+from app.services.interview_project_evidence import project_evidence
+from app.services.llm.interview_llama import prepare_exemplar
 
 
 class InterviewExecutionBlueprintNotFoundError(LookupError):
@@ -108,6 +112,11 @@ class InterviewExecutionService:
             ],
         )
 
+    def _prepare_next(self, record):
+        question = self.repository.get_next_unanswered_question(record)
+        if question and not question.is_follow_up and isinstance(question, InterviewSessionQuestion):
+            prepare_exemplar(question, project_evidence(question))
+
     def create_session(
         self,
         blueprint_id: int,
@@ -142,6 +151,8 @@ class InterviewExecutionService:
                 "Only a created interview session can be started."
             )
         updated = self.repository.start(record)
+        warm_documentation(updated.questions)
+        self._prepare_next(updated)
         return self._response(updated, self.repository)
 
     def submit_answer(
@@ -179,4 +190,5 @@ class InterviewExecutionService:
             raise
 
         refreshed = self._get_session(session_id)
+        self._prepare_next(refreshed)
         return self._response(refreshed, self.repository)

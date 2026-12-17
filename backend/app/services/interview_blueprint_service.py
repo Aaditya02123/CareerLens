@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import random
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -502,42 +504,129 @@ def _blueprint_rubric(config, job):
     return comp_names, competency_drafts, rubric_drafts
 
 
-def _llama_blueprint(provider, config, job, resume, dossiers, retry):
-    names, competencies, rubric = _blueprint_rubric(config, job)
+def _skill_rotation(job, resume, categorized):
+    extracted = categorized.skills if categorized else []
+    families = {item.name.casefold(): item.category for item in extracted}
+    known = set(families) | {name.casefold() for name in resume.skills}
+    missing = [name for name in job.required_skills if name.casefold() not in known]
+    groups = {}
+    seen = set()
+    # Rotate additional resume topics between practice sessions, retaining job priorities.
+    additional = [item.name for item in extracted] or list(resume.skills)
+    random.shuffle(additional)
+    for name in [*missing, *job.required_skills, *additional]:
+        key = name.strip().casefold()
+        if key and key not in seen:
+            groups.setdefault(families.get(key), []).append(name.strip())
+            seen.add(key)
+    # One skill from each family before another language or framework.
+    return [group[i] for i in range(max(map(len, groups.values()), default=0))
+            for group in groups.values() if i < len(group)], missing
+
+
+# Use realistic inputs for technologies that do not fit a generic coding exercise.
+_SKILL_SCENARIOS = {
+    "python": "processing a 5 GB CSV file with only 512 MB of memory",
+    "sql": "a LEFT JOIN returning three rows for a customer with three orders",
+    "mysql": "a slow lookup by customer ID and date on a million orders",
+    "postgresql": "two transactions reserving the last available seat",
+    "mongodb": "a query filtering by user ID and sorting by timestamp on a million documents",
+    "rest api": "a checkout POST retried after a timeout that charges the customer twice",
+    "fastapi": "a blocking HTTP call inside an async endpoint delaying concurrent requests",
+    "react": "an older search response overwriting results for a newer query",
+    "javascript": "a rejected promise inside an async array callback",
+    "machine learning": "a classifier with 99% accuracy that misses every fraud case",
+    "git": "a faulty commit on a shared branch with two later fixes",
+    "github": "a pull request that passes locally but fails in CI",
+}
+
+
+_SKILL_TASKS = [
+    ("technical", "Compare two ways to process a 5 GB file with only 512 MB of memory"),
+    ("problem_solving", "Diagnose why retrying a timed-out order creates two records and prevent duplicates"),
+    ("scenario_based", "Test an age filter for adults using ages 17, 18 and 19 and predict the result"),
+    ("behavioral", "Convince a teammate to investigate a change that doubled response time from 100 to 200 ms"),
+    ("technical", "Predict how a missing email differs from an empty string during validation"),
+]
+
+
+def _llama_blueprint(provider, config, job, resume, dossiers, retry, categorized=None):
     projects = [entry.raw_text for entry in resume.project_entries if entry.raw_text.strip()]
-    evidence = [value for value in [*(projects or resume.projects), *resume.experience, *resume.skills]
-                if isinstance(value, str) and value.strip()]
+    evidence = [value for value in (projects or resume.projects or resume.experience) if value.strip()]
     linked_repos = {repo.repo_full_name.casefold() for repo in dossiers if repo.code_snippets}
     snippets = [(repo.repo_full_name, snippet.model_dump(mode="json"))
                 for repo in dossiers for snippet in repo.code_snippets]
+    skills, missing = _skill_rotation(job, resume, categorized)
+    skills = skills or [job.title]
+    resume_text = _flatten_values(resume.model_dump(mode="json")).casefold()
+    names, competencies, rubric = _blueprint_rubric(config, job)
     plan = []
+    project_index = skill_index = 0
     for index in range(config.question_count):
-        topic = names[index % len(names)]
-        source = evidence[index % len(evidence)] if evidence else None
-        code = None
-        if index % 2 == 0 and index // 2 < len(snippets):
-            source, code = snippets[index // 2]
         category = config.interview_type
-        if category == "mixed":
-            category = ["project_based", "technical", "problem_solving", "behavioral"][index % 4]
-        if code:
+        code = source = None
+        requirement = job.title
+        if category == "project_based" or (category == "mixed" and index % 5 == 0 and (snippets or evidence)):
             category = "project_based"
+            if project_index < len(snippets):
+                source, code = snippets[project_index]
+                focus = code.get("file_path") or source
+                objective = f"Trace a named operation in {focus} and explain what happens on invalid input."
+            else:
+                source = evidence[(project_index - len(snippets)) % len(evidence)] if evidence else None
+                focus = "Project implementation"
+                objective = "Explain one specific implementation decision and how you verified its result."
+            project_index += 1
+        else:
+            focus = skills[skill_index % len(skills)]
+            kind, task = _SKILL_TASKS[skill_index % len(_SKILL_TASKS)]
+            scenario = _SKILL_SCENARIOS.get(focus.casefold())
+            if scenario:
+                action = {
+                    "technical": "Compare two approaches and justify a choice",
+                    "problem_solving": "Find the cause and propose a fix",
+                    "scenario_based": "Design a test and describe the expected result",
+                    "behavioral": "Describe how you would explain the issue to a teammate and agree on a solution",
+                }[kind]
+                task = f"Scenario — {scenario}. {action}"
+            if category == "mixed":
+                category = kind
+            elif category == "behavioral":
+                task = f"Describe a time you worked with a teammate on a similar issue and the outcome. Scenario — {task}"
+            elif kind == "behavioral":
+                task = (f"Explain how to test {scenario}" if scenario else
+                        "Identify a performance bottleneck and measure the effect of a fix")
+            if focus in job.required_skills:
+                requirement = focus
+            if focus not in missing and focus.casefold() in resume_text:
+                source = focus
+            objective = f"{focus} — {task}."
+            skill_index += 1
+        topic = names[index % len(names)] if config.focus_competencies else focus
         linked = extract_github_repos_from_text(source or "")
         comparable = bool(code and code.get("code")) or (len(linked) == 1 and linked[0].casefold() in linked_repos)
         plan.append(dict(
             question_id=f"q-{index + 1}", category=category,
             difficulty="medium" if config.difficulty == "adaptive" else config.difficulty,
-            target_competency=topic, assessment_objective=f"Assess {topic} through a {category} example.",
-            relevance_reason=f"{topic} for {job.title}", supporting_job_requirement=job.title,
+            target_competency=topic, assessment_objective=objective, expected_answer_topics=[focus],
+            relevance_reason=f"{topic} for {job.title}", supporting_job_requirement=requirement,
             supporting_resume_evidence=source, code_context=code,
             rubric_criteria=[c.criterion_id for c in rubric
-                             if c.criterion_id != "project_consistency" or comparable],
+                             if (c.criterion_id != "project_consistency" or comparable)
+                             and (c.criterion_id != "project_ownership" or category == "project_based")],
             estimated_response_seconds=min(180, config.duration_minutes * 60 // config.question_count),
             follow_up_allowed=True,
         ))
-    texts = generate_questions(provider, plan, job, config, retry)
+    if not config.focus_competencies:
+        topics = list(dict.fromkeys(slot["target_competency"] for slot in plan))
+        _, competencies, rubric = _blueprint_rubric(config.model_copy(update={"focus_competencies": topics}), job)
+        for competency in competencies:
+            competency.category = next(slot["category"] for slot in plan if slot["target_competency"] == competency.name)
+    texts = generate_questions(provider, plan, job, config, retry, missing)
     if (len(set(text.casefold() for text in texts)) != len(plan)
-            or any(len(text) < 12 or "?" not in text for text in texts)):
+            or any(len(text) < 12 or "?" not in text or re.search(
+                r"primary goal of the system architecture|key technical challenges|how does the developer|in the given project",
+                text, re.I) for text in texts)):
         raise InterviewBlueprintProviderError("Llama returned repeated or incomplete questions.")
     return InterviewBlueprintGenerationPayload(
         target_role=job.title, interview_type=config.interview_type, difficulty=config.difficulty,
@@ -854,7 +943,7 @@ def generate_interview_blueprint(
                 provider_started_at = time.perf_counter()
                 if provider is None:
                     raw = _llama_blueprint(active_provider, active_config, job, structured_resume,
-                                           repo_dossiers or [], bool(attempt_index))
+                                           repo_dossiers or [], bool(attempt_index), categorized_skills)
                 else:
                     raw = generate_structured_text(
                         active_provider,

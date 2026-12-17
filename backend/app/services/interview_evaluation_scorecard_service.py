@@ -36,7 +36,7 @@ from app.services.interview_execution_service import (
 )
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.interview_project_evidence import project_evidence
-from app.services.llm.interview_llama import get_interview_provider, grade_answer
+from app.services.llm.interview_llama import get_assessment_provider, grade_answer
 from app.services.llm.structured import (
     generate_structured_text,
     parse_and_validate_model,
@@ -685,7 +685,7 @@ class InterviewEvaluationScorecardService:
 
         payload = None
         criterion_map = None
-        active_provider = provider or get_interview_provider()
+        active_provider = provider or get_assessment_provider()
         provider_name = type(active_provider).__name__ if provider is not None else f"ollama:{active_provider.model}"
         correlation_id = new_correlation_id()
         operation_started_at = time.perf_counter()

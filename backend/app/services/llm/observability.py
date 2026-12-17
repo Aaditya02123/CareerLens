@@ -74,7 +74,7 @@ def generation_context(
     """Make safe operation metadata available to provider-level logging."""
 
     # A fallback chain shares one time budget for this attempt.
-    budget = {"blueprint": 90, "adaptive_decision": 25, "evaluation": 75}.get(operation)
+    budget = {"skill_proof": 20, "job_fit": 15, "blueprint": 90, "adaptive_decision": 25, "evaluation": 75}.get(operation)
     token = _generation_context.set(
         GenerationContext(
             operation=operation,

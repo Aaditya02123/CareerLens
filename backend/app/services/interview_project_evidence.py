@@ -20,6 +20,8 @@ def project_evidence(question, blueprint=None):
     snapshot = getattr(blueprint, "github_context", None) or {}
     claim = getattr(source, "supporting_resume_evidence", None) or ""
     code = getattr(source, "code_context", None) or {}
+    if not code and getattr(source, "category", "project_based") != "project_based":
+        return {"topics": getattr(source, "expected_answer_topics", None) or []}
     links = extract_github_repos_from_text(claim)
     repo = code.get("repo") or (links[0] if len(links) == 1 else claim)
     context = {}
@@ -46,12 +48,14 @@ def project_evidence(question, blueprint=None):
         if not path or not text or (snippet.get("repo") or repo).casefold() != repo.casefold():
             continue
         key = f"{path}:{snippet.get('start_line', 1)}"
-        excerpts.setdefault(key, redact_secrets(text)[:320])
+        excerpts.setdefault(key, redact_secrets(text)[:1000 if snippet is code else 320])
         if len(excerpts) == 4:
             break
     if excerpts:
         context["code_excerpts"] = excerpts
-    topics = getattr(source, "expected_answer_topics", None)
+    topics = list(getattr(source, "expected_answer_topics", None) or [])
+    if code.get("language"):
+        topics.insert(0, code["language"])
     if topics:
         context["topics"] = topics[:6]
     return context

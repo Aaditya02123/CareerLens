@@ -1,4 +1,5 @@
 import os
+import re
 
 from app.models.interview_execution import InterviewExecutionStatus, InterviewSessionAnswerCreate
 from app.services.interview_execution_service import InterviewExecutionService, InterviewExecutionAnswerError
@@ -31,6 +32,11 @@ def transcribe(audio):
         raise ProviderUnavailable("Invalid transcription result.") from exc
 
 
+def clean_dictation(text):
+    cleaned = re.sub(r"(?<!\S)(?:u+h+|u+m+|e+rm+|h+m+)(?=[\s,.!?]|$)[,.!?]*", "", text, flags=re.I)
+    return re.sub(r"[ \t]+", " ", cleaned).strip()
+
+
 def submit_audio(db, session_id, question_id, audio, notes):
     service = InterviewExecutionService(db)
     session = service.get_session(session_id)
@@ -39,6 +45,7 @@ def submit_audio(db, session_id, question_id, audio, notes):
         raise InterviewExecutionAnswerError("The active question has changed.")
     db.rollback()
     transcript, words = transcribe(audio)
+    transcript = clean_dictation(transcript)
     if not transcript or not words:
         raise InterviewExecutionAnswerError("No speech detected. Please try again.")
     text = transcript + ("\n\n[Candidate Scratchpad / Code]:\n" + notes if notes else "")

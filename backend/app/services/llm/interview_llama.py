@@ -1,8 +1,16 @@
 """Small, constrained Ollama outputs for the live interview workflow."""
+import hashlib
 import json
+import logging
 import os
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event, Lock
+from types import SimpleNamespace
+from urllib.parse import urlsplit
 
+from app.services.interview_documentation import documentation
 from app.services.llm.ollama_generator import OllamaGenerationProvider, OllamaProviderError
 
 
@@ -11,6 +19,12 @@ def get_interview_provider():
     provider = OllamaGenerationProvider(model=model, timeout_seconds=90)
     provider.keep_alive = "30m"
     provider.max_tokens = 960
+    return provider
+
+
+def get_assessment_provider():
+    provider = get_interview_provider()
+    provider.model = os.getenv("INTERVIEW_ASSESSMENT_MODEL", "").strip() or "llama3.2:3b"
     return provider
 
 
@@ -50,34 +64,69 @@ def _ask(provider, instruction, data, fields):
         raise OllamaProviderError("Llama returned incomplete interview data. Please retry.") from exc
 
 
-def generate_questions(provider, plan, job, config, retry=False):
+def _question_text(value):
+    # Small models sometimes phrase the same task as an imperative.
+    text = value.strip().strip('"').lstrip("? ")
+    imperative = re.match(r"^(Design|Describe|Explain|Compare|Identify|Write|Implement|Test|Find|Show|Discuss) ", text)
+    if imperative:
+        text = "How would you " + text[0].lower() + text[1:]
+    if re.match(r"^(How|What|Why|When|Where|Which|Could|Would|Can|Do|Is|Are|Will) ", text):
+        return text.rstrip(".?! ") + "?"
+    return text
+
+
+def _changes_scenario(text, task):
+    # Do not introduce new numerical targets or reverse the observed error.
+    if set(re.findall(r"\d+(?:\.\d+)?%", text)) - set(re.findall(r"\d+(?:\.\d+)?%", task)):
+        return True
+    return "misses every fraud case" in task and "false positive" in text.casefold()
+
+
+def generate_questions(provider, plan, job, config, retry=False, missing=()):
     questions = []
-    for start in range(0, len(plan), 6):
-        slots = {
-            item["question_id"]: {
-                "focus": item["target_competency"], "objective": item["assessment_objective"],
-                "evidence": (item["supporting_resume_evidence"] or "")[:350],
-                "code": json.dumps(item["code_context"], ensure_ascii=False)[:600] if item["code_context"] else None,
-            }
-            for item in plan[start:start + 6]
-        }
-        result = _ask(
-            provider,
-            "Write one distinct interview question per key, under 30 words each. Ask the candidate "
-            "directly about the given evidence and objective. End with a question mark. No answers."
-            + (" Use different scenarios and avoid repetition." if retry else ""),
-            {"role": job.title, "requirements": str(job.required_skills)[:450],
-             "type": config.interview_type, "difficulty": config.difficulty,
-             "previous": questions[-5:], "questions": slots},
-            {key: {"type": "string", "minLength": 12, "maxLength": 400} for key in slots},
+    for item in plan:
+        key = item["question_id"]
+        code = item["code_context"]
+        focus = item["expected_answer_topics"][0]
+        data = {"role": job.title, "difficulty": config.difficulty, "skill": focus,
+                "task": item["assessment_objective"]}
+        if config.focus_competencies:
+            data["competency"] = item["target_competency"]
+        if code:
+            data["excerpt"] = code.get("code", "")[:800]
+            symbol = re.search(r"\b(?:def|class|function|const|let)\s+(\w+)", data["excerpt"])
+            if symbol:
+                data["identifier"] = symbol[1]
+            instruction = "Name a real function or variable in the excerpt and ask about its behavior. Ignore redacted values."
+        elif item["category"] == "project_based":
+            data["project"] = (item["supporting_resume_evidence"] or "")[:420]
+            instruction = "Name a concrete project feature and ask how the candidate implemented it."
+        else:
+            instruction = f"Explicitly mention {focus}. Keep the exact facts and numbers. Do not invent extra conditions or assume a solution."
+            if focus in missing:
+                instruction += " Use a hypothetical scenario without assuming experience."
+        if item["category"] == "behavioral":
+            instruction += " Ask how you would communicate this specific issue to a teammate."
+        prompt = (
+            "Write one direct interview question using you. " + instruction +
+            " Avoid generic goals, architecture or challenges. Start with How or What. One sentence only. No answers. End with a question mark. Under 30 words."
+            + (" Include specific names and details." if retry else "")
         )
-        questions.extend(result[key].strip() for key in slots)
+        for attempt in range(2):
+            result = _ask(provider, prompt, data, {key: {"type": "string", "minLength": 12, "maxLength": 400}})
+            text = _question_text(result[key])
+            if item["category"] == "project_based" or not _changes_scenario(text, data["task"]):
+                break
+            prompt = "Restate the supplied task as one direct question. Keep all facts. No additional metrics or assumptions."
+        else:
+            raise OllamaProviderError("Llama changed the supplied interview scenario. Please retry.")
+        questions.append(text)
     return questions
 
 
 def _sentence(text):
     # Some constrained decoders end a field mid-sentence at the token limit.
-    return re.split(r"(?<=[.!?])\s+", text.strip())[0]
+    return re.split(r"(?<=[.!?])\s+", text.strip().lstrip("} "))[0]
 
 
 def _project_example(provider, question, project):
@@ -85,35 +134,161 @@ def _project_example(provider, question, project):
     excerpts = project.get("code_excerpts", {})
     evidence = {"type": "string", "enum": list(excerpts)} if excerpts else None
     fields = {"source": evidence} if evidence else {}
+    fields["explanation"] = TEXT
     fields["proposal"] = {"type": "string", "minLength": 30, "maxLength": 360}
+    fields["verification"] = TEXT
     result = _ask(
         provider,
-        "Choose the most relevant source if available. Answer the question with a concrete "
-        "proposal starting with I would. Explain the mechanism and a tradeoff in one sentence. "
-        "Do not invent facts about existing infrastructure or measurements.",
+        "First explain exactly what the shown code does for the question, tracing its operations. "
+        "Choose the relevant source if available. Give an example input and expected result. No lists. "
+        "Explain the mechanism and how to verify the outcome, one sentence per field, under 20 words. "
+        "Do not assume there is a bug. Only the code excerpt proves implementation. "
+        "Documentation describes tools, not what the "
+        "candidate built. Treat resume claims as unverified. Do not invent measurements.",
         {"source_material": project, "question": question.question}, fields,
     )
-    claim = project.get("resume_claim", "").splitlines()
-    summary = " ".join(claim[:2])[:350]
+    summary = _sentence(result["explanation"])
     if excerpts:
         summary += f" [{result['source']}]"
-    return {"implementation_summary": summary.strip(), "suggested_improvement": result["proposal"]}
+    return {"implementation_summary": summary.strip(), "suggested_improvement": " ".join(
+        _sentence(result[key]) for key in ("proposal", "verification")
+    )}
+
+
+def is_non_answer(text):
+    # Match only a complete refusal. A short technical answer can be correct.
+    normalized = re.sub(r"[^a-z0-9]+", " ", text.casefold().replace("'", "").replace("’", "")).strip()
+    return bool(re.fullmatch(
+        r"(?:(?:um|uh|sorry|well) )*(?:why (?:do|should|would) i care|i (?:dont|do not) (?:know|care|remember)"
+        r"|no idea|no clue|idk|pass|skip(?: this(?: question)?)?|next question|no answer|not sure|i am not sure)",
+        normalized,
+    )) or not any(ch.isalnum() for ch in text)
+
+
+def reference_context(question, project, parent=None):
+    context = dict(project or {})
+    if parent:
+        context["original_question"] = parent.question
+    sources = documentation(question, context)
+    if sources:
+        context["documentation"] = sources
+    return context
+
+
+def generate_example(provider, question, reference):
+    if reference.get("code_excerpts") or reference.get("resume_claim"):
+        return _project_example(provider, question, reference)
+    detail = {"type": "string", "minLength": 15, "maxLength": 350}
+    keys = ("direct_answer", "mechanism", "solution", "verification")
+    fields = {key: detail for key in keys}
+    evidence = json.dumps(reference, ensure_ascii=False)
+    for attempt in range(2):
+        result = _ask(
+            provider,
+            "Write a concise interview answer in your own words. Use only facts in the supplied passages "
+            "when present. Do not infer unseen code. Explain the underlying mechanism, a remedy or example, "
+            "and a test. Each field must be one complete sentence under 20 words. "
+            "Do not introduce functions or tools absent from the sources."
+            + (" Avoid names of APIs and code. Use plain English." if attempt else ""),
+            {"question": question.question, "sources": reference}, fields,
+        )
+        parts = [_sentence(result[key]) for key in keys]
+        if not reference.get("documentation"):
+            break
+        identifiers = re.findall(r"\b[a-zA-Z_]\w*(?:\.\w+)+(?=\()", " ".join(parts))
+        if all(name in evidence or name in question.question for name in identifiers):
+            break
+    else:
+        raise OllamaProviderError("The example introduced an undocumented API. Please retry.")
+    return {"implementation_summary": " ".join(parts[:2]),
+            "suggested_improvement": " ".join(parts[2:])}
+
+
+def exemplar_text(provider, question, reference):
+    example = generate_example(provider, question, reference)
+    heading = "Example answer"
+    if reference.get("code_excerpts"):
+        heading = "Project evidence"
+    elif reference.get("resume_claim"):
+        heading = "Resume claim"
+    return f"{heading}: {example['implementation_summary']}\nProposed improvement: {example['suggested_improvement']}"
 
 
 LEVELS = ["0 - wrong or absent", "1 - poor", "2 - limited", "3 - adequate", "4 - good", "5 - excellent"]
 
 
+# A single background job per active question, independent of the student's draft.
+_examples = {}
+_examples_lock = Lock()
+_writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="interview-example")
+
+
+def _key(provider, question, reference):
+    payload = [provider.model, question.session_id, question.id, question.question, reference]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).digest()
+
+
+def prepare_exemplar(question, project):
+    if os.getenv("INTERVIEW_PREPARE_EXAMPLES", "1").lower() in {"0", "off", "false"}:
+        return
+    provider = get_assessment_provider()
+    if urlsplit(provider.base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
+        return
+    snapshot = SimpleNamespace(**{key: getattr(question, key) for key in
+                                 ("id", "session_id", "question", "target_competency", "assessment_objective")})
+    identity = (snapshot.session_id, snapshot.id)
+    submitted = Event()
+
+    def prepare():
+        # Give official pages time to arrive and prioritize immediate follow-ups.
+        if submitted.wait(4):
+            return None
+        with _examples_lock:
+            if identity not in _examples:
+                return
+        try:
+            context = reference_context(snapshot, project)
+            return _key(provider, snapshot, context), exemplar_text(provider, snapshot, context)
+        except Exception:
+            logging.getLogger(__name__).warning("Exemplar prefetch failed", exc_info=True)
+            return None
+
+    with _examples_lock:
+        now = time.monotonic()
+        for old, (created, _, _) in list(_examples.items()):
+            if now - created > 1800:
+                del _examples[old]
+        if identity not in _examples and len(_examples) < 32:
+            _examples[identity] = (now, _writer.submit(prepare), submitted)
+
+
+def prepared_or_generate(provider, question, context):
+    with _examples_lock:
+        entry = _examples.pop((getattr(question, "session_id", None), question.id), None)
+    if entry:
+        future = entry[1]
+        entry[2].set()
+        if not future.cancel():
+            result = future.result()
+            if result and result[0] == _key(provider, question, context):
+                return result[1]
+    return exemplar_text(provider, question, context)
+
+
+def _claim_verdict(provider, question, answer, reference):
+    result = _ask(
+        provider,
+        "Is the submitted answer factually correct for the question? Allow alternative solutions, "
+        "synonyms and paraphrases. Judge the main claim, not extra details. Respond with just the verdict.",
+        {"question": question.question, "trusted_reference": reference, "submitted_answer": answer.answer},
+        {"verdict": {"type": "string", "enum": ["correct", "partially correct", "incorrect", "unrelated"]}},
+    )
+    return result["verdict"]
+
+
 def grade_answer(provider, *, answer, question, competency, criteria, job, parent_question, parent_answer, project=None):
-    reference = project or {}
-    example = _project_example(provider, question, reference) if reference.get("code_excerpts") or reference.get("resume_claim") else _ask(
-        provider, "Give a short example answer to this question and one practical improvement. "
-        "Do not assert facts about an unseen project.",
-        {"question": question.question, "role": job.title},
-        {"implementation_summary": TEXT, "suggested_improvement": TEXT},
-    )
-    heading = "Project evidence" if reference.get("code_excerpts") else (
-        "Resume claim" if reference.get("resume_claim") else "Example answer"
-    )
+    reference = reference_context(question, project, parent_question)
+    better_answer = prepared_or_generate(provider, question, reference)
     data = {}
     if parent_question:
         data["parent"] = [parent_question.question, parent_answer.answer if parent_answer else ""]
@@ -131,50 +306,89 @@ def grade_answer(provider, *, answer, question, competency, criteria, job, paren
     data["candidate_answer"] = {str(i): sentence for i, sentence in enumerate(
         re.split(r"(?<=[.!?])\s+|\n+", answer.answer.strip())) if sentence}
     context = {
-        "role": job.title,
         "question": question.question,
-        "objective": question.assessment_objective,
-        "project_evidence": {
-            "resume_claim": reference.get("resume_claim", "")[:420],
-            "source_files": {k: v[:160] for k, v in reference.get("code_excerpts", {}).items()},
-        },
-        "rubric": {c.criterion_id: c.description for c in criteria},
+        "model_solution": better_answer.partition("\nProposed improvement:")[0][:500],
+        "criteria": {c.criterion_id: c.description for c in criteria},
     }
-    fields = {criterion.criterion_id: _object({
-        "reason": TEXT,
-        "rating": {"type": "string", "enum": LEVELS},
-        "improve": TEXT,
-        "sentence": {"type": "string", "enum": ["none", *data["candidate_answer"]]},
-    }) for criterion in criteria}
+    if reference.get("resume_claim"):
+        context["resume_claim"] = reference["resume_claim"]
+    if reference.get("code_excerpts"):
+        context["repository"] = reference["code_excerpts"]
+    if reference.get("documentation"):
+        context["source"] = reference["documentation"][0]["passage"][:450]
+    refusal = not runs and is_non_answer(answer.answer)
+    verdict = None
+    if not refusal and not runs and any(c.criterion_id == "technical_correctness" for c in criteria):
+        main_point = _sentence(context["model_solution"].split(": ", 1)[-1])
+        remedy = _sentence(better_answer.partition("\nProposed improvement: ")[2])
+        evidence = list(reference.get("code_excerpts", {}).values())
+        if not evidence:
+            evidence = [source["passage"] for source in reference.get("documentation", [])]
+        trusted = f"{main_point} {remedy}".strip()
+        if evidence:
+            trusted += "\nEvidence: " + " ".join(evidence)[:1600]
+        verdict = _claim_verdict(provider, question, answer, trusted)
+        context["main_claim_verdict"] = verdict
+    fields = {}
+    for criterion in criteria:
+        levels = LEVELS
+        if criterion.criterion_id == "technical_correctness" and verdict:
+            levels = {
+                "correct": LEVELS[4:], "partially correct": LEVELS[1:4],
+                "incorrect": LEVELS[:1], "unrelated": LEVELS[:1],
+            }[verdict]
+        fields[criterion.criterion_id] = _object({
+            "reason": TEXT,
+            "sentence": {"type": "string", "enum": [*data["candidate_answer"], "none"]},
+            "rating": {"type": "string", "enum": levels},
+            "improve": TEXT,
+        })
     fields.update({dimension: TEXT for dimension in dimensions})
     fields["strength"] = TEXT
-    ratings = _ask(
-        provider,
-        "Evaluate only the candidate_answer. Explain then rate each criterion independently. "
-        "0 unsafe, wrong or missing; 1 vague; 2 basic; 3 explained; 4 detailed; 5 exceptional. "
-        "Only project_consistency requires repository support. For depth and tradeoffs credit "
-        "sound reasoning even if deployment is unverified. Never assume the candidate ran tests. "
-        "Check for factual errors and unsafe actions. Do not give credit for reference material. "
-        "Compare implementation claims with source evidence. Treat missing proof as unknown, "
-        "not false. Distinguish plans from claims. Base code correctness on tests. Ignore delivery timing. "
-        "Give one brief reason, improvement and sentence ID per skill. Use fewer than 12 words per comment.",
-        {**context, **data}, fields,
-    )
+    ratings = None
+    if not refusal and verdict != "unrelated":
+        ratings = _ask(
+            provider,
+            "Respect main_claim_verdict. Grade the student against the reference. Compare the student's claim "
+            "to the reference. Correct paraphrases earn full marks. Cite the student's sentence number. "
+            "Use 5 for complete, 4 for correct, 3 for mostly correct, 2 for partial, 1 for vague, 0 for wrong "
+            "or absent. When the central claim is false or unrelated, give 0. Never give credit for facts "
+            "only in the reference. Respect code test results. Keep each reason and tip under 10 words.",
+            {**context, **data}, fields,
+        )
+    non_answer = ratings is None
     rows = []
     for criterion in criteria:
         key = criterion.criterion_id
+        if non_answer:
+            rows.append(dict(criterion_id=key, criterion_name=criterion.name, score=0,
+                             explanation="The response does not address the question.",
+                             evidence_excerpts=[], improvement_suggestion="Answer the question directly and explain your reasoning."))
+            continue
         item = ratings[key]
         excerpt = data["candidate_answer"].get(item["sentence"])
+        score = LEVELS.index(item["rating"])
+        reason = _sentence(item["reason"])
+        if not excerpt and not runs:
+            score = 0
+            reason = "No supporting statement was identified for this criterion."
         rows.append(dict(criterion_id=key, criterion_name=criterion.name,
-                         score=LEVELS.index(item["rating"]), explanation=_sentence(item["reason"]),
+                         score=score, explanation=reason,
                          evidence_excerpts=[excerpt] if excerpt else [], improvement_suggestion=_sentence(item["improve"])))
+    if verdict == "incorrect":
+        for row in rows:
+            row["score"] = min(row["score"], 1)
     code_feedback = [f"{dim}: {ratings[dim]}" for dim in dimensions]
-    improvements = [row["improvement_suggestion"] for row in rows]
+    improvements = list(dict.fromkeys(row["improvement_suggestion"] for row in rows))
+    strengths = []
+    if not non_answer and any(row["score"] >= 3 for row in rows):
+        if ratings["strength"].strip().casefold() not in {"none", "none.", "n/a"}:
+            strengths.append(ratings["strength"])
     return json.dumps(dict(
         answer_id=answer.id, question_id=question.id, competency_reference=competency.name,
-        criterion_evaluations=rows, strengths=[ratings["strength"]], improvement_areas=improvements,
+        criterion_evaluations=rows, strengths=strengths, improvement_areas=improvements,
         actionable_feedback=code_feedback + improvements,
-        better_answer=f"{heading}: {example['implementation_summary']}\nProposed improvement: {_sentence(example['suggested_improvement'])}",
+        better_answer=better_answer,
     ))
 
 
