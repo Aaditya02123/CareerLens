@@ -15,6 +15,7 @@ class ProctoringEventType(str, Enum):
     TAB_SWITCH = "tab_switch"
     WINDOW_BLUR = "window_blur"
     PASTE_DETECTED = "paste_detected"
+    PHONE_DETECTED = "phone_detected"
     NO_FACE = "no_face"
     MULTIPLE_FACES = "multiple_faces"
     AUDIO_ANOMALY = "audio_anomaly"
@@ -91,4 +92,5 @@ class ProctoringSummaryResponse(BaseModel):
     total_events: int = Field(ge=0)
     event_counts_by_type: dict[str, int] = Field(default_factory=dict)
     event_counts_by_severity: dict[str, int] = Field(default_factory=dict)
+    speech_checks: list[dict] = Field(default_factory=list)
     timeline: list[ProctoringTimelineItem] = Field(default_factory=list)

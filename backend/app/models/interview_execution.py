@@ -188,6 +188,10 @@ class InterviewSessionAnswer(Base):
     conversation_order: Mapped[Decimal] = mapped_column(
         Numeric(10, 3), nullable=False
     )
+    speech_words: Mapped[list[dict] | None] = mapped_column(JSON)
+    code_submissions: Mapped[list["InterviewCodeSubmission"]] = relationship(
+        order_by="InterviewCodeSubmission.id", cascade="all, delete-orphan"
+    )
     answer: Mapped[str] = mapped_column(Text, nullable=False)
     submitted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -206,6 +210,41 @@ class InterviewSessionAnswer(Base):
         cascade="all, delete-orphan",
         single_parent=True,
     )
+
+
+class InterviewCodeSubmission(Base):
+    __tablename__ = "interview_code_submissions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    answer_id: Mapped[int] = mapped_column(
+        ForeignKey("interview_execution_answers.id", ondelete="CASCADE"), index=True
+    )
+    source_code: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(32))
+    stdout: Mapped[str] = mapped_column(Text)
+    stderr: Mapped[str] = mapped_column(Text)
+    passed_tests: Mapped[int]
+    total_tests: Mapped[int]
+    runtime_ms: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CodeRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_code: str = Field(min_length=1, max_length=32000, pattern=r"^[^\x00]+$")
+    language: Literal["python", "javascript", "java", "c++"]
+
+
+class CodeRunResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    answer_id: int
+    language: str
+    stdout: str
+    stderr: str
+    passed_tests: int
+    total_tests: int
+    runtime_ms: int
 
 
 class InterviewAdaptiveDecision(Base):
@@ -271,6 +310,7 @@ class InterviewSessionAnswerResponse(BaseModel):
     question_order: int
     conversation_order: float
     answer: str
+    speech_words: list[dict] | None = None
     submitted_at: datetime
 
 

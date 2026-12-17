@@ -1,4 +1,5 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
+from app.models.github_dossier import GitHubRepoDossier
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -19,6 +20,16 @@ class InterviewBlueprintRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    def recent_public_dossier(self, resume_id, name, since):
+        return self.session.scalar(
+            select(GitHubRepoDossier).where(
+                GitHubRepoDossier.resume_id == resume_id,
+                func.lower(GitHubRepoDossier.repo_full_name) == name.lower(),
+                GitHubRepoDossier.is_private.is_(False),
+                GitHubRepoDossier.updated_at >= since,
+            ).order_by(GitHubRepoDossier.updated_at.desc()).limit(1)
+        )
+
     def create(
         self,
         *,
@@ -32,6 +43,8 @@ class InterviewBlueprintRepository:
         competencies: list[BlueprintCompetencyDraft],
         questions: list[BlueprintQuestionDraft],
         rubric: list[BlueprintRubricCriterionDraft],
+        fit_threshold_strong: int = 70,
+        fit_threshold_neutral: int = 50,
         github_context: dict | None = None,
     ) -> InterviewBlueprint:
         """Persist a complete blueprint atomically."""
@@ -43,6 +56,8 @@ class InterviewBlueprintRepository:
             difficulty=difficulty,
             duration_minutes=duration_minutes,
             question_count=question_count,
+            fit_threshold_strong=fit_threshold_strong,
+            fit_threshold_neutral=fit_threshold_neutral,
             github_context=github_context,
         )
         self.session.add(blueprint)

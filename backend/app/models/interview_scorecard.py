@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 from sqlalchemy import DateTime, Enum as SQLAlchemyEnum, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -43,6 +43,7 @@ class ProviderAnswerEvaluation(BaseModel):
     )
     strengths: list[str] = Field(default_factory=list)
     improvement_areas: list[str] = Field(default_factory=list)
+    better_answer: str | None = None
     actionable_feedback: list[str] = Field(default_factory=list)
     evaluation_status: Literal["complete"] = "complete"
 
@@ -77,6 +78,11 @@ class AnswerEvaluationResponse(BaseModel):
     parent_question: str | None = None
     parent_answer: str | None = None
     competency_reference: str
+    @computed_field
+    @property
+    def weighted_score_100(self) -> float:
+        return round(self.weighted_score * 20, 1)
+
     weighted_score: float = Field(ge=0.0, le=5.0)
     strengths: list[str] = Field(default_factory=list)
     improvement_areas: list[str] = Field(default_factory=list)
@@ -94,12 +100,19 @@ class CompetencyScoreResponse(BaseModel):
     competency_reference: str
     competency_weight_percent: int = Field(ge=1, le=100)
     evaluated_answer_count: int = Field(ge=0)
+    @computed_field
+    @property
+    def score_100(self) -> float:
+        return round(self.score * 20, 1)
+
     score: float = Field(ge=0.0, le=5.0)
 
 
 class InterviewScorecardResponse(BaseModel):
     session_id: int
     status: ScorecardStatus
+    overall_score_100: float | None = Field(default=None, ge=0, le=100)
+    recommendation_tier: Literal["Strong Fit", "Neutral", "Not Recommended"] | None = None
     overall_score: float | None = Field(default=None, ge=0.0, le=5.0)
     evaluated_answer_count: int = Field(ge=0)
     pending_answer_ids: list[int] = Field(default_factory=list)
@@ -140,6 +153,7 @@ class InterviewAnswerEvaluation(Base):
     improvement_areas: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list
     )
+    better_answer: Mapped[str | None] = mapped_column(Text)
     actionable_feedback: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list
     )

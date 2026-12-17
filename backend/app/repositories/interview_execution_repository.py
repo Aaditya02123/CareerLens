@@ -245,6 +245,16 @@ class InterviewExecutionRepository:
         self.session.refresh(decision)
         return decision
 
+    def save_run(self, submission):
+        try:
+            self.session.add(submission)
+            self.session.commit()
+            self.session.refresh(submission)
+            return submission
+        except SQLAlchemyError:
+            self.session.rollback()
+            raise
+
     def start(
         self,
         session_record: InterviewExecutionSession,
@@ -264,6 +274,7 @@ class InterviewExecutionRepository:
         session_record: InterviewExecutionSession,
         question: InterviewSessionQuestion,
         answer_text: str,
+        speech_words: list[dict] | None = None,
     ) -> InterviewSessionAnswer:
         answer = InterviewSessionAnswer(
             session_id=session_record.id,
@@ -271,6 +282,7 @@ class InterviewExecutionRepository:
             question_order=question.question_order,
             conversation_order=question.conversation_order,
             answer=answer_text,
+            speech_words=speech_words,
         )
         self.session.add(answer)
         session_record.answered_questions += 1

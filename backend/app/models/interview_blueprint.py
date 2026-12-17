@@ -106,10 +106,19 @@ class InterviewBlueprintConfig(BaseModel):
     duration_minutes: int = Field(default=30, ge=5, le=180)
     question_count: int = Field(default=10, ge=1, le=30)
     difficulty: BlueprintDifficulty = "adaptive"
+    fit_threshold_strong: int = Field(default=70, ge=0, le=100)
+    fit_threshold_neutral: int = Field(default=50, ge=0, le=100)
+
+    @model_validator(mode="after")
+    def validate_thresholds(self):
+        if self.fit_threshold_neutral >= self.fit_threshold_strong:
+            raise ValueError("Neutral threshold must be below strong threshold.")
+        return self
+
     focus_competencies: list[str] = Field(default_factory=list)
     github_repo_urls: list[str] = Field(default_factory=list)
     github_username: str | None = None
-    github_token: str | None = Field(default=None, exclude=True)
+    github_token: str | None = Field(default=None, exclude=True, repr=False)
 
 
 class BlueprintCompetencyResponse(BlueprintCompetencyDraft):
@@ -145,6 +154,8 @@ class InterviewBlueprintResponse(BaseModel):
     difficulty: BlueprintDifficulty
     duration_minutes: int
     question_count: int
+    fit_threshold_strong: int = 70
+    fit_threshold_neutral: int = 50
     created_at: datetime
     github_context: dict[str, Any] | None = None
     competencies: list[BlueprintCompetencyResponse] = Field(
@@ -166,6 +177,8 @@ class InterviewBlueprint(Base):
     job_id: Mapped[int] = mapped_column(
         ForeignKey("jobs.id"), nullable=False, index=True
     )
+    fit_threshold_strong: Mapped[int] = mapped_column(default=70, server_default="70")
+    fit_threshold_neutral: Mapped[int] = mapped_column(default=50, server_default="50")
     target_role: Mapped[str] = mapped_column(String(255), nullable=False)
     interview_type: Mapped[str] = mapped_column(String(30), nullable=False)
     difficulty: Mapped[str] = mapped_column(String(20), nullable=False)

@@ -61,6 +61,7 @@ class InterviewEvaluationRepository:
         improvement_areas: list[str],
         actionable_feedback: list[str],
         provider_name: str,
+        better_answer: str | None = None,
         criterion_rows: list[dict],
         scorecard: dict,
     ) -> InterviewAnswerEvaluation:
@@ -75,6 +76,7 @@ class InterviewEvaluationRepository:
             actionable_feedback=actionable_feedback,
             evaluation_status="complete",
             provider_name=provider_name,
+            better_answer=better_answer,
         )
         self.session.add(evaluation)
 
