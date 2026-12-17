@@ -68,6 +68,15 @@ describe('HardwareCheckScreen', () => {
     cleanup()
   })
 
+  it('runs device setup while questions are being prepared and gates entry', async () => {
+    const { rerender } = render(<HardwareCheckScreen preparing />)
+    await screen.findByText('Camera Active')
+    expect(screen.getByRole('button', { name: /Preparing interview questions/i })).toBeDisabled()
+    rerender(<HardwareCheckScreen session={{ id: 42 }} />)
+    expect(screen.getByText('Session #42')).toBeInTheDocument()
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+  })
+
   it('gates room entry until candidate face is registered and fully visible', async () => {
     const onProceed = vi.fn()
     const user = userEvent.setup()

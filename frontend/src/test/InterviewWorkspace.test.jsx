@@ -104,6 +104,37 @@ afterEach(() => {
 })
 
 describe('InterviewWorkspace', () => {
+  it('summarizes scored skills and limits repeated or malformed advice', async () => {
+    const noise = '} 0.0 0.0 0.0 0.0'
+    const criteria = ['tradeoffs', 'project_ownership', 'technical_depth', 'technical_correctness']
+      .map((id, score) => ({ criterion_id: id, criterion_name: id, score }))
+    const user = await loadWorkspace(scorecard({
+      competency_scores: [
+        { competency_reference: 'API design', score: 1.84 },
+        { competency_reference: 'Reliability', score: 2.55 },
+      ],
+      strengths: [noise],
+      answer_evaluations: [{
+        ...evaluatedAnswer,
+        strengths: [noise],
+        criteria: [...criteria, { ...criteria[0], id: 25 }],
+      }],
+    }))
+
+    expect(screen.getByText(/Your highest score/)).toHaveTextContent(
+      'Your highest score was in Reliability (2.55/5). Your lowest was in API design (1.84/5).',
+    )
+    expect(screen.queryByText(noise)).not.toBeInTheDocument()
+    const plan = within(screen.getByRole('region', { name: 'What to practice next' }))
+    expect(plan.getAllByRole('listitem')).toHaveLength(3)
+    expect(plan.getAllByText('tradeoffs')).toHaveLength(1)
+    const question = plan.getAllByText('Review question 1')[0]
+    expect(question.closest('details')).not.toHaveAttribute('open')
+    await user.click(question)
+    expect(question.closest('details')).toHaveAttribute('open')
+    expect(screen.getByText('Candidate answer')).not.toBeVisible()
+  })
+
   it('renders backend scores, competency breakdown, and exact evidence', async () => {
     const user = await loadWorkspace()
 

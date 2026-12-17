@@ -8,7 +8,6 @@ import {
   fetchModelAnswerComparison,
   recordProctoringEvent,
   requestAdaptiveDecision,
-  syncInterviewGapsToRoadmap,
 } from '../services/api/interviewProctoring'
 
 vi.mock('../services/api/interviewProctoring', () => ({
@@ -51,6 +50,12 @@ vi.mock('../hooks/useAudioMeter', () => ({
     isSpeaking: true,
     stopMeter: vi.fn(),
   }),
+}))
+
+let cameraResult = null
+vi.mock('../hooks/useCameraMonitor', () => ({
+  useCameraMonitor: () => cameraResult,
+  insideGuide: vi.fn(),
 }))
 
 let faceDetectionMockState = {
@@ -112,6 +117,8 @@ describe('LiveInterviewRoom', () => {
 
   afterEach(() => {
     cleanup()
+    cameraResult = null
+    vi.useRealTimers()
   })
 
   it('renders question, competency, resume evidence, and live audio indicator', () => {
@@ -176,7 +183,7 @@ describe('LiveInterviewRoom', () => {
         1,
         'I architected Plugs using modular FastAPI routers.'
       )
-      expect(fetchModelAnswerComparison).toHaveBeenCalledWith(42, 999, expect.any(Number))
+      expect(fetchModelAnswerComparison).not.toHaveBeenCalled()
     })
 
     // Confirms acceptance feedback toast was shown, NO coaching modal interrupted mid-interview, and advanced to Question 2
@@ -236,6 +243,35 @@ describe('LiveInterviewRoom', () => {
     expect(screen.getAllByText(/Tab Switch Detected/i).length).toBe(5)
 
     dateNowSpy.mockRestore()
+  })
+
+  it('gives one warning after five continuous seconds outside the guide', () => {
+    vi.useFakeTimers()
+    const room = () => <LiveInterviewRoom session={mockSession} mode="proctored" />
+    cameraResult = { count: 1, aligned: false }
+    const { rerender } = render(room())
+    act(() => vi.advanceTimersByTime(4999))
+    expect(recordProctoringEvent).not.toHaveBeenCalled()
+    cameraResult = { count: 1, aligned: true }
+    rerender(room())
+    act(() => vi.advanceTimersByTime(1000))
+    expect(recordProctoringEvent).not.toHaveBeenCalled()
+    cameraResult = { count: 0, aligned: false }
+    rerender(room())
+    act(() => vi.advanceTimersByTime(5000))
+    expect(screen.getByText(/Detected: Face Out of View for 5 Seconds/i)).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(8000))
+    expect(recordProctoringEvent).toHaveBeenCalledTimes(1)
+    expect(recordProctoringEvent).toHaveBeenCalledWith(42, 'no_face', 'medium', expect.any(Object))
+  })
+
+  it('counts a persistent phone once and keeps practice private', () => {
+    cameraResult = { count: 1, aligned: true, object: 'cell phone' }
+    const { rerender } = render(<LiveInterviewRoom session={mockSession} mode="practice" />)
+    expect(recordProctoringEvent).not.toHaveBeenCalled()
+    rerender(<LiveInterviewRoom session={mockSession} mode="proctored" />)
+    expect(screen.getByText(/Detected: Mobile Phone Detected/i)).toBeInTheDocument()
+    expect(recordProctoringEvent).toHaveBeenCalledWith(42, 'phone_detected', 'medium', expect.any(Object))
   })
 
   it('triggers multiple faces warning and proctoring alert when extra persons are in view', () => {
@@ -327,7 +363,8 @@ describe('LiveInterviewRoom', () => {
       },
     })
 
-    render(<LiveInterviewRoom session={repoSession} mode="practice" />)
+    const onAnswerSaved = vi.fn()
+    render(<LiveInterviewRoom session={repoSession} mode="practice" onAnswerSaved={onAnswerSaved} />)
 
     const codeCard = screen.getByTestId('live-code-context-card')
     expect(codeCard).toHaveTextContent('octo/plugs')
@@ -348,7 +385,7 @@ describe('LiveInterviewRoom', () => {
       ).toBeInTheDocument()
     })
 
-    // Answer the follow-up and final question to verify auto roadmap sync on completion
+    // Answer the follow-up and final question to verify grading is queued on completion
     submitInterviewAnswer.mockResolvedValueOnce({
       id: 99,
       answers: [{ id: 502, answer: 'Using database row locks.' }],
@@ -365,7 +402,7 @@ describe('LiveInterviewRoom', () => {
     await user.click(screen.getByRole('button', { name: /Submit Answer/i }))
 
     await waitFor(() => {
-      expect(syncInterviewGapsToRoadmap).toHaveBeenCalledWith(99)
+      expect(onAnswerSaved).toHaveBeenCalledWith(99, 503)
     })
   })
 
