@@ -93,6 +93,11 @@ class Job(Base):
         nullable=True,
     )
 
+    salary_text: Mapped[str | None]
+    work_mode: Mapped[str | None]
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
+    search_query_tag: Mapped[str | None]
     retrieved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -106,7 +111,15 @@ class Job(Base):
     )
 
 
-class JobCreate(BaseModel):
+class JobMetadata(BaseModel):
+    salary_text: str | None = None
+    work_mode: str | None = None
+    posted_at: datetime | None = None
+    is_active: bool = True
+    search_query_tag: str | None = None
+
+
+class JobCreate(JobMetadata):
     """Request schema for creating a job posting."""
 
     title: str
@@ -122,7 +135,7 @@ class JobCreate(BaseModel):
     source_url: str | None = None
 
 
-class JobResponse(BaseModel):
+class JobResponse(JobMetadata):
     """Response schema for a job posting."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -141,3 +154,11 @@ class JobResponse(BaseModel):
     source_url: str | None
     retrieved_at: datetime
     created_at: datetime
+
+class JobSearchCache(Base):
+    __tablename__ = "job_search_cache"
+    query_hash: Mapped[str] = mapped_column(primary_key=True)
+    source: Mapped[str]
+    location: Mapped[str]
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    job_ids: Mapped[list[int]] = mapped_column(JSONB)

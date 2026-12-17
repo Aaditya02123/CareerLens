@@ -11,6 +11,16 @@ class JobRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    def live_upsert(self, listing, now):
+        from sqlalchemy.dialects.postgresql import insert
+
+        values = listing.model_dump()
+        values["retrieved_at"] = now
+        stmt = insert(Job).values(**values)
+        return self.session.scalar(stmt.on_conflict_do_update(
+            constraint="uq_jobs_source_source_job_id", set_=values
+        ).returning(Job.id))
+
     def create(
         self,
         title: str,
@@ -24,6 +34,7 @@ class JobRepository:
         source: str,
         source_job_id: str | None,
         source_url: str | None,
+        **metadata,
     ) -> Job:
         """Create and persist a job posting."""
         job = Job(
@@ -38,6 +49,7 @@ class JobRepository:
             source=source,
             source_job_id=source_job_id,
             source_url=source_url,
+            **metadata,
         )
 
         self.session.add(job)
@@ -95,7 +107,10 @@ class JobRepository:
         offset: int = 0,
     ) -> list[Job]:
         """Return jobs with optional deterministic filters."""
-        statement = select(Job)
+        from datetime import datetime, timedelta, timezone
+        cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+        statement = select(Job).where(Job.is_active.is_(True),
+            Job.search_query_tag.is_(None) | (Job.retrieved_at >= cutoff))
 
         if title is not None:
             statement = statement.where(
