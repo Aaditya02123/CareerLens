@@ -1,3 +1,4 @@
+import { feedbackText } from './scorecardFeedback'
 import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { fetchModelAnswerComparison } from '../../../services/api/interviewProctoring'
@@ -52,6 +53,9 @@ export default function QuestionEvaluationCard({
   const answer = evaluation?.answer || pendingAnswer?.answer || ''
   const titleId = `interview-question-${evaluation?.answer_id || pendingAnswer?.id}`
   const isPending = !evaluation
+  const notes = new Set((evaluation?.criteria ?? []).map((item) => feedbackText(item.improvement_suggestion)))
+  const extraTips = [...(evaluation?.improvement_areas ?? []), ...(evaluation?.actionable_feedback ?? [])]
+    .map(feedbackText).filter((text) => text && !notes.has(text))
 
   return (
     <article className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)]">
@@ -82,7 +86,7 @@ export default function QuestionEvaluationCard({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {evaluation && onRetrySimilar && (
               <button
                 type="button"
@@ -119,57 +123,7 @@ export default function QuestionEvaluationCard({
           </div>
         </div>
 
-        <div className="mt-5 border-t border-[var(--cl-border)] pt-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--cl-faint)]">
-            Candidate answer
-          </p>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--cl-text-soft)]">
-            {answer || 'The submitted answer is unavailable.'}
-          </p>
-        </div>
-
-        {/* Better Answer Candidate Could Have Given */}
-        {evaluation?.better_answer && (
-          <div className="mt-4 rounded-xl border border-[var(--cl-accent)]/30 bg-[var(--cl-accent)]/5 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-[var(--cl-accent)]/20 text-[var(--cl-accent)]">
-                  <Sparkles className="h-3 w-3" />
-                </span>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]">
-                  Better Answer You Could Have Given (STAR Exemplar)
-                </p>
-              </div>
-
-              <span className="rounded-full bg-[var(--cl-accent)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--cl-accent)]">
-                Exemplar Benchmark
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-3.5 text-xs leading-relaxed text-[var(--cl-text)] whitespace-pre-wrap">
-              {evaluation.better_answer}
-            </div>
-
-            {Array.isArray(evaluation.missing_nuances) && evaluation.missing_nuances.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
-                  Key Nuances to Include Next Time:
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {evaluation.missing_nuances.map((nuance, idx) => (
-                    <span
-                      key={idx}
-                      className="rounded-lg border border-[var(--cl-warning)]/35 bg-[var(--cl-warning-soft)] px-2.5 py-1 text-xs leading-snug text-[var(--cl-warning)]"
-                    >
-                      • {nuance}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
+        {isPending && <p className="mt-4 whitespace-pre-wrap text-sm">{answer}</p>}
         {isPending && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--cl-accent-soft)] bg-[var(--cl-accent-soft)] p-4">
             <p className="text-xs leading-5 text-[var(--cl-accent)]">
@@ -208,6 +162,58 @@ export default function QuestionEvaluationCard({
       >
         {evaluation && (
           <div className="space-y-6">
+            <div className="[overflow-wrap:anywhere]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--cl-faint)]">
+                Candidate answer
+              </p>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--cl-text-soft)]">
+                {answer || 'The submitted answer is unavailable.'}
+              </p>
+            </div>
+
+            {/* Better Answer Candidate Could Have Given */}
+            {evaluation?.better_answer && (
+              <div className="mt-4 rounded-xl border border-[var(--cl-accent)]/30 bg-[var(--cl-accent)]/5 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-[var(--cl-accent)]/20 text-[var(--cl-accent)]">
+                      <Sparkles className="h-3 w-3" />
+                    </span>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]">
+                      Better Answer You Could Have Given (STAR Exemplar)
+                    </p>
+                  </div>
+
+                  <span className="rounded-full bg-[var(--cl-accent)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--cl-accent)]">
+                    Exemplar Benchmark
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-3.5 text-xs leading-relaxed text-[var(--cl-text)] whitespace-pre-wrap">
+                  {evaluation.better_answer}
+                </div>
+
+                {Array.isArray(evaluation.missing_nuances) && evaluation.missing_nuances.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)]">
+                      Key Nuances to Include Next Time:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {evaluation.missing_nuances.map((nuance, idx) => (
+                        <span
+                          key={idx}
+                          className="rounded-lg border border-[var(--cl-warning)]/35 bg-[var(--cl-warning-soft)] px-2.5 py-1 text-xs leading-snug text-[var(--cl-warning)]"
+                        >
+                          • {nuance}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--cl-accent)]">
                 Criterion feedback
@@ -225,7 +231,7 @@ export default function QuestionEvaluationCard({
                         </span>
                       </div>
                       <p className="mt-2 text-sm leading-6 text-[var(--cl-text-soft)]">
-                        {criterion.explanation || 'No explanation was provided.'}
+                        {feedbackText(criterion.explanation)}
                       </p>
                       {Array.isArray(criterion.evidence_excerpts) && criterion.evidence_excerpts.length > 0 && (
                         <div className="mt-3 rounded-lg border-l-2 border-[var(--cl-accent)] bg-[var(--cl-accent)]/[0.04] px-3 py-2">
@@ -239,10 +245,11 @@ export default function QuestionEvaluationCard({
                           ))}
                         </div>
                       )}
-                      <p className="mt-3 text-xs leading-5 text-[var(--cl-muted)]">
-                        <span className="font-medium text-[var(--cl-text-soft)]">Improve:</span>{' '}
-                        {criterion.improvement_suggestion || 'No suggestion was provided.'}
-                      </p>
+                      {feedbackText(criterion.improvement_suggestion) && (
+                        <p className="mt-3 text-xs leading-5 text-[var(--cl-muted)]">
+                          {feedbackText(criterion.improvement_suggestion)}
+                        </p>
+                      )}
                     </div>
                   ),
                 )}
@@ -250,8 +257,7 @@ export default function QuestionEvaluationCard({
             </div>
 
             <FeedbackList title="Strengths" items={evaluation.strengths} tone="positive" />
-            <FeedbackList title="Areas to improve" items={evaluation.improvement_areas} />
-            <FeedbackList title="Actionable suggestions" items={evaluation.actionable_feedback} />
+            <FeedbackList title="More practice ideas" items={extraTips} />
           </div>
         )}
       </div>
@@ -268,7 +274,7 @@ export default function QuestionEvaluationCard({
 }
 
 function FeedbackList({ title, items, tone = 'neutral' }) {
-  const safeItems = Array.isArray(items) ? items.filter(Boolean) : []
+  const safeItems = Array.isArray(items) ? [...new Set(items.map(feedbackText).filter(Boolean))].slice(0, 3) : []
 
   if (safeItems.length === 0) return null
 

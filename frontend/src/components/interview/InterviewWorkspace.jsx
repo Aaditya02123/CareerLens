@@ -109,6 +109,7 @@ export default function InterviewWorkspace({
   const [compilingReport, setCompilingReport] = useState(false)
   const [compileProgress, setCompileProgress] = useState({ done: 0, total: 0 })
   const requestIdRef = useRef(0)
+  const launchId = useRef(0)
 
   // Sync external handoffs (Jobs -> Practice for role, or Roadmap -> Practice retry question)
   useEffect(() => {
@@ -308,7 +309,12 @@ export default function InterviewWorkspace({
     }
 
     const finalRole = isCustomRole ? customRoleInput.trim() || 'Software Engineer' : targetRole
+    const launch = ++launchId.current
     setGeneratingSession(true)
+    if (responseFormat !== 'text') {
+      setSession(null)
+      setInterviewStage('check')
+    }
     setGenerateError('')
 
     const repoUrls = githubRepoUrlsText
@@ -337,6 +343,7 @@ export default function InterviewWorkspace({
     try {
       const startedSession = await quickStartResumeInterview(selectedResumeId, payload)
 
+      if (launchId.current !== launch) return
       setSession(startedSession)
       setActiveSessionId(startedSession.id)
       if (responseFormat === 'text') {
@@ -344,13 +351,13 @@ export default function InterviewWorkspace({
         setLiveStream(null)
         setRegisteredFace(null)
         setInterviewStage('room')
-      } else {
-        setInterviewStage('check')
       }
     } catch (err) {
+      if (launchId.current !== launch) return
+      setInterviewStage('setup')
       setGenerateError(err?.message || 'Failed to start interview for this resume.')
     } finally {
-      setGeneratingSession(false)
+      if (launchId.current === launch) setGeneratingSession(false)
     }
   }
 
@@ -404,9 +411,25 @@ export default function InterviewWorkspace({
 
   const handleHardwarePassed = ({ mode, stream, registeredFace: faceProfile }) => {
     setInterviewMode(mode)
+    setResponseFormat(stream ? 'voice' : 'text')
     setLiveStream(stream)
     setRegisteredFace(faceProfile)
     setInterviewStage('room')
+  }
+
+  // Serialize writes because each evaluation aggregates the previous scorecard.
+  const grading = useRef({ sessionId: null, tail: Promise.resolve(), jobs: new Map() })
+  const queueEvaluation = (sessionId, answerId) => {
+    if (grading.current.sessionId !== sessionId) {
+      grading.current = { sessionId, tail: Promise.resolve(), jobs: new Map() }
+    }
+    const queue = grading.current
+    if (!queue.jobs.has(answerId)) {
+      const job = queue.tail.then(() => evaluateInterviewAnswer(sessionId, answerId))
+      queue.jobs.set(answerId, job)
+      queue.tail = job.catch(() => queue.jobs.delete(answerId))
+    }
+    return queue.jobs.get(answerId)
   }
 
   const handleInterviewFinished = async (finishedSessionId) => {
@@ -435,16 +458,18 @@ export default function InterviewWorkspace({
       setSessionLoading(false)
       setScorecardLoading(false)
 
-      const pendingIds = Array.isArray(initialScorecard?.pending_answer_ids)
-        ? initialScorecard.pending_answer_ids
-        : []
+      const evaluated = new Set(initialScorecard?.answer_evaluations?.map((item) => item.answer_id))
+      const pendingIds = [...new Set([
+        ...(initialScorecard?.pending_answer_ids || []),
+        ...(sessionResp?.answers || []).map((item) => item.id),
+      ])].filter((id) => !evaluated.has(id))
 
       if (pendingIds.length > 0) {
         setCompileProgress({ done: 0, total: pendingIds.length })
         for (let i = 0; i < pendingIds.length; i++) {
           if (requestId !== requestIdRef.current) return
           try {
-            await evaluateInterviewAnswer(finishedSessionId, pendingIds[i])
+            await queueEvaluation(finishedSessionId, pendingIds[i])
           } catch {
             // Continue evaluating remaining answers
           }
@@ -455,11 +480,7 @@ export default function InterviewWorkspace({
       }
 
       if (typeof syncInterviewGapsToRoadmap === 'function') {
-        try {
-          await syncInterviewGapsToRoadmap(finishedSessionId)
-        } catch {
-          // Non-blocking roadmap sync
-        }
+        void syncInterviewGapsToRoadmap(finishedSessionId).catch(() => {})
       }
 
       if (requestId === requestIdRef.current) {
@@ -1097,7 +1118,12 @@ export default function InterviewWorkspace({
             <HardwareCheckScreen
               session={session}
               onProceed={handleHardwarePassed}
-              onCancel={() => setInterviewStage('setup')}
+              preparing={generatingSession}
+              onCancel={() => {
+                launchId.current += 1
+                setGeneratingSession(false)
+                setInterviewStage('setup')
+              }}
             />
           )}
 
@@ -1109,6 +1135,7 @@ export default function InterviewWorkspace({
               responseFormat={responseFormat}
               stream={liveStream}
               registeredFace={registeredFace}
+              onAnswerSaved={queueEvaluation}
               onFinish={handleInterviewFinished}
               onExit={() => setInterviewStage('setup')}
             />

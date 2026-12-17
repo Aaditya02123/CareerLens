@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import {
   Mic,
   MicOff,
@@ -25,16 +25,16 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react'
+import { useAnswerAudio } from '../../hooks/useAnswerAudio'
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition'
 import { useSpeechSynthesis } from '../../hooks/useSpeechSynthesis'
 import { useAudioMeter } from '../../hooks/useAudioMeter'
+import { useCameraMonitor, insideGuide } from '../../hooks/useCameraMonitor'
 import { useFaceDetection } from '../../hooks/useFaceDetection'
 import {
-  fetchModelAnswerComparison,
   recordProctoringEvent,
   requestAdaptiveDecision,
   submitInterviewAnswer,
-  syncInterviewGapsToRoadmap,
 } from '../../services/api/interviewProctoring'
 
 function getIsFullscreen() {
@@ -83,11 +83,11 @@ export default function LiveInterviewRoom({
   responseFormat = 'voice', // 'text' | 'voice'
   stream = null,
   registeredFace = null,
+  onAnswerSaved,
   onFinish,
   onExit,
 }) {
   const videoRef = useRef(null)
-  const answerStartTimeRef = useRef(0)
   const hasSpokenQuestionRef = useRef({})
   const prevTranscriptRef = useRef('')
   const lastFaceViolationTimeRef = useRef(0)
@@ -148,7 +148,6 @@ export default function LiveInterviewRoom({
   }, [])
 
   const [questionsList, setQuestionsList] = useState(() => session?.questions || [])
-  const [roadmapSynced, setRoadmapSynced] = useState(false)
 
   useEffect(() => {
     setQuestionsList(session?.questions || [])
@@ -182,14 +181,20 @@ export default function LiveInterviewRoom({
 
   const { audioLevel, isSpeaking: isCandidateSpeaking } = useAudioMeter(activeStream)
 
-  const {
-    faceCount,
-    isFaceAligned,
-  } = useFaceDetection({
+  const monitoring = responseFormat !== 'text' && !isDisqualified && !interviewComplete
+  const vision = useCameraMonitor(videoRef, monitoring && isCameraOn)
+  const fallback = useFaceDetection({
     videoRef,
-    isEnabled: isCameraOn,
-    intervalMs: 800,
+    isEnabled: monitoring && isCameraOn && vision?.count == null,
+    intervalMs: 500,
+    checkAlignment: insideGuide,
   })
+  const faceCount = vision?.count ?? fallback.faceCount
+  const isFaceAligned = vision?.aligned ?? fallback.isFaceAligned
+  const detectedObject = isCameraOn ? vision?.object : ''
+  const phoneVisible = detectedObject === 'cell phone'
+  const hasSample = vision?.count != null || fallback.isDetecting || fallback.faceCount > 0
+  const outOfView = !isCameraOn || (hasSample && (faceCount === 0 || (faceCount === 1 && !isFaceAligned)))
 
   // Audio warning chime for violations
   const playWarningChime = useCallback((isCritical = false) => {
@@ -230,7 +235,8 @@ export default function LiveInterviewRoom({
       if (isDisqualified || interviewComplete || mode !== 'proctored') return
 
       const now = Date.now()
-      if (now - lastViolationTimeRef.current < 1200) return
+      if (now - lastViolationTimeRef.current < 1200 &&
+          !['no_face', 'phone_detected'].includes(violationType)) return
       lastViolationTimeRef.current = now
 
       violationCountRef.current += 1
@@ -276,7 +282,11 @@ export default function LiveInterviewRoom({
       } else {
         playWarningChime(false)
         let warningMessage = ''
-        if (violationType === 'multiple_faces') {
+        if (violationType === 'no_face') {
+          warningMessage = 'Your face was outside the camera guide for 5 seconds. Keep your camera on and return your face to the green box before continuing.'
+        } else if (violationType === 'phone_detected') {
+          warningMessage = 'A mobile phone was detected in the camera view. Put it away and keep the workspace clear for the rest of the interview.'
+        } else if (violationType === 'multiple_faces') {
           warningMessage =
             `INTEGRITY WARNING (${violationCount} of 3): Multiple individuals were detected in your camera frame (${violationLabel}). Proctored interview policy strictly mandates that the candidate must be alone in view. You have ${3 - violationCount} warning(s) remaining before automatic disqualification.`
         } else if (violationType === 'fullscreen_exit') {
@@ -398,6 +408,19 @@ export default function LiveInterviewRoom({
     setShowFullscreenPrompt(false)
   }
 
+  // Keep one deadline per continuous absence, even as timer ticks re-render the room.
+  const reportCameraIssue = useEffectEvent(triggerProctoringViolation)
+  const enforceCamera = monitoring && mode === 'proctored'
+  useEffect(() => {
+    if (!enforceCamera || !outOfView) return
+    const deadline = setTimeout(() => reportCameraIssue('no_face', 'Face Out of View for 5 Seconds'), 5000)
+    return () => clearTimeout(deadline)
+  }, [enforceCamera, outOfView])
+
+  useEffect(() => {
+    if (enforceCamera && phoneVisible) reportCameraIssue('phone_detected', 'Mobile Phone Detected')
+  }, [enforceCamera, phoneVisible])
+
   // Real-time detection & enforcement when multiple faces appear in camera view
   useEffect(() => {
     if (faceCount > 1 && mode === 'proctored' && !isDisqualified && !interviewComplete) {
@@ -501,7 +524,6 @@ export default function LiveInterviewRoom({
 
   useEffect(() => {
     setQuestionElapsedSeconds(0)
-    answerStartTimeRef.current = Date.now()
   }, [activeQuestionIndex])
 
   // Proctoring Telemetry Listeners (only active in Proctored Mode; Coaching stays private)
@@ -667,10 +689,21 @@ export default function LiveInterviewRoom({
   }
 
   const handleClearAnswer = () => {
+    setEditedQuestion(null)
+    audio.clear()
     setCandidateAnswer('')
     resetTranscript()
     prevTranscriptRef.current = ''
   }
+
+  const [editedQuestion, setEditedQuestion] = useState(null)
+  const audio = useAnswerAudio(
+    activeStream,
+    currentQuestion?.id,
+    import.meta.env.VITE_INTERVIEW_ASR === 'deepgram' && responseFormat === 'voice'
+      && !isDisqualified && !interviewComplete && editedQuestion !== currentQuestion?.id,
+    isMicOn && !isAiSpeaking && !submitting
+  )
 
   // Answer Submission Flow
   const handleSubmitAnswer = async () => {
@@ -681,7 +714,7 @@ export default function LiveInterviewRoom({
       (scratchpadText ? `\n\n[Candidate Scratchpad / Code]:\n${scratchpadText}` : '')
     ).trim()
 
-    if (!combinedAnswer) {
+    if (!combinedAnswer && !audio.hasAudio()) {
       setSubmitError('Please provide or speak your response before submitting.')
       return
     }
@@ -691,37 +724,25 @@ export default function LiveInterviewRoom({
     stopListening()
     cancelAiSpeech()
 
-    const durationSeconds = Math.max(
-      5,
-      Math.round((Date.now() - answerStartTimeRef.current) / 1000)
-    )
-
     try {
+      const recording = await audio.finish()
+      if (!recording && !combinedAnswer) throw new Error('No speech recorded. Please try again.')
       const updatedSession = await submitInterviewAnswer(
         session.id,
         currentQuestion.id,
         currentQuestion.question_order,
-        combinedAnswer
+        combinedAnswer,
+        ...(recording ? [{ recording, notes: scratchpadText }] : [])
       )
 
-      const latestAnswer =
-        updatedSession?.answers?.[updatedSession.answers.length - 1]
-      const answerId = latestAnswer?.id || currentQuestion.id
-
-      if (typeof fetchModelAnswerComparison === 'function') {
-        void Promise.resolve(
-          fetchModelAnswerComparison(
-            session.id,
-            answerId,
-            durationSeconds
-          )
-        ).catch(() => {})
-      }
+      const latestAnswer = updatedSession?.answers?.find(
+        (answer) => answer.session_question_id === currentQuestion.id
+      ) ?? updatedSession?.answers?.at(-1)
 
       let injectedFollowUp = false
       let totalAfterDecision = questions.length
 
-      if (!currentQuestion.is_follow_up && typeof requestAdaptiveDecision === 'function') {
+      if (updatedSession?.status !== 'completed' && !currentQuestion.is_follow_up && typeof requestAdaptiveDecision === 'function') {
         try {
           const adaptive = await requestAdaptiveDecision(session.id, currentQuestion.id)
           if (
@@ -742,11 +763,12 @@ export default function LiveInterviewRoom({
         }
       }
 
+      if (latestAnswer?.id) onAnswerSaved?.(session.id, latestAnswer.id)
       setSubmissionFeedback({
         questionNumber: currentQuestion.question_order || activeQuestionIndex + 1,
         message: injectedFollowUp
           ? 'Answer accepted — Chakra AI is escalating with a targeted follow-up!'
-          : 'Response recorded & evaluated successfully.',
+          : 'Response saved. Evaluation is in progress.',
       })
 
       if (injectedFollowUp || activeQuestionIndex < totalAfterDecision - 1) {
@@ -758,11 +780,6 @@ export default function LiveInterviewRoom({
         setTimeout(() => setSubmissionFeedback(null), 4000)
       } else {
         setInterviewComplete(true)
-        if (typeof syncInterviewGapsToRoadmap === 'function') {
-          syncInterviewGapsToRoadmap(session.id)
-            .then(() => setRoadmapSynced(true))
-            .catch(() => {})
-        }
       }
     } catch (err) {
       setSubmitError(err?.message || 'Failed to submit answer. Please try again.')
@@ -902,12 +919,6 @@ export default function LiveInterviewRoom({
               <span className="text-xs">Integrity Audit</span>
             </div>
           </div>
-
-          {roadmapSynced && (
-            <div className="rounded-2xl border border-[var(--cl-accent)]/35 bg-[var(--cl-accent-soft)] px-4 py-2.5 text-xs font-medium text-[var(--cl-accent)]">
-              Weak competencies &amp; missing repository practices synced to your Learning Roadmap.
-            </div>
-          )}
 
           <button
             type="button"
@@ -1344,7 +1355,10 @@ export default function LiveInterviewRoom({
               <textarea
                 id="candidate-answer-input"
                 value={displayedAnswer}
-                onChange={(e) => setCandidateAnswer(e.target.value)}
+                onChange={(e) => {
+                  setEditedQuestion(currentQuestion?.id)
+                  setCandidateAnswer(e.target.value)
+                }}
                 onKeyDown={handleKeyDown}
                 placeholder="Speak clearly into your microphone, or type and edit your answer directly here..."
                 rows={5}
@@ -1490,7 +1504,7 @@ export default function LiveInterviewRoom({
                   ? 'bg-[#849D9F]'
                   : faceCount > 1
                   ? 'animate-pulse bg-[#FF9CAB]'
-                  : faceCount === 1
+                  : faceCount === 1 && isFaceAligned && !phoneVisible
                   ? 'bg-[#78DFB1]'
                   : 'bg-[#FFD087]'
               }`}
@@ -1500,11 +1514,21 @@ export default function LiveInterviewRoom({
                 ? 'Paused'
                 : faceCount > 1
                 ? `ALERT: Multiple Faces (${faceCount})`
-                : faceCount === 1
-                ? (registeredFace ? 'Candidate Verified' : '1 Face Verified')
-                : 'Face Out of View'}
+                : phoneVisible ? 'Phone detected'
+                : !hasSample ? 'Checking camera'
+                : !isFaceAligned ? 'Face Out of View'
+                : vision?.unavailable ? 'Face only'
+                : 'Face in view'}
             </span>
           </div>
+
+          {isCameraOn && faceCount < 2 && (detectedObject || vision?.unavailable) && (
+            <div role="status" className="absolute top-9 right-2 left-2 rounded-xl bg-[#A32B40] p-1.5 text-center text-xs font-bold text-white">
+              {vision?.unavailable ? 'Object checks unavailable' : phoneVisible
+                ? 'Mobile phone detected. Please put it away.'
+                : `Possible ${detectedObject} in view. Check your workspace.`}
+            </div>
+          )}
 
           {isCameraOn && faceCount > 1 && (
             <div className="absolute top-9 right-2 left-2 animate-pulse rounded-xl border border-[#FF9CAB]/50 bg-[#A32B40] p-1.5 text-center text-xs font-bold text-white shadow-lg">
@@ -1625,7 +1649,7 @@ export default function LiveInterviewRoom({
               <span className="mb-0.5 block font-mono font-semibold text-[var(--cl-warning)]">
                 Rule Reminder:
               </span>
-              Full focus is required on this window. Tab switches, window minimization, or launching external tools are counted as violations. Exceeding 3 warnings triggers disqualification.
+              Stay in this window, keep your face in the guide and put away mobile phones. Exceeding 3 warnings triggers disqualification.
             </div>
 
             <div className="flex justify-end pt-2">

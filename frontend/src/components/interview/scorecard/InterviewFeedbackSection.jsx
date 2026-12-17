@@ -1,35 +1,10 @@
 import { useState } from 'react'
 import { Sparkles, Check } from 'lucide-react'
 import { syncInterviewGapsToRoadmap } from '../../../services/api/interviewProctoring'
+import { practiceTasks } from './scorecardFeedback'
 
-function FeedbackColumn({ title, items, tone }) {
-  const safeItems = Array.isArray(items) ? items.filter(Boolean) : []
-
-  return (
-    <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4">
-      <h4 className="text-sm font-medium text-[var(--cl-text)]">{title}</h4>
-      {safeItems.length === 0 ? (
-        <p className="mt-3 text-sm leading-6 text-[var(--cl-muted)]">
-          No {tone} recorded yet.
-        </p>
-      ) : (
-        <ul className="mt-3 space-y-2">
-          {safeItems.map((item) => (
-            <li key={item} className="text-sm leading-6 text-[var(--cl-text-soft)]">
-              <span className="mr-2 text-[var(--cl-accent)]" aria-hidden="true">•</span>
-              {item}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-export default function InterviewFeedbackSection({
-  scorecard,
-  actionableFeedback,
-}) {
+export default function InterviewFeedbackSection({ scorecard }) {
+  const tasks = practiceTasks(scorecard?.answer_evaluations)
   const [syncing, setSyncing] = useState(false)
   const [synced, setSynced] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
@@ -58,20 +33,17 @@ export default function InterviewFeedbackSection({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
-            Candidate feedback & action
+            Practice plan
           </p>
           <h3
             id="interview-feedback-heading"
             className="mt-2 text-lg font-medium text-[var(--cl-text)]"
           >
-            Keep building from the evidence
+            What to practice next
           </h3>
-          <p className="mt-2 text-sm leading-6 text-[var(--cl-muted)]">
-            These notes reflect submitted answers and rubric evaluations.
-          </p>
         </div>
 
-        {scorecard?.session_id && (
+        {scorecard?.session_id && scorecard?.evaluated_answer_count > 0 && (
           <div className="flex flex-col items-end gap-1">
             <button
               type="button"
@@ -93,24 +65,42 @@ export default function InterviewFeedbackSection({
               ) : (
                 <>
                   <Sparkles className="h-3.5 w-3.5" />
-                  Add Weaknesses to My Roadmap
+                  Add gaps to roadmap
                 </>
               )}
             </button>
-            {syncMsg && <span className="text-xs font-medium text-[var(--cl-success)]">{syncMsg}</span>}
+            {syncMsg && <span role="status" className={`text-xs font-medium ${synced ? 'text-[var(--cl-success)]' : 'text-[var(--cl-danger)]'}`}>{syncMsg}</span>}
           </div>
         )}
       </div>
 
-      <div className="mt-5 grid gap-3 lg:grid-cols-3">
-        <FeedbackColumn title="Strengths" items={scorecard?.strengths} tone="strengths" />
-        <FeedbackColumn title="Areas to improve" items={scorecard?.improvement_areas} tone="improvement areas" />
-        <FeedbackColumn
-          title="Next practice focus"
-          items={actionableFeedback}
-          tone="practice suggestions"
-        />
-      </div>
+      {tasks.length ? (
+        <ol className="mt-3 divide-y divide-[var(--cl-border)]">
+          {tasks.map(({ criterion, question, task, order }) => (
+            <li key={criterion.criterion_id} className="py-3 text-sm [overflow-wrap:anywhere]">
+              <div className="flex items-baseline justify-between gap-3 font-medium text-[var(--cl-text)]">
+                <span>{criterion.criterion_name}</span>
+                <span className="shrink-0">{criterion.score} / 5</span>
+              </div>
+              <p className="mt-1 leading-5 text-[var(--cl-text-soft)]">{task}</p>
+              {question && (
+                <details className="mt-2 text-xs leading-5 text-[var(--cl-muted)]">
+                  <summary className="cursor-pointer font-medium text-[var(--cl-accent)]">
+                    Review question {order}
+                  </summary>
+                  <p className="mt-1">{question}</p>
+                </details>
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-4 text-sm text-[var(--cl-muted)]">
+          {scorecard?.evaluated_answer_count
+            ? 'No specific practice tasks were identified. Review your scored answers below.'
+            : 'Practice tasks will appear after evaluation.'}
+        </p>
+      )}
     </section>
   )
 }

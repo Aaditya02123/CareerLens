@@ -64,7 +64,7 @@ function AppShell({
         </main>
       </div>
 
-      <ChakraFooter onNavigate={onNavigate} />
+      {activeSection !== 'Interviews' && <ChakraFooter onNavigate={onNavigate} />}
       <AuthModal />
     </div>
   )

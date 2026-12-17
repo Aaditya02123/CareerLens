@@ -24,26 +24,11 @@ export default function ScorecardOverview({ scorecard, session }) {
     ? scorecard.pending_answer_ids.length
     : 0
 
-  const evaluations = Array.isArray(scorecard?.answer_evaluations)
-    ? scorecard.answer_evaluations
-    : []
-  const topStrength = evaluations
-    .flatMap((ev) => (Array.isArray(ev?.strengths) ? ev.strengths : []))
-    .find(Boolean)
-  const topMissed = evaluations
-    .flatMap((ev) => [
-      ...(Array.isArray(ev?.missing_nuances) ? ev.missing_nuances : []),
-      ...(Array.isArray(ev?.improvement_areas) ? ev.improvement_areas : []),
-    ])
-    .find(Boolean)
-  const topExcerpt = evaluations
-    .flatMap((ev) => {
-      const criterionExcerpt = Array.isArray(ev?.criteria)
-        ? ev.criteria.flatMap((c) => c?.evidence_excerpts || [])
-        : []
-      return [...criterionExcerpt, ev?.answer]
-    })
-    .find(Boolean)
+  const ranked = (scorecard?.competency_scores ?? [])
+    .filter(({ score, competency_reference }) => Number.isFinite(score) && competency_reference)
+    .sort((a, b) => b.score - a.score)
+  const best = ranked[0]
+  const lowest = ranked.at(-1)
 
   return (
     <section
@@ -61,9 +46,6 @@ export default function ScorecardOverview({ scorecard, session }) {
           >
             Your interview feedback
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--cl-muted)]">
-            Grounded in what you actually wrote or said and evaluated against role criteria.
-          </p>
         </div>
 
         <ScorecardStatus
@@ -72,39 +54,23 @@ export default function ScorecardOverview({ scorecard, session }) {
         />
       </div>
 
-      {(topStrength || topMissed || topExcerpt) && (
-        <div className="cv6-cyan-field mt-5 grid gap-4 rounded-2xl p-4 md:grid-cols-3">
-          <div>
-            <p className="text-xs font-semibold text-[var(--cl-success)]">
-              Demonstrated
-            </p>
-            <p className="mt-1 text-sm text-[var(--cl-text)]">
-              {topStrength || 'Responded directly to the prompt.'}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-[var(--cl-warning)]">
-              Missed
-            </p>
-            <p className="mt-1 text-sm text-[var(--cl-text)]">
-              {topMissed || 'Add deeper edge cases or measurable outcomes.'}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-[var(--cl-muted)]">
-              Supporting answer excerpt
-            </p>
-            <p className="mt-1 line-clamp-3 text-sm italic text-[var(--cl-text-soft)]">
-              {topExcerpt
-                ? `“${String(topExcerpt).slice(0, 180)}”`
-                : 'No transcript excerpt captured.'}
-            </p>
-          </div>
-        </div>
+      {best && (
+        <p className="cv6-cyan-field mt-4 rounded-xl px-4 py-3 text-sm leading-6 text-[var(--cl-text)]">
+          {ranked.length === 1 ? (
+            <>You scored <strong>{best.score.toFixed(2)}/5</strong> in {best.competency_reference}.</>
+          ) : best.score === lowest.score ? (
+            <>You scored <strong>{best.score.toFixed(2)}/5</strong> across all {ranked.length} competencies.</>
+          ) : (
+            <>
+              Your highest score was in <strong>{best.competency_reference}</strong> ({best.score.toFixed(2)}/5).
+              {' '}Your lowest was in <strong>{lowest.competency_reference}</strong> ({lowest.score.toFixed(2)}/5).
+            </>
+          )}
+        </p>
       )}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="cv6-spotlight-card p-4 sm:col-span-2 lg:col-span-1">
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="cv6-spotlight-card p-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8AE9FF]">
             Overall score
           </p>

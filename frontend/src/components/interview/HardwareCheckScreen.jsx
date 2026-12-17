@@ -35,6 +35,7 @@ async function requestAppFullscreen() {
 
 export default function HardwareCheckScreen({
   session,
+  preparing = false,
   onProceed,
   onCancel,
 }) {
@@ -157,7 +158,7 @@ export default function HardwareCheckScreen({
   }, [])
 
   const isNormsCompliant = isRegistered && faceCount === 1
-  const canProceed = hasCamera && hasMic && isNormsCompliant
+  const canProceed = !preparing && hasCamera && hasMic && isNormsCompliant
 
   const handleStartInterview = async () => {
     if (!canProceed) return
@@ -197,8 +198,8 @@ export default function HardwareCheckScreen({
             {interviewMode === 'practice' && (
               <button
                 type="button"
+                disabled={preparing}
                 onClick={() => {
-                  proceedingRef.current = true
                   onProceed({
                     mode: 'practice',
                     stream: null,
@@ -232,8 +233,8 @@ export default function HardwareCheckScreen({
           {interviewMode === 'practice' && (
             <button
               type="button"
+              disabled={preparing}
               onClick={() => {
-                proceedingRef.current = true
                 onProceed({
                   mode: 'practice',
                   stream: null,
@@ -539,7 +540,7 @@ export default function HardwareCheckScreen({
           </div>
 
           <div className="space-y-2 pt-1">
-            {!canProceed && (
+            {!preparing && !canProceed && (
               <p className="px-1 text-center text-xs text-[var(--cl-warning)]">
                 {!hasCamera || !hasMic
                   ? 'Camera and microphone must be active to proceed.'
@@ -572,7 +573,7 @@ export default function HardwareCheckScreen({
                 }`}
               >
                 <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                <span>Enter AI Interview Room</span>
+                <span>{preparing ? 'Preparing interview questions…' : 'Enter AI Interview Room'}</span>
               </button>
             </div>
           </div>

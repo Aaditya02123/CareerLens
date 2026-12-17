@@ -19,7 +19,7 @@ export default function CompetencyBreakdown({ competencies }) {
           id="competency-breakdown-heading"
           className="mt-2 text-lg font-medium text-[var(--cl-text)]"
         >
-          Where your answers are strongest
+          Scores by skill
         </h3>
       </div>
 
@@ -30,7 +30,7 @@ export default function CompetencyBreakdown({ competencies }) {
       ) : (
         <div className="mt-5 space-y-5">
           {safeCompetencies.map((competency) => {
-            const hasScore = Number.isFinite(Number(competency?.score))
+            const hasScore = Number.isFinite(competency?.score)
             const scoreLabel = hasScore
               ? `${Number(competency.score).toFixed(2)} / 5`
               : 'Not available'

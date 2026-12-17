@@ -15,37 +15,23 @@ export default function InterviewScorecard({
   onEvaluateAnswer,
   onRetrySimilar,
 }) {
-  const actionableFeedback = Array.from(
-    new Set(
-      (Array.isArray(scorecard?.answer_evaluations)
-        ? scorecard.answer_evaluations
-        : []
-      ).flatMap((evaluation) =>
-        Array.isArray(evaluation?.actionable_feedback)
-          ? evaluation.actionable_feedback
-          : [],
-      ),
-    ),
-  )
-
   return (
     <div className="space-y-5">
-      {session?.id && <ProctoringTimelineBanner sessionId={session.id} />}
       <ScorecardOverview scorecard={scorecard} session={session} />
-      {(scorecard?.authenticity_summary || session?.id) && (
-        <AuthenticityAuditCard
-          sessionId={session?.id}
-          authenticitySummary={scorecard?.authenticity_summary}
-        />
-      )}
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <CompetencyBreakdown competencies={scorecard?.competency_scores} />
-        <InterviewFeedbackSection
-          scorecard={scorecard}
-          actionableFeedback={actionableFeedback}
-        />
+        <InterviewFeedbackSection scorecard={scorecard} />
       </div>
+
+      {session?.id && <ProctoringTimelineBanner sessionId={session.id} />}
+      {scorecard?.authenticity_summary && (
+        <details className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)]">
+          <summary className="cursor-pointer p-4 text-sm font-medium text-[var(--cl-text)]">
+            Review résumé and GitHub evidence
+          </summary>
+          <AuthenticityAuditCard authenticitySummary={scorecard.authenticity_summary} />
+        </details>
+      )}
 
       <QuestionEvaluationList
         session={session}
