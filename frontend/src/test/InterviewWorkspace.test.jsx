@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import InterviewWorkspace from '../components/interview/InterviewWorkspace'
+import QuestionEvaluationCard from '../components/interview/scorecard/QuestionEvaluationCard'
 import {
   evaluateInterviewAnswer,
   fetchInterviewExecutionSession,
@@ -159,13 +160,25 @@ describe('InterviewWorkspace', () => {
     expect(
       within(questionCard).getByText('Explain how invalid input is reported.'),
     ).toBeInTheDocument()
+    expect(within(questionCard).getByText('Situation & Task:').tagName).toBe('STRONG')
     expect(within(questionCard).getByText('Clear validation boundary.')).toBeInTheDocument()
     expect(
-      within(questionCard).getByText('Better Answer You Could Have Given (STAR Exemplar)')
+      within(questionCard).getByRole('region', { name: 'Exemplar answer' })
     ).toBeInTheDocument()
     expect(
-      within(questionCard).getByText(/• Include latency percentiles/)
+      within(questionCard).getByText('Include latency percentiles')
     ).toBeInTheDocument()
+  })
+
+  it('separates the improvement from the exemplar and formats inline code', () => {
+    render(<QuestionEvaluationCard isExpanded evaluation={{
+      ...evaluatedAnswer,
+      better_answer: 'Example answer: Avoid blocking the event loop.\nProposed improvement: Use `httpx.AsyncClient`.',
+    }} />)
+    const panel = within(screen.getByRole('region', { name: 'Exemplar answer' }))
+    expect(panel.getByText('Avoid blocking the event loop.')).toBeInTheDocument()
+    expect(panel.getByRole('heading', { name: 'Proposed improvement' })).toBeInTheDocument()
+    expect(panel.getByText('httpx.AsyncClient').tagName).toBe('CODE')
   })
 
   it('explicitly evaluates a pending answer and refreshes the scorecard', async () => {

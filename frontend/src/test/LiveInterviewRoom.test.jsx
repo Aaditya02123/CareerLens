@@ -121,6 +121,33 @@ describe('LiveInterviewRoom', () => {
     vi.useRealTimers()
   })
 
+  it('exits fullscreen before returning to the interviews page', async () => {
+    Object.defineProperty(document, 'fullscreenElement', { value: document.documentElement, configurable: true })
+    document.exitFullscreen = vi.fn(async () => {
+      Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true })
+      document.dispatchEvent(new Event('fullscreenchange'))
+    })
+    const onExit = vi.fn()
+    try {
+      render(<LiveInterviewRoom session={mockSession} mode="proctored" onExit={onExit} />)
+      fireEvent.click(screen.getByText('Exit Room'))
+      await waitFor(() => expect(onExit).toHaveBeenCalledOnce())
+      expect(document.exitFullscreen).toHaveBeenCalledOnce()
+      expect(recordProctoringEvent).not.toHaveBeenCalled()
+    } finally {
+      delete document.fullscreenElement
+      delete document.exitFullscreen
+    }
+  })
+
+  it('cleans spoken fillers and keeps manual edits and negations', () => {
+    render(<LiveInterviewRoom session={mockSession} mode="practice" />)
+    const field = screen.getByPlaceholderText(/Speak clearly into your microphone/i)
+    fireEvent.change(field, { target: { value: 'Typed um.' } })
+    act(() => speechMockState.onFinalChunk('Um, i did not uh like that index'))
+    expect(field.value).toBe('Typed um. I did not like that index.')
+  })
+
   it('renders question, competency, resume evidence, and live audio indicator', () => {
     render(<LiveInterviewRoom session={mockSession} resumeTitle="Plugs Full Stack Resume" />)
 
