@@ -124,10 +124,23 @@ export async function submitInterviewAnswer(
   sessionId,
   questionId,
   questionOrder,
-  answerText
+  answerText,
+  audio
 ) {
   if (!sessionId || !questionId) {
     throw new Error('Session ID and Question ID are required.')
+  }
+
+  if (audio) {
+    const body = new FormData()
+    body.append('audio', audio.recording, 'answer')
+    body.append('question_id', String(questionId))
+    body.append('notes', audio.notes)
+    const response = await fetch(
+      `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}/answers/audio`,
+      { method: 'POST', headers: getAuthHeaders(), body }
+    )
+    return readJsonResponse(response)
   }
 
   const response = await fetch(

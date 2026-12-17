@@ -132,6 +132,9 @@ export async function quickStartResumeInterview(resumeId, config = {}) {
       duration_minutes: config.duration_minutes || 30,
       question_count: config.question_count || 5,
       job_id: config.job_id || null,
+      github_repo_urls: config.github_repo_urls,
+      github_username: config.github_username,
+      github_token: config.github_token,
     }),
   }
 

@@ -11,6 +11,7 @@ export function useFaceDetection({
   videoRef,
   isEnabled = true,
   intervalMs = 700,
+  checkAlignment = null,
   onMultipleFacesDetected = null,
   onNoFaceDetected = null,
 } = {}) {
@@ -381,6 +382,7 @@ export function useFaceDetection({
       effectiveCount = rawCount
     }
 
+    if (checkAlignment && rawCount === 1) aligned = checkAlignment(boxes[0], videoEl)
     setFaceCount(effectiveCount)
     setIsFaceAligned(effectiveCount === 1 ? aligned : false)
     setFaceBoxes(boxes)
@@ -407,7 +409,7 @@ export function useFaceDetection({
         onMultipleFacesDetected(effectiveCount, boxes)
       }
     }
-  }, [isEnabled, videoRef, analyzeFrameWithCanvas, onMultipleFacesDetected, onNoFaceDetected])
+  }, [isEnabled, videoRef, checkAlignment, analyzeFrameWithCanvas, onMultipleFacesDetected, onNoFaceDetected])
 
   // Periodic detection loop
   useEffect(() => {
