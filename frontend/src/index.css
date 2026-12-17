@@ -1,134 +1,136 @@
 @import "tailwindcss";
 
+/* ============================================================================
+   CareerLens — Reimagined Chakra V6 Kinetic & Editorial Design System
+   Display: Kalice (Serif) | UI & Body: Satoshi (Geometric Sans)
+   Palette: Crisp Monochrome (#FFFFFF / #0B0B0B) + Electric Cyan (#8AE9FF)
+   ============================================================================ */
+
+@font-face {
+  font-family: "Kalice";
+  src: url("/fonts/kalice-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-light.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-medium.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
   interpolate-size: allow-keywords;
 
-  --cl-bg-light: #F4F7F8;
-  --cl-bg-elevated-light: #FFFFFF;
-  --cl-sidebar-light: #FFFFFF;
-  --cl-surface-light: #FFFFFF;
-  --cl-surface-soft-light: #EAF1F2;
-  --cl-surface-muted-light: #EAF1F2;
-  --cl-border-light: #D5E1E3;
-  --cl-border-strong-light: #B8CBCE;
-  --cl-input-border-light: #72898D;
-  --cl-text-light: #15282D;
-  --cl-text-soft-light: #294147;
-  --cl-muted-light: #496166;
-  --cl-faint-light: #5D757A;
-  --cl-accent-light: #006C70;
-  --cl-accent-soft-light: rgba(0, 108, 112, 0.10);
-  --cl-accent-hover-light: #00585C;
-  --cl-accent-contrast-light: #FFFFFF;
-  --cl-focus-ring-light: #075CC7;
-  --cl-success-light: #166649;
-  --cl-success-soft-light: rgba(22, 102, 73, 0.11);
-  --cl-warning-light: #875000;
-  --cl-warning-soft-light: rgba(135, 80, 0, 0.11);
-  --cl-danger-light: #A32B40;
-  --cl-danger-soft-light: rgba(163, 43, 64, 0.11);
-  --cl-input-bg-light: #FFFFFF;
-  --cl-card-hover-light: #EFF5F6;
+  /* Core Chakra V6 Brand Tokens */
+  --cv6-cyan: #8ae9ff;
+  --cv6-cyan-pale: #f0fcff;
+  --cv6-cyan-field-a: #e7fbff;
+  --cv6-cyan-field-b: #d7f7ff;
+  --cv6-soft-black: #0b0b0b;
+  --cv6-terminal: #141419;
+  --cv6-panel: #070707;
+  --cv6-panel-chrome: #060606;
+  --cv6-dark-800: #333333;
+  --cv6-dark-950: #0d0d0d;
+  --cv6-critical: #ff516b;
+  --cv6-brand-green: #20d761;
+  --cv6-border: #e4e4e4;
+  --cv6-border-dark: #464646;
+  --cv6-hair: rgba(0, 0, 0, 0.10);
+  --cv6-display: "Kalice", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --cv6-body: "Satoshi", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  --cl-bg-dark: #0E171A;
-  --cl-bg-elevated-dark: #131F22;
-  --cl-sidebar-dark: #111C1F;
-  --cl-surface-dark: #162326;
-  --cl-surface-soft-dark: #1E2F33;
-  --cl-surface-muted-dark: #19282C;
-  --cl-border-dark: rgba(174, 195, 195, 0.14);
-  --cl-border-strong-dark: rgba(174, 195, 195, 0.26);
-  --cl-input-border-dark: #6D898D;
-  --cl-text-dark: #EFF6F5;
-  --cl-text-soft-dark: #D3E3E2;
-  --cl-muted-dark: #AEC3C3;
-  --cl-faint-dark: #849D9F;
-  --cl-accent-dark: #69D7D0;
-  --cl-accent-soft-dark: rgba(105, 215, 208, 0.14);
-  --cl-accent-hover-dark: #83E2DC;
-  --cl-accent-contrast-dark: #102425;
-  --cl-focus-ring-dark: #8CB6FF;
-  --cl-success-dark: #78DFB1;
-  --cl-success-soft-dark: rgba(120, 223, 177, 0.14);
-  --cl-warning-dark: #FFD087;
-  --cl-warning-soft-dark: rgba(255, 208, 135, 0.14);
-  --cl-danger-dark: #FF9CAB;
-  --cl-danger-soft-dark: rgba(255, 156, 171, 0.14);
-  --cl-input-bg-dark: #111B1E;
-  --cl-card-hover-dark: #1C2C30;
+  --cv6-dither: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='d'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/><feComponentTransfer><feFuncR type='linear' slope='0.012'/><feFuncG type='linear' slope='0.012'/><feFuncB type='linear' slope='0.012'/></feComponentTransfer></filter><rect width='160' height='160' filter='url(%23d)'/></svg>");
+  --cv6-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='178' height='178'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='178' height='178' filter='url(%23n)' opacity='0.22'/></svg>");
 
-  --cl-bg: light-dark(var(--cl-bg-light), var(--cl-bg-dark));
-  --cl-bg-elevated: light-dark(var(--cl-bg-elevated-light), var(--cl-bg-elevated-dark));
-  --cl-sidebar: light-dark(var(--cl-sidebar-light), var(--cl-sidebar-dark));
-  --cl-surface: light-dark(var(--cl-surface-light), var(--cl-surface-dark));
-  --cl-surface-soft: light-dark(var(--cl-surface-soft-light), var(--cl-surface-soft-dark));
-  --cl-surface-muted: light-dark(var(--cl-surface-muted-light), var(--cl-surface-muted-dark));
-  --cl-border: light-dark(var(--cl-border-light), var(--cl-border-dark));
-  --cl-border-strong: light-dark(var(--cl-border-strong-light), var(--cl-border-strong-dark));
-  --cl-input-border: light-dark(var(--cl-input-border-light), var(--cl-input-border-dark));
-  --cl-text: light-dark(var(--cl-text-light), var(--cl-text-dark));
-  --cl-text-soft: light-dark(var(--cl-text-soft-light), var(--cl-text-soft-dark));
-  --cl-muted: light-dark(var(--cl-muted-light), var(--cl-muted-dark));
-  --cl-faint: light-dark(var(--cl-faint-light), var(--cl-faint-dark));
-  --cl-accent: light-dark(var(--cl-accent-light), var(--cl-accent-dark));
-  --cl-accent-soft: light-dark(var(--cl-accent-soft-light), var(--cl-accent-soft-dark));
-  --cl-accent-hover: light-dark(var(--cl-accent-hover-light), var(--cl-accent-hover-dark));
-  --cl-accent-contrast: light-dark(var(--cl-accent-contrast-light), var(--cl-accent-contrast-dark));
-  --cl-focus-ring: light-dark(var(--cl-focus-ring-light), var(--cl-focus-ring-dark));
-  --cl-success: light-dark(var(--cl-success-light), var(--cl-success-dark));
-  --cl-success-soft: light-dark(var(--cl-success-soft-light), var(--cl-success-soft-dark));
-  --cl-warning: light-dark(var(--cl-warning-light), var(--cl-warning-dark));
-  --cl-warning-soft: light-dark(var(--cl-warning-soft-light), var(--cl-warning-soft-dark));
-  --cl-danger: light-dark(var(--cl-danger-light), var(--cl-danger-dark));
-  --cl-danger-soft: light-dark(var(--cl-danger-soft-light), var(--cl-danger-soft-dark));
-  --cl-input-bg: light-dark(var(--cl-input-bg-light), var(--cl-input-bg-dark));
-  --cl-card-hover: light-dark(var(--cl-card-hover-light), var(--cl-card-hover-dark));
+  /* Light Mode — Chakra V6 Editorial Monochrome + Electric Cyan */
+  --cl-bg-light: #ffffff;
+  --cl-bg-elevated-light: #fafafa;
+  --cl-sidebar-light: #fafafa;
+  --cl-surface-light: #ffffff;
+  --cl-surface-soft-light: #f6f7f8;
+  --cl-surface-muted-light: #f2f4f5;
+  --cl-border-light: #e4e4e4;
+  --cl-border-strong-light: #c9c9c9;
+  --cl-border-hover-light: #9ca0a8;
+  --cl-input-border-light: #b4b7bd;
+  --cl-text-light: #05070f;
+  --cl-text-soft-light: #141419;
+  --cl-muted-light: #545760;
+  --cl-faint-light: #7c8089;
+  --cl-accent-light: #000000;
+  --cl-accent-soft-light: #e7fbff;
+  --cl-accent-hover-light: #1a1a1a;
+  --cl-accent-contrast-light: #ffffff;
+  --cl-focus-ring-light: #000000;
+  --cl-success-light: #0d8939;
+  --cl-success-soft-light: #def9e7;
+  --cl-warning-light: #9a5b00;
+  --cl-warning-soft-light: #fef3c7;
+  --cl-danger-light: #d92646;
+  --cl-danger-soft-light: rgba(255, 81, 107, 0.12);
+  --cl-input-bg-light: #ffffff;
+  --cl-card-hover-light: #f8fdff;
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --shadow-soft: 0 12px 32px -20px rgba(14, 23, 26, 0.45);
-  --sidebar-width: 17.5rem;
+  /* Dark Mode — Chakra V6 Obsidian Terminal + Electric Cyan */
+  --cl-bg-dark: #070707;
+  --cl-bg-elevated-dark: #0b0b0b;
+  --cl-sidebar-dark: #060606;
+  --cl-surface-dark: #111114;
+  --cl-surface-soft-dark: #141419;
+  --cl-surface-muted-dark: #1b1b22;
+  --cl-border-dark: rgba(255, 255, 255, 0.11);
+  --cl-border-strong-dark: #464646;
+  --cl-border-hover-dark: #686870;
+  --cl-input-border-dark: #464646;
+  --cl-text-dark: #ffffff;
+  --cl-text-soft-dark: #e6e8ed;
+  --cl-muted-dark: #9ea3ad;
+  --cl-faint-dark: #6e737d;
+  --cl-accent-dark: #8ae9ff;
+  --cl-accent-soft-dark: rgba(138, 233, 255, 0.14);
+  --cl-accent-hover-dark: #aef1ff;
+  --cl-accent-contrast-dark: #0d0d0d;
+  --cl-focus-ring-dark: #8ae9ff;
+  --cl-success-dark: #20d761;
+  --cl-success-soft-dark: rgba(20, 103, 17, 0.30);
+  --cl-warning-dark: #fbbf24;
+  --cl-warning-soft-dark: rgba(251, 191, 36, 0.14);
+  --cl-danger-dark: #ff516b;
+  --cl-danger-soft-dark: rgba(255, 81, 107, 0.16);
+  --cl-input-bg-dark: #0b0b0b;
+  --cl-card-hover-dark: #18181f;
 
-  accent-color: var(--cl-accent);
-  scrollbar-color: var(--cl-border-strong) transparent;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="dark"]),
-[data-theme="dark"] {
-  color-scheme: dark;
-  --cl-bg: var(--cl-bg-dark);
-  --cl-bg-elevated: var(--cl-bg-elevated-dark);
-  --cl-sidebar: var(--cl-sidebar-dark);
-  --cl-surface: var(--cl-surface-dark);
-  --cl-surface-soft: var(--cl-surface-soft-dark);
-  --cl-surface-muted: var(--cl-surface-muted-dark);
-  --cl-border: var(--cl-border-dark);
-  --cl-border-strong: var(--cl-border-strong-dark);
-  --cl-input-border: var(--cl-input-border-dark);
-  --cl-text: var(--cl-text-dark);
-  --cl-text-soft: var(--cl-text-soft-dark);
-  --cl-muted: var(--cl-muted-dark);
-  --cl-faint: var(--cl-faint-dark);
-  --cl-accent: var(--cl-accent-dark);
-  --cl-accent-soft: var(--cl-accent-soft-dark);
-  --cl-accent-hover: var(--cl-accent-hover-dark);
-  --cl-accent-contrast: var(--cl-accent-contrast-dark);
-  --cl-focus-ring: var(--cl-focus-ring-dark);
-  --cl-success: var(--cl-success-dark);
-  --cl-success-soft: var(--cl-success-soft-dark);
-  --cl-warning: var(--cl-warning-dark);
-  --cl-warning-soft: var(--cl-warning-soft-dark);
-  --cl-danger: var(--cl-danger-dark);
-  --cl-danger-soft: var(--cl-danger-soft-dark);
-  --cl-input-bg: var(--cl-input-bg-dark);
-  --cl-card-hover: var(--cl-card-hover-dark);
-}
-
-:root:has(> head > meta[name="color-scheme"][content="light"]),
-[data-theme="light"] {
-  color-scheme: light;
+  /* Active Semantic Tokens (Light-First Default) */
   --cl-bg: var(--cl-bg-light);
   --cl-bg-elevated: var(--cl-bg-elevated-light);
   --cl-sidebar: var(--cl-sidebar-light);
@@ -137,6 +139,7 @@
   --cl-surface-muted: var(--cl-surface-muted-light);
   --cl-border: var(--cl-border-light);
   --cl-border-strong: var(--cl-border-strong-light);
+  --cl-border-hover: var(--cl-border-hover-light);
   --cl-input-border: var(--cl-input-border-light);
   --cl-text: var(--cl-text-light);
   --cl-text-soft: var(--cl-text-soft-light);
@@ -155,11 +158,149 @@
   --cl-danger-soft: var(--cl-danger-soft-light);
   --cl-input-bg: var(--cl-input-bg-light);
   --cl-card-hover: var(--cl-card-hover-light);
-  --shadow-soft: 0 4px 20px -2px rgba(21, 40, 45, 0.06), 0 2px 4px -1px rgba(21, 40, 45, 0.04);
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px -12px rgba(0, 0, 0, 0.10);
+
+  accent-color: var(--cl-accent);
+  scrollbar-color: var(--cl-border-strong) transparent;
 }
 
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+[data-theme="dark"] {
+  color-scheme: dark;
+  --cl-bg: var(--cl-bg-dark);
+  --cl-bg-elevated: var(--cl-bg-elevated-dark);
+  --cl-sidebar: var(--cl-sidebar-dark);
+  --cl-surface: var(--cl-surface-dark);
+  --cl-surface-soft: var(--cl-surface-soft-dark);
+  --cl-surface-muted: var(--cl-surface-muted-dark);
+  --cl-border: var(--cl-border-dark);
+  --cl-border-strong: var(--cl-border-strong-dark);
+  --cl-border-hover: var(--cl-border-hover-dark);
+  --cl-input-border: var(--cl-input-border-dark);
+  --cl-text: var(--cl-text-dark);
+  --cl-text-soft: var(--cl-text-soft-dark);
+  --cl-muted: var(--cl-muted-dark);
+  --cl-faint: var(--cl-faint-dark);
+  --cl-accent: var(--cl-accent-dark);
+  --cl-accent-soft: var(--cl-accent-soft-dark);
+  --cl-accent-hover: var(--cl-accent-hover-dark);
+  --cl-accent-contrast: var(--cl-accent-contrast-dark);
+  --cl-focus-ring: var(--cl-focus-ring-dark);
+  --cl-success: var(--cl-success-dark);
+  --cl-success-soft: var(--cl-success-soft-dark);
+  --cl-warning: var(--cl-warning-dark);
+  --cl-warning-soft: var(--cl-warning-soft-dark);
+  --cl-danger: var(--cl-danger-dark);
+  --cl-danger-soft: var(--cl-danger-soft-dark);
+  --cl-input-bg: var(--cl-input-bg-dark);
+  --cl-card-hover: var(--cl-card-hover-dark);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 44px -16px rgba(0, 0, 0, 0.78);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+[data-theme="light"] {
+  color-scheme: light;
+  --cl-bg: var(--cl-bg-light);
+  --cl-bg-elevated: var(--cl-bg-elevated-light);
+  --cl-sidebar: var(--cl-sidebar-light);
+  --cl-surface: var(--cl-surface-light);
+  --cl-surface-soft: var(--cl-surface-soft-light);
+  --cl-surface-muted: var(--cl-surface-muted-light);
+  --cl-border: var(--cl-border-light);
+  --cl-border-strong: var(--cl-border-strong-light);
+  --cl-border-hover: var(--cl-border-hover-light);
+  --cl-input-border: var(--cl-input-border-light);
+  --cl-text: var(--cl-text-light);
+  --cl-text-soft: var(--cl-text-soft-light);
+  --cl-muted: var(--cl-muted-light);
+  --cl-faint: var(--cl-faint-light);
+  --cl-accent: var(--cl-accent-light);
+  --cl-accent-soft: var(--cl-accent-soft-light);
+  --cl-accent-hover: var(--cl-accent-hover-light);
+  --cl-accent-contrast: var(--cl-accent-contrast-light);
+  --cl-focus-ring: var(--cl-focus-ring-light);
+  --cl-success: var(--cl-success-light);
+  --cl-success-soft: var(--cl-success-soft-light);
+  --cl-warning: var(--cl-warning-light);
+  --cl-warning-soft: var(--cl-warning-soft-light);
+  --cl-danger: var(--cl-danger-light);
+  --cl-danger-soft: var(--cl-danger-soft-light);
+  --cl-input-bg: var(--cl-input-bg-light);
+  --cl-card-hover: var(--cl-card-hover-light);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px -12px rgba(0, 0, 0, 0.10);
+}
+
+/* ============================================================================
+   Chakra V6 Authentic Keyframe Animations
+   ============================================================================ */
+
+@keyframes cv6-orb-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cv6-caret {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes chakra-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cv6-wave-pulse {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes cv6-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes cv6-step-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* ============================================================================
+   Base Typography & Document Styling
+   ============================================================================ */
+
 html {
-  background: var(--cl-bg);
+  background: var(--cv6-soft-black);
+  scroll-behavior: smooth;
 }
 
 body {
@@ -170,14 +311,23 @@ body {
   font-size: 0.9375rem;
   line-height: 1.5;
   text-align: start;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--cv6-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
 }
 
+/* Kalice Editorial Display Serif */
 h1,
 h2,
+.font-display {
+  font-family: var(--cv6-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
 h3,
 th {
   text-wrap: balance;
@@ -197,15 +347,15 @@ select {
 :where(button) {
   cursor: pointer;
   transition:
-    background-color 150ms ease-out,
-    border-color 150ms ease-out,
-    color 150ms ease-out,
-    box-shadow 150ms ease-out,
-    scale 140ms ease-out;
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 180ms ease-out,
+    transform 160ms ease-out;
 }
 
 :where(button):not(:disabled):active {
-  scale: 0.98;
+  transform: scale(0.98);
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -214,18 +364,309 @@ select {
 }
 
 ::selection {
-  background: var(--cl-accent-soft);
-  color: var(--cl-text);
+  background: rgba(138, 233, 255, 0.45);
+  color: #05070f;
 }
 
-/* Native <progress> styling per modern-web-guidance */
+/* ============================================================================
+   Chakra V6 Signature Interactive Components
+   ============================================================================ */
+
+/* Pill CTA Buttons with Electric Cyan Top Radial Glow Bloom on Hover */
+.cv6-btn {
+  font-family: var(--cv6-body);
+  white-space: nowrap;
+  isolation: isolate;
+  border: 1px solid transparent;
+  border-radius: 1000px;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+  line-height: 1.1;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.18s ease;
+  display: inline-flex;
+  position: relative;
+  overflow: clip;
+}
+
+.cv6-btn::after {
+  content: "";
+  background: var(--cv6-cyan);
+  filter: blur(20px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 50%;
+  width: min(88%, 140px);
+  height: 36px;
+  transition: opacity 0.38s ease, filter 0.38s ease;
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.cv6-btn--dark {
+  border-color: var(--cv6-border-dark);
+  color: #ffffff;
+  background: #000000;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="dark"] .cv6-btn--dark {
+  border-color: rgba(138, 233, 255, 0.45);
+  color: var(--cv6-dark-950);
+  background: var(--cv6-cyan);
+  box-shadow: 0 6px 20px rgba(138, 233, 255, 0.20);
+}
+
+.cv6-btn--light {
+  border-color: var(--cl-border);
+  color: var(--cl-text);
+  background: var(--cl-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.06);
+}
+
+.cv6-btn--cyan {
+  border-color: rgba(138, 233, 255, 0.55);
+  color: var(--cv6-dark-950);
+  background: var(--cv6-cyan);
+  font-weight: 600;
+}
+
+.cv6-btn--ghost-dark {
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+@media (hover: hover) {
+  .cv6-btn--dark:hover:not(:disabled) {
+    background: #1a1a1a;
+  }
+  [data-theme="dark"] .cv6-btn--dark:hover:not(:disabled) {
+    background: #aef1ff;
+  }
+  .cv6-btn--light:hover:not(:disabled) {
+    border-color: var(--cl-border-strong);
+    background: var(--cl-card-hover);
+  }
+  .cv6-btn--cyan:hover:not(:disabled) {
+    background: #a8f0ff;
+  }
+  .cv6-btn--ghost-dark:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: #ffffff;
+  }
+  .cv6-btn:hover:not(:disabled)::after,
+  .cv6-btn:focus-visible:not(:disabled)::after {
+    opacity: 1;
+  }
+}
+
+.cv6-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Animated Underline Navigation Link (Exact Chakra V6 spec) */
+.cv6-nav-link {
+  position: relative;
+  letter-spacing: -0.015em;
+}
+
+.cv6-nav-link::after {
+  content: "";
+  transform-origin: 0 50%;
+  background: currentColor;
+  border-radius: 1px;
+  height: 1.5px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  right: 0;
+  transform: scaleX(0);
+}
+
+@media (hover: hover) {
+  .cv6-nav-link:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+.cv6-nav-link[aria-current="page"]::after,
+.cv6-nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Chakra V6 Obsidian Spotlight & Interactive Role Cards */
+.cv6-spotlight-card {
+  position: relative;
+  overflow: clip;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  isolation: isolate;
+  transition:
+    border-color 0.28s ease,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease;
+}
+
+.cv6-spotlight-card::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(85% 68% at 50% -12%, rgba(138, 233, 255, 0.30) 0%, rgba(138, 233, 255, 0) 72%),
+    var(--cv6-dither);
+  opacity: 0.9;
+  transition: opacity 0.35s ease;
+}
+
+.cv6-spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cv6-contour-spin {
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+  animation: cv6-orb-spin 64s linear infinite;
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+
+/* Tall Chakra V6 Role Card with Hover-Glide Label & Rising CTA Pill */
+.cv6-role-card {
+  min-height: 270px;
+}
+
+.cv6-role-card .cv6-role-content {
+  transition: transform 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.cv6-role-card .cv6-role-cta {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (hover: hover) {
+  .cv6-spotlight-card--interactive:hover {
+    border-color: rgba(138, 233, 255, 0.48);
+    transform: translateY(-3px);
+    box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.65);
+  }
+  .cv6-spotlight-card--interactive:hover::before {
+    opacity: 1;
+  }
+  .cv6-role-card:hover .cv6-role-content {
+    transform: translateY(-28px);
+  }
+  .cv6-role-card:hover .cv6-role-cta,
+  .cv6-role-card:focus-visible .cv6-role-cta {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Chakra V6 Pale Cyan Atmospheric Field */
+.cv6-cyan-field {
+  position: relative;
+  overflow: clip;
+  background: linear-gradient(180deg, var(--cv6-cyan-pale) 0%, var(--cv6-cyan-field-a) 55%, var(--cv6-cyan-field-b) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] .cv6-cyan-field {
+  background: linear-gradient(
+    180deg,
+    rgba(138, 233, 255, 0.12) 0%,
+    rgba(14, 18, 24, 0.94) 100%
+  );
+  border-color: rgba(138, 233, 255, 0.22);
+}
+
+/* Chakra V6 Evaluation Score Pill */
+.cv6-eval-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.22rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--cl-success-soft);
+  color: var(--cl-success);
+}
+
+/* Chakra V6 Feature Stepper Accordion */
+.cv6-step-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cv6-step-body[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.cv6-step-body > div {
+  overflow: hidden;
+}
+
+.cv6-step-fill {
+  animation: cv6-step-progress 5.5s linear forwards;
+}
+
+/* Chakra V6 Blinking Typewriter Caret */
+.cv6-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  vertical-align: -0.14em;
+  margin-left: 2px;
+  background: currentColor;
+  animation: cv6-caret 0.9s steps(1) infinite;
+}
+
+/* Chakra V6 Live Audio Wavebar */
+.cv6-wavebar {
+  border-radius: 999px;
+  transform-origin: center;
+  animation: cv6-wave-pulse 1.15s ease-in-out infinite;
+}
+
+/* Chakra V6 Subtle Floating Motion */
+.cv6-float {
+  animation: cv6-float 5.5s ease-in-out infinite;
+}
+
+/* Chakra V6 Arrive Utility */
+.cv6-arrive {
+  animation: chakra-arrive 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Native <progress> styling */
 progress.cl-progress {
   appearance: none;
   border: 0 solid;
   border-radius: 999px;
   overflow: clip;
   inline-size: 100%;
-  block-size: 0.5rem;
+  block-size: 0.45rem;
   background: var(--cl-surface-muted);
 }
 
@@ -234,13 +675,13 @@ progress.cl-progress::-webkit-progress-bar {
 }
 
 progress.cl-progress::-webkit-progress-value {
-  background: var(--cl-success);
+  background: linear-gradient(90deg, var(--cv6-brand-green), var(--cv6-cyan));
   border-radius: 999px;
   transition: inline-size 0.3s ease;
 }
 
 progress.cl-progress::-moz-progress-bar {
-  background: var(--cl-success);
+  background: linear-gradient(90deg, var(--cv6-brand-green), var(--cv6-cyan));
   border-radius: 999px;
   transition: inline-size 0.3s ease;
 }
@@ -274,7 +715,18 @@ progress.cl-progress::-moz-progress-bar {
 
 @media (prefers-reduced-motion: reduce) {
   :where(button):not(:disabled):active {
-    scale: none;
+    transform: none;
+  }
+
+  .cv6-btn::after,
+  .cv6-contour-spin,
+  .cv6-wavebar,
+  .cv6-float,
+  .cv6-caret,
+  .cv6-step-fill,
+  .cv6-arrive {
+    animation: none !important;
+    transition: none !important;
   }
 
   *,

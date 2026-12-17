@@ -4,16 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <link
+      rel="preload"
+      href="/fonts/kalice-regular.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/satoshi-regular.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/satoshi-medium.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <script>
       try {
         var clTheme = localStorage.getItem('careerlens-theme');
-        if (clTheme === 'light' || clTheme === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = clTheme;
-          document.documentElement.setAttribute('data-theme', clTheme);
+        if (clTheme !== 'light' && clTheme !== 'dark') {
+          clTheme = 'light';
         }
+        document.querySelector('meta[name="color-scheme"]').content = clTheme;
+        document.documentElement.setAttribute('data-theme', clTheme);
       } catch (e) {}
     </script>
-    <meta name="description" content="AI-powered career intelligence platform" />
+    <meta name="description" content="CareerLens — AI-powered career intelligence platform" />
     <title>CareerLens</title>
   </head>
   <body>
