@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
@@ -288,7 +289,7 @@ def test_api_returns_successful_response(monkeypatch):
     response = skill_gap_api.get_resume_job_skill_gap(
         resume_id=3,
         job_id=12,
-        db=object(),
+        db=SimpleNamespace(get=lambda model, key: SimpleNamespace(user_id=1)), current_user=SimpleNamespace(id=1),
     )
 
     assert response == result
@@ -310,7 +311,7 @@ def test_api_maps_resume_analysis_error_to_404(monkeypatch):
         skill_gap_api.get_resume_job_skill_gap(
             resume_id=3,
             job_id=12,
-            db=object(),
+            db=SimpleNamespace(get=lambda model, key: SimpleNamespace(user_id=1)), current_user=SimpleNamespace(id=1),
         )
 
     assert error.value.status_code == 404
@@ -330,7 +331,7 @@ def test_api_maps_job_error_to_404(monkeypatch):
         skill_gap_api.get_resume_job_skill_gap(
             resume_id=3,
             job_id=12,
-            db=object(),
+            db=SimpleNamespace(get=lambda model, key: SimpleNamespace(user_id=1)), current_user=SimpleNamespace(id=1),
         )
 
     assert error.value.status_code == 404
@@ -350,7 +351,7 @@ def test_api_maps_database_error_to_500(monkeypatch):
         skill_gap_api.get_resume_job_skill_gap(
             resume_id=3,
             job_id=12,
-            db=object(),
+            db=SimpleNamespace(get=lambda model, key: SimpleNamespace(user_id=1)), current_user=SimpleNamespace(id=1),
         )
 
     assert error.value.status_code == 500
