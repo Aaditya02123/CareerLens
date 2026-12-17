@@ -396,7 +396,7 @@ def test_offline_ollama_leaves_answer_pending(evaluation_context, monkeypatch):
     def fail_ollama():
         raise OllamaProviderUnavailableError("Ollama is offline")
 
-    monkeypatch.setattr(service_module, "get_interview_provider", fail_ollama)
+    monkeypatch.setattr(service_module, "get_assessment_provider", fail_ollama)
     with pytest.raises(OllamaProviderUnavailableError):
         InterviewEvaluationScorecardService(object()).evaluate_answer(session_id=7, answer_id=101)
     assert not evaluation_context[2].evaluations

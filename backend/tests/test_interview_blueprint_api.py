@@ -1,6 +1,8 @@
 from collections.abc import Generator
 from datetime import datetime, timezone
 
+from unittest.mock import Mock
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,10 +19,12 @@ from app.services.interview_blueprint_service import (
 
 @pytest.fixture
 def client(monkeypatch) -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
+    db = Mock()
+    db.get.return_value = Mock(user_id=7, resume_id=1)
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
+    monkeypatch.setitem(app.dependency_overrides, api_module.get_current_user, lambda: Mock(id=7))
     with TestClient(app) as test_client:
         yield test_client
-    app.dependency_overrides.clear()
 
 
 def test_create_blueprint_maps_missing_resume_to_404(client, monkeypatch):

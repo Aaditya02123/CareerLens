@@ -204,14 +204,24 @@ def test_proctoring_service_records_and_computes_integrity_score(memory_db):
 
 
 def test_model_answer_service_generates_grounded_comparison(memory_db):
-    service = InterviewModelAnswerService(memory_db)
+    import json
+    from unittest.mock import Mock
+
+    provider = Mock()
+    provider.generate_structured.side_effect = [
+        json.dumps(dict(direct_answer="Use idempotency keys.", mechanism="Reserve the key atomically.",
+                        solution="Store the response for retry.", verification="Test two simultaneous requests.")),
+        json.dumps(dict(missing_critical_nuances=["Test concurrent writes."],
+                        key_strengths_demonstrated=["Identifies the risk of retries."])),
+    ]
+    service = InterviewModelAnswerService(memory_db, provider)
     result = service.generate_for_answer(session_id=10, answer_id=201)
 
     assert result.question_id == 101
     assert "concurrency" in result.question_text.lower()
-    assert "Situation & Task" in result.model_answer
-    assert "Action" in result.model_answer
-    assert "Result" in result.model_answer
+    assert "Use idempotency keys." in result.model_answer
+    assert "Test two simultaneous requests." in result.model_answer
+    assert result.candidate_answer not in provider.generate_structured.call_args_list[0].kwargs["prompt"]
     assert len(result.missing_critical_nuances) > 0
     assert len(result.key_strengths_demonstrated) > 0
     assert result.delivery_metrics.word_count > 5

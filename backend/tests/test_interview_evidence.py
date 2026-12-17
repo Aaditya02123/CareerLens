@@ -90,3 +90,8 @@ def test_evidence_migration():
             assert tuple(conn.exec_driver_sql("SELECT * FROM interview_blueprints").one()) == (1, 70, 50)
             revision["downgrade"]()
             assert not inspect(conn).has_table("interview_code_submissions")
+
+
+def test_clean_spoken_fillers_preserves_substance():
+    assert speech.clean_dictation("Um, I did not uh use a dummy value.") == "I did not use a dummy value."
+    assert speech.clean_dictation("Hmm... um!") == ""

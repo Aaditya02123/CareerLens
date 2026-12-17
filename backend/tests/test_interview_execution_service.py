@@ -114,6 +114,7 @@ class FakeRepository:
 
 @pytest.fixture
 def service(monkeypatch):
+    monkeypatch.setenv("INTERVIEW_DOCUMENTATION", "0")
     repository = FakeRepository(_blueprint())
     monkeypatch.setattr(
         service_module,

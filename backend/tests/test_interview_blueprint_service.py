@@ -448,7 +448,12 @@ def test_empty_job_description_is_rejected(context, monkeypatch):
 def test_live_blueprint_uses_only_model_questions(context, monkeypatch):
     config, repository = context
     questions = {"q-1": "How did you profile Python?", "q-2": "What was the main bottleneck?"}
-    model = SimpleNamespace(generate_structured=lambda **kw: json.dumps(questions))
+
+    def generate(**kwargs):
+        key, = kwargs["response_schema"]["properties"]
+        return json.dumps({key: questions[key]})
+
+    model = SimpleNamespace(generate_structured=generate)
     monkeypatch.setattr(service_module, "get_interview_provider", lambda: model)
     generate_interview_blueprint(resume_id=1, job_id=2, session=object(), config=config)
     assert [q.question for q in repository.created["questions"]] == list(questions.values())
