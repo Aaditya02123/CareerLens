@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user, require_owned_execution_session
 from app.models.interview_model_answer import ModelAnswerResponse
+from app.services.llm.ollama_generator import OllamaProviderError
 from app.models.interview_proctoring import (
     ProctoringEventCreate,
     ProctoringEventResponse,
@@ -100,6 +101,8 @@ def get_model_answer_comparison(
         raise HTTPException(404, str(error)) from error
     except InterviewExecutionAnswerError as error:
         raise HTTPException(404, str(error)) from error
+    except OllamaProviderError as error:
+        raise HTTPException(503, "AI coaching unavailable. Please retry.") from error
     except SQLAlchemyError as error:
         raise HTTPException(
             500, "Failed to generate exemplar answer comparison."

@@ -44,16 +44,13 @@ from app.services.llm.ollama_generator import (
 router = APIRouter(tags=["Interview Blueprints"])
 
 
-class ResumeInterviewQuickStartRequest(BaseModel):
+class ResumeInterviewQuickStartRequest(InterviewBlueprintConfig):
     target_role: str = "Full Stack Engineer"
     interview_type: Literal["mixed", "technical", "behavioral", "scenario_based", "problem_solving"] = "mixed"
     difficulty: Literal["easy", "medium", "hard", "adaptive"] = "adaptive"
     duration_minutes: int = Field(default=30, ge=5, le=180)
     question_count: int = Field(default=5, ge=1, le=15)
     job_id: int | None = None
-    github_repo_urls: list[str] = Field(default_factory=list)
-    github_username: str | None = None
-    github_token: str | None = None
 
 
 class ResumeInterviewSessionSummary(BaseModel):
@@ -233,6 +230,8 @@ def quick_start_resume_interview(
         github_repo_urls=req.github_repo_urls,
         github_username=req.github_username,
         github_token=req.github_token,
+        fit_threshold_strong=req.fit_threshold_strong,
+        fit_threshold_neutral=req.fit_threshold_neutral,
     )
     try:
         blueprint_resp = generate_interview_blueprint(
@@ -249,10 +248,12 @@ def quick_start_resume_interview(
         raise HTTPException(404, str(error)) from error
     except BlueprintJobDescriptionError as error:
         raise HTTPException(400, str(error)) from error
+    except (InterviewBlueprintProviderError, OllamaConfigurationError, OllamaProviderError) as error:
+        raise HTTPException(503, "AI question generation failed. Check Ollama and retry.") from error
     except Exception as error:
         raise HTTPException(
             500,
-            f"Failed to generate interview blueprint: {str(error)}",
+            "Failed to generate interview blueprint.",
         ) from error
 
     # Create execution session and start it

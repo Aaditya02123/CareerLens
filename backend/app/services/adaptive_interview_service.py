@@ -29,7 +29,7 @@ from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
 from app.services.llm.generator import LLMGenerationProvider
-from app.services.llm.ollama_generator import get_ollama_generation_provider
+from app.services.llm.interview_llama import get_interview_provider, decide_follow_up
 from app.services.llm.observability import (
     GenerationFailureCategory,
     classify_generation_error,
@@ -353,7 +353,7 @@ class AdaptiveInterviewService:
                 resume_analysis.categorized_skills
             )
             competency_names = [item.name for item in blueprint.competencies]
-            prompt = build_adaptive_decision_prompt(
+            prompt = "" if provider is None else build_adaptive_decision_prompt(
                 parent_question=parent_question,
                 answer=answer,
                 job=job,
@@ -369,35 +369,24 @@ class AdaptiveInterviewService:
             if callable(rollback):
                 rollback()
 
-            active_provider = None
-            try:
-                active_provider = provider or get_ollama_generation_provider(task="fast")
-            except Exception:
-                if provider is not None:
-                    raise
-                active_provider = None
-
+            active_provider = provider or get_interview_provider()
             correlation_id = new_correlation_id()
             operation_started_at = time.perf_counter()
             provider_wait_ms = None
             json_parse_ms = None
             pydantic_validation_ms = None
             grounding_validation_ms = None
-            if active_provider is None:
-                payload = build_deterministic_adaptive_decision(
-                    parent_question=parent_question,
-                    answer=answer,
-                    competency_names=competency_names,
-                )
-            else:
-                try:
-                    with generation_context(
-                        operation="adaptive_decision",
-                        correlation_id=correlation_id,
-                        attempt=1,
-                        provider=active_provider,
-                    ):
-                        provider_started_at = time.perf_counter()
+            try:
+                with generation_context(
+                    operation="adaptive_decision",
+                    correlation_id=correlation_id,
+                    attempt=1,
+                    provider=active_provider,
+                ):
+                    provider_started_at = time.perf_counter()
+                    if provider is None:
+                        raw = decide_follow_up(active_provider, parent_question, answer)
+                    else:
                         raw = active_provider.generate(
                             system_prompt=(
                                 "You are a careful CareerLens technical interviewer. "
@@ -405,89 +394,75 @@ class AdaptiveInterviewService:
                             ),
                             prompt=prompt,
                         )
-                        provider_wait_ms = elapsed_ms(provider_started_at)
-                        (
-                            payload,
-                            json_parse_ms,
-                            pydantic_validation_ms,
-                        ) = _parse_payload_with_timings(raw)
-                        grounding_started_at = time.perf_counter()
-                        if (
-                            payload.competency_reference is not None
-                            and payload.competency_reference.casefold()
-                            not in {name.casefold() for name in competency_names}
-                        ):
-                            raise AdaptiveProviderError(
-                                "The adaptive response referenced an unsupported competency.",
-                                failure_category=(
-                                    GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
-                                ),
-                            )
-                        grounding_validation_ms = elapsed_ms(grounding_started_at)
-                    log_generation_event(
-                        event="llm_generation",
-                        success=True,
-                        provider=active_provider,
-                        operation="adaptive_decision",
-                        correlation_id=correlation_id,
-                        attempt=1,
-                        provider_wait_ms=provider_wait_ms,
-                        json_parse_ms=json_parse_ms,
-                        pydantic_validation_ms=pydantic_validation_ms,
-                        grounding_validation_ms=grounding_validation_ms,
-                        total_operation_ms=elapsed_ms(operation_started_at),
-                    )
-                except AdaptiveProviderError as error:
-                    if error.failure_category == GenerationFailureCategory.UNKNOWN_GENERATION_ERROR:
-                        error.failure_category = (
-                            GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                    provider_wait_ms = elapsed_ms(provider_started_at)
+                    (
+                        payload,
+                        json_parse_ms,
+                        pydantic_validation_ms,
+                    ) = _parse_payload_with_timings(raw)
+                    grounding_started_at = time.perf_counter()
+                    if (
+                        payload.competency_reference is not None
+                        and payload.competency_reference.casefold()
+                        not in {name.casefold() for name in competency_names}
+                    ):
+                        raise AdaptiveProviderError(
+                            "The adaptive response referenced an unsupported competency.",
+                            failure_category=(
+                                GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
+                            ),
                         )
-                    log_generation_event(
-                        event="llm_generation",
-                        success=False,
-                        provider=active_provider,
-                        operation="adaptive_decision",
-                        correlation_id=correlation_id,
-                        attempt=1,
-                        failure_category=error.failure_category,
-                        provider_wait_ms=provider_wait_ms,
-                        json_parse_ms=json_parse_ms,
-                        pydantic_validation_ms=pydantic_validation_ms,
-                        grounding_validation_ms=grounding_validation_ms,
-                        total_operation_ms=elapsed_ms(operation_started_at),
+                    grounding_validation_ms = elapsed_ms(grounding_started_at)
+                log_generation_event(
+                    event="llm_generation",
+                    success=True,
+                    provider=active_provider,
+                    operation="adaptive_decision",
+                    correlation_id=correlation_id,
+                    attempt=1,
+                    provider_wait_ms=provider_wait_ms,
+                    json_parse_ms=json_parse_ms,
+                    pydantic_validation_ms=pydantic_validation_ms,
+                    grounding_validation_ms=grounding_validation_ms,
+                    total_operation_ms=elapsed_ms(operation_started_at),
+                )
+            except AdaptiveProviderError as error:
+                if error.failure_category == GenerationFailureCategory.UNKNOWN_GENERATION_ERROR:
+                    error.failure_category = (
+                        GenerationFailureCategory.GROUNDING_VALIDATION_FAILED
                     )
-                    if provider is None:
-                        payload = build_deterministic_adaptive_decision(
-                            parent_question=parent_question,
-                            answer=answer,
-                            competency_names=competency_names,
-                        )
-                    else:
-                        raise
-                except Exception as error:
-                    log_generation_event(
-                        event="llm_generation",
-                        success=False,
-                        provider=active_provider,
-                        operation="adaptive_decision",
-                        correlation_id=correlation_id,
-                        attempt=1,
-                        failure_category=classify_generation_error(error),
-                        provider_http_status=provider_status_code(error),
-                        provider_wait_ms=provider_wait_ms,
-                        json_parse_ms=json_parse_ms,
-                        pydantic_validation_ms=pydantic_validation_ms,
-                        grounding_validation_ms=grounding_validation_ms,
-                        total_operation_ms=elapsed_ms(operation_started_at),
-                    )
-                    if provider is None:
-                        payload = build_deterministic_adaptive_decision(
-                            parent_question=parent_question,
-                            answer=answer,
-                            competency_names=competency_names,
-                        )
-                    else:
-                        raise
+                log_generation_event(
+                    event="llm_generation",
+                    success=False,
+                    provider=active_provider,
+                    operation="adaptive_decision",
+                    correlation_id=correlation_id,
+                    attempt=1,
+                    failure_category=error.failure_category,
+                    provider_wait_ms=provider_wait_ms,
+                    json_parse_ms=json_parse_ms,
+                    pydantic_validation_ms=pydantic_validation_ms,
+                    grounding_validation_ms=grounding_validation_ms,
+                    total_operation_ms=elapsed_ms(operation_started_at),
+                )
+                raise
+            except Exception as error:
+                log_generation_event(
+                    event="llm_generation",
+                    success=False,
+                    provider=active_provider,
+                    operation="adaptive_decision",
+                    correlation_id=correlation_id,
+                    attempt=1,
+                    failure_category=classify_generation_error(error),
+                    provider_http_status=provider_status_code(error),
+                    provider_wait_ms=provider_wait_ms,
+                    json_parse_ms=json_parse_ms,
+                    pydantic_validation_ms=pydantic_validation_ms,
+                    grounding_validation_ms=grounding_validation_ms,
+                    total_operation_ms=elapsed_ms(operation_started_at),
+                )
+                raise
 
         locked_record = self.repository.get_by_id_for_update(session_id)
         if locked_record is None:

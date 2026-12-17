@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from pydantic import ValidationError
@@ -24,6 +25,7 @@ from app.models.skills import CategorizedSkillResult
 from app.services.github_repo_service import (
     GitHubRepoError,
     GitHubRepoService,
+    parse_github_repo_identifier,
     extract_github_repos_from_text,
 )
 from app.repositories.interview_blueprint_repository import (
@@ -35,7 +37,8 @@ from app.repositories.resume_analysis_repository import (
 )
 from app.repositories.resume_repository import ResumeRepository
 from app.services.llm.generator import LLMGenerationProvider
-from app.services.llm.ollama_generator import get_ollama_generation_provider
+from app.services.interview_project_evidence import project_claims
+from app.services.llm.interview_llama import get_interview_provider, generate_questions
 from app.services.llm.structured import (
     generate_structured_text,
     parse_and_validate_model,
@@ -143,6 +146,8 @@ def _summarize_github_authenticity(
         "authenticity_flags": list(dict.fromkeys(flags)),
         "missing_engineering_practices": list(dict.fromkeys(missing_practices)),
         "dossiers": [d.model_dump(mode="json") for d in dossiers],
+        "project_claims": {d.repo_full_name: project_claims(structured_resume, d.repo_full_name)
+                           for d in dossiers},
     }
 
 
@@ -171,6 +176,13 @@ def _resolve_repo_dossiers(
             resolved: list[GitHubRepoDossierPayload] = []
             for ref in refs[:3]:
                 try:
+                    name = "/".join(parse_github_repo_identifier(ref))
+                    cached = InterviewBlueprintRepository(session).recent_public_dossier(
+                        resume_id, name, datetime.now(timezone.utc) - timedelta(hours=1)
+                    ) if hasattr(session, "scalar") else None
+                    if cached:
+                        resolved.append(GitHubRepoDossierPayload.model_validate(cached.dossier_json))
+                        continue
                     resolved.append(
                         service.inspect_repository(
                             ref,
@@ -234,7 +246,7 @@ def build_interview_blueprint_prompt(
         )
 
     context = {
-        "configuration": config.model_dump(mode="json"),
+        "configuration": config.model_dump(mode="json", exclude={"fit_threshold_strong", "fit_threshold_neutral"}),
         "job": {
             "title": job.title,
             "description": job.description,
@@ -434,15 +446,7 @@ def _validate_grounding(
         )
 
 
-def build_deterministic_interview_blueprint_payload(
-    *,
-    config: InterviewBlueprintConfig,
-    job: Any,
-    structured_resume: StructuredResume,
-    categorized_skills: CategorizedSkillResult,
-    repo_dossiers: list[GitHubRepoDossierPayload] | None = None,
-) -> InterviewBlueprintGenerationPayload:
-    """Build a rich, deeply grounded interview blueprint without external LLM dependencies."""
+def _blueprint_rubric(config, job):
     if config.focus_competencies:
         comp_names = [name.strip() for name in config.focus_competencies if name.strip()]
         if not comp_names:
@@ -472,41 +476,88 @@ def build_deterministic_interview_blueprint_payload(
             )
         )
 
+    dimensions = [
+        ("technical_correctness", "Technical Correctness", "technical", 30,
+         "Check each technical claim for correctness. Reject unsafe or counterproductive designs."),
+        ("project_consistency", "Project Consistency", "project_based", 25,
+         "Compare claims about existing work with repository excerpts. Distinguish proposals and unknowns."),
+        ("technical_depth", "Depth of Understanding", "technical", 15,
+         "Explain why the mechanisms work, their limits and failure modes."),
+        ("project_ownership", "Project Ownership & Evidence", "project_based", 10,
+         "Explain personal contributions, tests and outcomes. Do not assume unverified metrics are facts."),
+        ("tradeoffs", "Problem Solving & Trade-offs", "problem_solving", 10,
+         "Explain alternatives, consequences and how risks were mitigated."),
+        ("communication_clarity", "Communication & Clarity", "communication", 10,
+         "Explain the solution clearly and in a logical order."),
+    ]
     rubric_drafts = [
         BlueprintRubricCriterionDraft(
-            criterion_id="technical_depth",
-            name="Technical & Architectural Rigor",
-            category="technical",
-            description="Technical accuracy, architectural choices, and mastery of core concepts.",
-            weight_percent=40,
-            scale_min=0,
-            scale_max=5,
-            scoring_guidance=["0: No grasp", "3: Working knowledge", "5: Staff-level architectural mastery"],
-            evidence_expectations=["Clear articulation of trade-offs and tech choices"],
-        ),
-        BlueprintRubricCriterionDraft(
-            criterion_id="project_ownership",
-            name="Project Ownership & Evidence",
-            category="project_based",
-            description="Ability to explain claimed project architecture, metrics, and technical contributions.",
-            weight_percent=35,
-            scale_min=0,
-            scale_max=5,
-            scoring_guidance=["0: Vague claims", "3: Solid understanding", "5: Deep ownership and execution"],
-            evidence_expectations=["Concrete examples grounded in project work"],
-        ),
-        BlueprintRubricCriterionDraft(
-            criterion_id="communication_clarity",
-            name="Structured Communication & Problem Solving",
-            category="communication",
-            description="Clear STAR delivery, problem breakdown, and concise technical communication.",
-            weight_percent=25,
-            scale_min=0,
-            scale_max=5,
-            scoring_guidance=["0: Disorganized", "3: Clear explanation", "5: Exemplary structured communication"],
-            evidence_expectations=["Structured problem-solving and proactive reasoning"],
-        ),
+            criterion_id=key, name=name, category=category, weight_percent=weight,
+            description=description, scoring_guidance=["0: absent or incorrect", "3: adequate", "5: excellent"],
+            evidence_expectations=[description],
+        )
+        for key, name, category, weight, description in dimensions
     ]
+
+    return comp_names, competency_drafts, rubric_drafts
+
+
+def _llama_blueprint(provider, config, job, resume, dossiers, retry):
+    names, competencies, rubric = _blueprint_rubric(config, job)
+    projects = [entry.raw_text for entry in resume.project_entries if entry.raw_text.strip()]
+    evidence = [value for value in [*(projects or resume.projects), *resume.experience, *resume.skills]
+                if isinstance(value, str) and value.strip()]
+    linked_repos = {repo.repo_full_name.casefold() for repo in dossiers if repo.code_snippets}
+    snippets = [(repo.repo_full_name, snippet.model_dump(mode="json"))
+                for repo in dossiers for snippet in repo.code_snippets]
+    plan = []
+    for index in range(config.question_count):
+        topic = names[index % len(names)]
+        source = evidence[index % len(evidence)] if evidence else None
+        code = None
+        if index % 2 == 0 and index // 2 < len(snippets):
+            source, code = snippets[index // 2]
+        category = config.interview_type
+        if category == "mixed":
+            category = ["project_based", "technical", "problem_solving", "behavioral"][index % 4]
+        if code:
+            category = "project_based"
+        linked = extract_github_repos_from_text(source or "")
+        comparable = bool(code and code.get("code")) or (len(linked) == 1 and linked[0].casefold() in linked_repos)
+        plan.append(dict(
+            question_id=f"q-{index + 1}", category=category,
+            difficulty="medium" if config.difficulty == "adaptive" else config.difficulty,
+            target_competency=topic, assessment_objective=f"Assess {topic} through a {category} example.",
+            relevance_reason=f"{topic} for {job.title}", supporting_job_requirement=job.title,
+            supporting_resume_evidence=source, code_context=code,
+            rubric_criteria=[c.criterion_id for c in rubric
+                             if c.criterion_id != "project_consistency" or comparable],
+            estimated_response_seconds=min(180, config.duration_minutes * 60 // config.question_count),
+            follow_up_allowed=True,
+        ))
+    texts = generate_questions(provider, plan, job, config, retry)
+    if (len(set(text.casefold() for text in texts)) != len(plan)
+            or any(len(text) < 12 or "?" not in text for text in texts)):
+        raise InterviewBlueprintProviderError("Llama returned repeated or incomplete questions.")
+    return InterviewBlueprintGenerationPayload(
+        target_role=job.title, interview_type=config.interview_type, difficulty=config.difficulty,
+        duration_minutes=config.duration_minutes, question_count=config.question_count,
+        competencies=competencies, rubric=rubric,
+        questions=[BlueprintQuestionDraft(**slot, question=text)
+                   for slot, text in zip(plan, texts, strict=True)],
+    ).model_dump_json()
+
+
+def build_deterministic_interview_blueprint_payload(
+    *,
+    config: InterviewBlueprintConfig,
+    job: Any,
+    structured_resume: StructuredResume,
+    categorized_skills: CategorizedSkillResult,
+    repo_dossiers: list[GitHubRepoDossierPayload] | None = None,
+) -> InterviewBlueprintGenerationPayload:
+    """Build a rich, deeply grounded interview blueprint without external LLM dependencies."""
+    comp_names, competency_drafts, rubric_drafts = _blueprint_rubric(config, job)
 
     resume_dump = structured_resume.model_dump(mode="json")
     resume_text = _flatten_values(resume_dump).casefold()
@@ -695,7 +746,8 @@ def build_deterministic_interview_blueprint_payload(
                 supporting_resume_evidence=evidence,
                 code_context=q_code_context,
                 expected_answer_topics=["system architecture", "trade-offs", "operational metrics", "error handling"],
-                rubric_criteria=["technical_depth", "project_ownership", "communication_clarity"],
+                rubric_criteria=[c.criterion_id for c in rubric_drafts
+                                 if c.criterion_id != "project_consistency" or q_code_context],
                 estimated_response_seconds=per_question_seconds,
                 follow_up_allowed=True,
             )
@@ -763,8 +815,8 @@ def generate_interview_blueprint(
         categorized_skills=categorized_skills,
     )
 
-    active_provider = provider or get_ollama_generation_provider()
-    base_prompt = build_interview_blueprint_prompt(
+    active_provider = provider or get_interview_provider()
+    base_prompt = "" if provider is None else build_interview_blueprint_prompt(
         config=active_config,
         job=job,
         structured_resume=structured_resume,
@@ -800,17 +852,21 @@ def generate_interview_blueprint(
                 retry_reason=retry_reason,
             ):
                 provider_started_at = time.perf_counter()
-                raw = generate_structured_text(
-                    active_provider,
-                    system_prompt=(
-                        "You are a careful CareerLens interview blueprint planner. "
-                        "Return only the requested grounded JSON object."
-                    ),
-                    prompt=prompt,
-                    response_schema=(
-                        InterviewBlueprintGenerationPayload.model_json_schema()
-                    ),
-                )
+                if provider is None:
+                    raw = _llama_blueprint(active_provider, active_config, job, structured_resume,
+                                           repo_dossiers or [], bool(attempt_index))
+                else:
+                    raw = generate_structured_text(
+                        active_provider,
+                        system_prompt=(
+                            "You are a careful CareerLens interview blueprint planner. "
+                            "Return only the requested grounded JSON object."
+                        ),
+                        prompt=prompt,
+                        response_schema=(
+                            InterviewBlueprintGenerationPayload.model_json_schema()
+                        ),
+                    )
                 provider_wait_ms = elapsed_ms(provider_started_at)
                 candidate, json_parse_ms, pydantic_validation_ms = (
                     _parse_provider_payload_with_timings(raw)
@@ -861,15 +917,6 @@ def generate_interview_blueprint(
                     grounding_validation_ms=grounding_validation_ms,
                     total_operation_ms=elapsed_ms(operation_started_at),
                 )
-                if provider is None:
-                    payload = build_deterministic_interview_blueprint_payload(
-                        config=active_config,
-                        job=job,
-                        structured_resume=structured_resume,
-                        categorized_skills=categorized_skills,
-                        repo_dossiers=repo_dossiers,
-                    )
-                    break
                 raise
             log_generation_event(
                 event="llm_generation_retry",
@@ -902,30 +949,10 @@ def generate_interview_blueprint(
                 grounding_validation_ms=grounding_validation_ms,
                 total_operation_ms=elapsed_ms(operation_started_at),
             )
-            if provider is None:
-                payload = build_deterministic_interview_blueprint_payload(
-                    config=active_config,
-                    job=job,
-                    structured_resume=structured_resume,
-                    categorized_skills=categorized_skills,
-                    repo_dossiers=repo_dossiers,
-                )
-                break
             raise
 
     if payload is None:
-        if provider is None:
-            payload = build_deterministic_interview_blueprint_payload(
-                config=active_config,
-                job=job,
-                structured_resume=structured_resume,
-                categorized_skills=categorized_skills,
-                repo_dossiers=repo_dossiers,
-            )
-        else:
-            raise InterviewBlueprintProviderError(
-                "The interview blueprint provider returned invalid structured data."
-            )
+        raise InterviewBlueprintProviderError("No valid AI questions were generated.")
 
     repository = InterviewBlueprintRepository(session)
     blueprint = repository.create(
@@ -939,6 +966,8 @@ def generate_interview_blueprint(
         competencies=payload.competencies,
         questions=payload.questions,
         rubric=payload.rubric,
+        fit_threshold_strong=active_config.fit_threshold_strong,
+        fit_threshold_neutral=active_config.fit_threshold_neutral,
         github_context=github_context,
     )
     return InterviewBlueprintResponse.model_validate(blueprint)

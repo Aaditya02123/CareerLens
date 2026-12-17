@@ -1,14 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import Form, UploadFile, APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user, require_owned_blueprint, require_owned_execution_session
 from app.models.interview_execution import (
+    CodeRunRequest, CodeRunResponse,
     InterviewExecutionSessionResponse,
     InterviewSessionAnswerCreate,
 )
 from app.models.user import User
+from app.services.code_execution_service import run_code
+from app.services.interview_speech_service import submit_audio
+from app.services.interview_provider import ProviderUnavailable
 from app.services.interview_execution_service import (
     EmptyInterviewBlueprintError,
     InterviewExecutionAnswerError,
@@ -119,3 +123,32 @@ def submit_interview_execution_answer(
             500,
             "The interview answer could not be submitted.",
         ) from error
+
+
+@router.post("/interview-preparation/sessions/{session_id}/answers/{answer_id}/run-code",
+             response_model=CodeRunResponse, status_code=201)
+def execute_answer_code(session_id: int, answer_id: int, body: CodeRunRequest,
+                        db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    session = require_owned_execution_session(session_id, current_user, db)
+    try:
+        return run_code(db, session, answer_id, body)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ProviderUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@router.post("/interview-preparation/sessions/{session_id}/answers/audio",
+             response_model=InterviewExecutionSessionResponse, status_code=201)
+def submit_audio_answer(session_id: int, audio: UploadFile, question_id: int = Form(gt=0),
+                        notes: str = Form("", max_length=32000), db: Session = Depends(get_db),
+                        current_user: User = Depends(get_current_user)):
+    require_owned_execution_session(session_id, current_user, db)
+    try:
+        return submit_audio(db, session_id, question_id, audio, notes)
+    except ProviderUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except (InterviewExecutionAnswerError, InvalidInterviewExecutionTransitionError) as exc:
+        raise HTTPException(422, str(exc)) from exc

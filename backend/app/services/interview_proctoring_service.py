@@ -22,6 +22,7 @@ EVENT_LABELS: dict[ProctoringEventType, str] = {
     ProctoringEventType.TAB_SWITCH: "Switched away from interview tab",
     ProctoringEventType.WINDOW_BLUR: "Window focus lost",
     ProctoringEventType.PASTE_DETECTED: "External text pasted into workspace",
+    ProctoringEventType.PHONE_DETECTED: "Mobile phone detected in camera view",
     ProctoringEventType.NO_FACE: "Candidate face not detected in frame",
     ProctoringEventType.MULTIPLE_FACES: "Multiple individuals detected in frame",
     ProctoringEventType.AUDIO_ANOMALY: "Background voice or audio anomaly detected",
@@ -60,7 +61,18 @@ class InterviewProctoringService:
         return ProctoringEventResponse.model_validate(event)
 
     def get_summary(self, session_id: int) -> ProctoringSummaryResponse:
-        self._ensure_session_exists(session_id)
+        session = self._ensure_session_exists(session_id)
+        checks = []
+        for answer in session.answers:
+            words = answer.speech_words
+            if words:
+                checks.append({
+                    "answer_id": answer.id,
+                    "speaker_count": len({w["speaker"] for w in words}),
+                    "longest_pause_ms": max([0] + [
+                        b["start_ms"] - a["end_ms"] for a, b in zip(words, words[1:])
+                    ]),
+                })
 
         events_stmt = (
             select(ProctoringEvent)
@@ -132,5 +144,6 @@ class InterviewProctoringService:
             total_events=len(events),
             event_counts_by_type=counts_by_type,
             event_counts_by_severity=counts_by_severity,
+            speech_checks=checks,
             timeline=timeline,
         )

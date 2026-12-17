@@ -148,6 +148,9 @@ class InterviewExecutionService:
         self,
         session_id: int,
         answer_data: InterviewSessionAnswerCreate,
+        *,
+        speech_words: list[dict] | None = None,
+        expected_question_id: int | None = None,
     ) -> InterviewExecutionSessionResponse:
         record = self._get_session(session_id, for_update=True)
         if record.status != InterviewExecutionStatus.IN_PROGRESS:
@@ -158,6 +161,8 @@ class InterviewExecutionService:
             raise InterviewExecutionAnswerError("Answer cannot be empty.")
 
         question = self.repository.get_next_unanswered_question(record)
+        if expected_question_id is not None and (not question or question.id != expected_question_id):
+            raise InterviewExecutionAnswerError("The active question has changed.")
         if question is None:
             raise InterviewExecutionAnswerError(
                 "No unanswered interview question remains."
@@ -168,6 +173,7 @@ class InterviewExecutionService:
                 session_record=record,
                 question=question,
                 answer_text=answer_data.answer,
+                **({"speech_words": speech_words} if speech_words else {}),
             )
         except DuplicateInterviewExecutionAnswerError:
             raise
