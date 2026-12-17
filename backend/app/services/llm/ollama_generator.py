@@ -9,6 +9,8 @@ from typing import Any
 
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.observability import (
+    current_generation_context,
+    remaining_generation_seconds,
     GenerationFailureCategory,
     classify_generation_error,
     elapsed_ms,
@@ -82,6 +84,8 @@ class OllamaGenerationProvider:
         )
 
         self.timeout_seconds = timeout_seconds
+        self.keep_alive = None
+        self.max_tokens = None
         if num_ctx is None:
             self.num_ctx = _positive_int_from_environment(
                 "OLLAMA_NUM_CTX",
@@ -127,6 +131,12 @@ class OllamaGenerationProvider:
         if response_format is not None:
             payload["format"] = response_format
 
+        context = current_generation_context()
+        interactive = context is not None and context.deadline is not None
+        if self.max_tokens:
+            payload["options"]["num_predict"] = self.max_tokens
+        if self.keep_alive:
+            payload["keep_alive"] = self.keep_alive
         data = json.dumps(payload).encode("utf-8")
 
         http_request = request.Request(
@@ -142,12 +152,15 @@ class OllamaGenerationProvider:
         try:
             # Ollama's OLLAMA_NUM_PARALLEL is a server setting. This lock also
             # keeps one backend process from issuing concurrent generations.
-            with _GENERATION_LOCK:
-                with request.urlopen(
-                    http_request,
-                    timeout=self.timeout_seconds,
-                ) as response:
+            # Bound time spent waiting behind other generations as well as inference.
+            if not _GENERATION_LOCK.acquire(timeout=remaining_generation_seconds(self.timeout_seconds) if interactive else -1):
+                raise TimeoutError("Local model is busy")
+            try:
+                timeout = remaining_generation_seconds(self.timeout_seconds)
+                with request.urlopen(http_request, timeout=timeout) as response:
                     response_body = response.read().decode("utf-8")
+            finally:
+                _GENERATION_LOCK.release()
 
         except error.HTTPError as exc:
             provider_error = OllamaProviderError(

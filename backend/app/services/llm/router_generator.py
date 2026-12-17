@@ -9,6 +9,7 @@ from urllib import error, request
 
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.observability import (
+    remaining_generation_seconds,
     GenerationFailureCategory,
     classify_generation_error,
     elapsed_ms,
@@ -108,7 +109,7 @@ class OpenAICompatibleGenerationProvider:
         try:
             with request.urlopen(
                 http_request,
-                timeout=self.timeout_seconds,
+                timeout=remaining_generation_seconds(self.timeout_seconds),
             ) as response:
                 raw_body = response.read().decode("utf-8")
         except error.HTTPError as exc:

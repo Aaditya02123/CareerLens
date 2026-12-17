@@ -31,6 +31,7 @@ class GenerationContext:
     attempt: int
     provider: Any | None = None
     retry_reason: str | None = None
+    deadline: float | None = None
 
 
 _generation_context: ContextVar[GenerationContext | None] = ContextVar(
@@ -72,6 +73,8 @@ def generation_context(
 ) -> Iterator[None]:
     """Make safe operation metadata available to provider-level logging."""
 
+    # A fallback chain shares one time budget for this attempt.
+    budget = {"blueprint": 90, "adaptive_decision": 25, "evaluation": 75}.get(operation)
     token = _generation_context.set(
         GenerationContext(
             operation=operation,
@@ -79,6 +82,7 @@ def generation_context(
             attempt=attempt,
             provider=provider,
             retry_reason=retry_reason,
+            deadline=time.monotonic() + budget if budget else None,
         )
     )
     try:
@@ -89,6 +93,16 @@ def generation_context(
 
 def current_generation_context() -> GenerationContext | None:
     return _generation_context.get()
+
+
+def remaining_generation_seconds(default: float) -> float:
+    context = current_generation_context()
+    if context is None or context.deadline is None:
+        return default
+    remaining = context.deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("Interview generation deadline reached")
+    return min(default, remaining)
 
 
 def elapsed_ms(started_at: float) -> float:
