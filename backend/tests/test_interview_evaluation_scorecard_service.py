@@ -392,31 +392,27 @@ def test_scorecard_is_partial_and_tracks_pending_answers(evaluation_context):
     assert len(scorecard.answer_evaluations) == 1
 
 
-def test_evaluation_falls_back_deterministically_when_provider_is_none_and_ollama_fails(
-    evaluation_context,
-    monkeypatch,
-):
-    import app.services.interview_evaluation_scorecard_service as scorecard_service
-
+def test_offline_ollama_leaves_answer_pending(evaluation_context, monkeypatch):
     def fail_ollama():
         raise OllamaProviderUnavailableError("Ollama is offline")
 
-    monkeypatch.setattr(
-        scorecard_service, "get_ollama_generation_provider", fail_ollama
-    )
+    monkeypatch.setattr(service_module, "get_interview_provider", fail_ollama)
+    with pytest.raises(OllamaProviderUnavailableError):
+        InterviewEvaluationScorecardService(object()).evaluate_answer(session_id=7, answer_id=101)
+    assert not evaluation_context[2].evaluations
 
-    result = scorecard_service.InterviewEvaluationScorecardService(
-        object()
-    ).evaluate_answer(
-        session_id=7,
-        answer_id=101,
-        provider=None,
-    )
 
-    assert result.answer_id == 101
-    assert result.weighted_score > 0
-    assert result.evaluation_status == "complete"
-    assert result.better_answer is not None
-    assert "Situation & Task:" in result.better_answer
-    assert isinstance(result.missing_nuances, list)
-
+def test_evidence_in_prompt_and_role_threshold(evaluation_context):
+    record, blueprint, _ = evaluation_context
+    blueprint.fit_threshold_strong = 64
+    record.answers[0].code_submissions = [SimpleNamespace(
+        source_code="print(1)", language="python", passed_tests=1, total_tests=2, runtime_ms=40,
+    )]
+    record.answers[0].speech_words = [{"word": "Python", "start_ms": 120, "end_ms": 500, "speaker": 0}]
+    provider = FakeProvider(_provider_payload())
+    service = InterviewEvaluationScorecardService(object())
+    result = service.evaluate_answer(session_id=7, answer_id=101, provider=provider)
+    assert result.weighted_score_100 == 64
+    assert '"pass_rate": 0.5' in provider.prompt
+    assert '"start_ms": 120' in provider.prompt
+    assert service.get_scorecard(7).recommendation_tier == "Strong Fit"

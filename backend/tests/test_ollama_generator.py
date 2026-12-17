@@ -115,3 +115,21 @@ def test_provider_invalid_response_envelope_is_rejected(monkeypatch):
 
     with pytest.raises(OllamaProviderError):
         OllamaGenerationProvider().generate("system", "prompt")
+
+
+@pytest.mark.parametrize("operation,limit", [("blueprint", 90), ("adaptive_decision", 25), ("evaluation", 75)])
+def test_interview_generation_limits(monkeypatch, operation, limit):
+    from app.services.llm.observability import generation_context
+
+    def respond(req, timeout):
+        assert 0 < timeout <= limit
+        payload = json.loads(req.data)
+        assert payload["model"] == "llama3.2:1b"
+        assert payload["keep_alive"] == "30m"
+        return _Response({"message": {"content": "ok"}})
+
+    monkeypatch.setattr("app.services.llm.ollama_generator.request.urlopen", respond)
+    with generation_context(operation=operation, correlation_id="test", attempt=1):
+        from app.services.llm.interview_llama import get_interview_provider
+        monkeypatch.delenv("INTERVIEW_OLLAMA_MODEL", raising=False)
+        assert get_interview_provider().generate("role", "prompt") == "ok"

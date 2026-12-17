@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import interview_execution as api_module
 from app.core.database import get_db
-from app.main import app
+from fastapi import FastAPI
 from app.models.interview_execution import (
     InterviewExecutionSessionResponse,
     InterviewExecutionStatus,
@@ -23,6 +23,11 @@ from app.services.interview_execution_service import (
 
 @pytest.fixture
 def client(monkeypatch) -> Generator[TestClient, None, None]:
+    app = FastAPI()
+    app.include_router(api_module.router)
+    app.dependency_overrides[api_module.get_current_user] = lambda: object()
+    monkeypatch.setattr(api_module, "require_owned_blueprint", lambda *args: None)
+    monkeypatch.setattr(api_module, "require_owned_execution_session", lambda *args: object())
     app.dependency_overrides[get_db] = lambda: object()
     with TestClient(app) as test_client:
         yield test_client
@@ -120,3 +125,32 @@ def test_get_missing_session_maps_to_404(client, monkeypatch):
 
     monkeypatch.setattr(api_module, "InterviewExecutionService", FakeService)
     assert client.get("/interview-preparation/sessions/1").status_code == 404
+
+
+def test_evidence_requires_authentication(client):
+    del client.app.dependency_overrides[api_module.get_current_user]
+    root = "/interview-preparation/sessions/1/answers"
+    assert client.post(root + "/2/run-code", json={
+        "language": "python", "source_code": "pass"
+    }).status_code == 401
+    assert client.post(root + "/audio", data={"question_id": "2"},
+                       files={"audio": ("answer", b"sample", "audio/webm")}).status_code == 401
+
+
+def test_evidence_routes(client, monkeypatch):
+    root = "/interview-preparation/sessions/1/answers"
+    monkeypatch.setattr(api_module, "submit_audio", lambda *args: _response())
+    response = client.post(root + "/audio", data={"question_id": "2"},
+                           files={"audio": ("answer", b"sample", "audio/webm")})
+    assert response.status_code == 201
+    body = {"language": "python", "source_code": "pass"}
+    assert client.post(root + "/2/run-code", json={**body, "passed_tests": 1}).status_code == 422
+
+    def fake_run(db, session, answer_id, request):
+        return dict(id=1, answer_id=answer_id, language=request.language, stdout="", stderr="",
+                    passed_tests=1, total_tests=2, runtime_ms=10)
+
+    monkeypatch.setattr(api_module, "run_code", fake_run)
+    response = client.post(root + "/2/run-code", json=body)
+    assert response.status_code == 201
+    assert response.json()["answer_id"] == 2
