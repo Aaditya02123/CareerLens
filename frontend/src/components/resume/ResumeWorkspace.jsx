@@ -564,7 +564,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
                 <button
                   type="button"
                   onClick={onNavigateToRoles}
-                  className="rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                  className="cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
                 >
                   Use this résumé for a role
                 </button>
@@ -775,7 +775,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
           <button
             type="button"
             onClick={onNavigateToRoles}
-            className="rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+            className="cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
           >
             Use this résumé for a role
           </button>

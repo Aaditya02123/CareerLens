@@ -235,7 +235,7 @@ export default function LearningPreferencesPanel({
         />
       ) : loadError ? (
         <div className="mt-5" role="alert">
-          <p className="text-sm text-red-200/75">{loadError}</p>
+          <p className="text-sm text-[var(--cl-danger)]">{loadError}</p>
           <button
             type="button"
             onClick={loadPreferences}
@@ -278,7 +278,7 @@ export default function LearningPreferencesPanel({
               {validationErrors.weeklyHours && (
                 <p
                   id="learning-weekly-hours-error"
-                  className="mt-1 text-xs text-red-200/75"
+                  className="mt-1 text-xs text-[var(--cl-danger)]"
                   role="alert"
                 >
                   {validationErrors.weeklyHours}
@@ -319,7 +319,7 @@ export default function LearningPreferencesPanel({
               {validationErrors.targetCompletionDate && (
                 <p
                   id="learning-target-date-error"
-                  className="mt-1 text-xs text-red-200/75"
+                  className="mt-1 text-xs text-[var(--cl-danger)]"
                   role="alert"
                 >
                   {validationErrors.targetCompletionDate}
@@ -398,7 +398,7 @@ export default function LearningPreferencesPanel({
           <button
             type="submit"
             disabled={saving}
-            className="mt-5 rounded-lg bg-[var(--cl-accent)] px-4 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]/80 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-5 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]/80 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? 'Saving preferences...' : 'Save preferences'}
           </button>

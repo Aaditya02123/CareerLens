@@ -105,10 +105,10 @@ function getProgressLabel(progressStatus) {
 
 function getStatusStyles(status) {
   if (status === 'missing') {
-    return 'border-red-300/15 bg-red-300/[0.035] text-red-100/75'
+    return 'border-[var(--cl-danger)]/30 bg-[var(--cl-danger)]/[0.035] text-[var(--cl-danger)]'
   }
 
-  return 'border-amber-300/15 bg-amber-300/[0.035] text-amber-100/75'
+  return 'border-[var(--cl-warning)]/30 bg-[var(--cl-warning)]/[0.035] text-[var(--cl-warning)]'
 }
 
 function getProgressSummary(items) {
@@ -413,7 +413,7 @@ function CompletionFeedback({
           <button
             type="button"
             onClick={() => onPracticeRetry({ skill })}
-            className="rounded-[var(--radius-sm)] bg-[var(--cl-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+            className="cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
           >
             Practice a retry question
           </button>
@@ -622,7 +622,7 @@ function RoadmapItem({
 
       {updateError && (
         <p
-          className="mt-3 text-xs leading-5 text-red-200/75"
+          className="mt-3 text-xs leading-5 text-[var(--cl-danger)]"
           role="alert"
         >
           {updateError}
@@ -696,7 +696,7 @@ function RecommendedNextSkill({
         <button
           type="button"
           onClick={onStartLearning}
-          className="shrink-0 rounded-lg bg-[var(--cl-accent)] px-4 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]/80"
+          className="shrink-0 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]/80"
         >
           Start learning
         </button>
@@ -1560,7 +1560,7 @@ export default function RoadmapWorkspace({ onPracticeRetry } = {}) {
                               skill: selectedJob?.title || 'Target role',
                             })
                           }
-                          className="mt-4 rounded-[var(--radius-sm)] bg-[var(--cl-accent)] px-4 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                          className="mt-4 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
                         >
                           Practice a retry question
                         </button>

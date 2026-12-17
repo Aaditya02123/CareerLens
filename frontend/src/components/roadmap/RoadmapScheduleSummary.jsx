@@ -14,25 +14,25 @@ const STATUS_CONTENT = {
   completed: {
     label: 'Roadmap complete',
     description: 'There is no remaining estimated learning work in this roadmap.',
-    className: 'border-emerald-300/20 bg-emerald-300/[0.045] text-emerald-100/80',
+    className: 'border-[var(--cl-success)]/30 bg-[var(--cl-success)]/[0.045] text-[var(--cl-success)]',
   },
   no_target_date: {
     label: 'No target date',
     description:
       'Add a target date to see whether the projected effort fits your timeline.',
-    className: 'border-amber-300/20 bg-amber-300/[0.04] text-amber-100/80',
+    className: 'border-[var(--cl-warning)]/30 bg-[var(--cl-warning)]/[0.04] text-[var(--cl-warning)]',
   },
   on_track: {
     label: 'On track',
     description:
       'The projected maximum effort fits before your target completion date.',
-    className: 'border-emerald-300/20 bg-emerald-300/[0.045] text-emerald-100/80',
+    className: 'border-[var(--cl-success)]/30 bg-[var(--cl-success)]/[0.045] text-[var(--cl-success)]',
   },
   at_risk: {
     label: 'At risk',
     description:
       'The projected maximum effort extends beyond your target completion date.',
-    className: 'border-amber-300/20 bg-amber-300/[0.04] text-amber-100/80',
+    className: 'border-[var(--cl-warning)]/30 bg-[var(--cl-warning)]/[0.04] text-[var(--cl-warning)]',
   },
 }
 function formatDate(value) {
@@ -93,24 +93,24 @@ export default function RoadmapScheduleSummary({
   if (error) {
     return (
       <section
-        className="mb-5 rounded-2xl border border-red-300/15 bg-red-300/[0.035] p-5"
+        className="mb-5 rounded-2xl border border-[var(--cl-danger)]/30 bg-[var(--cl-danger)]/[0.035] p-5"
         aria-labelledby="roadmap-schedule-heading"
         role="alert"
       >
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-red-200/75">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-danger)]">
           Personalized schedule
         </p>
         <h3
           id="roadmap-schedule-heading"
-          className="mt-2 text-lg font-medium text-red-100/90"
+          className="mt-2 text-lg font-medium text-[var(--cl-danger)]"
         >
           Schedule temporarily unavailable
         </h3>
-        <p className="mt-2 text-sm leading-6 text-red-100/60">{error}</p>
+        <p className="mt-2 text-sm leading-6 text-[var(--cl-danger)]">{error}</p>
         <button
           type="button"
           onClick={onRetry}
-          className="mt-4 rounded-lg border border-red-200/20 px-3 py-2 text-xs font-medium text-red-100/75 transition hover:bg-red-200/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200/70"
+          className="mt-4 rounded-lg border border-[var(--cl-danger)]/30 px-3 py-2 text-xs font-medium text-[var(--cl-danger)] transition hover:bg-[var(--cl-danger-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200/70"
         >
           Retry schedule
         </button>

@@ -55,21 +55,21 @@ export default function RoadmapResourceSection({
           </div>
         ) : resourceError ? (
           <div
-            className="rounded-xl border border-red-300/15 bg-red-300/[0.035] p-4"
+            className="rounded-xl border border-[var(--cl-danger)]/30 bg-[var(--cl-danger)]/[0.035] p-4"
             role="alert"
           >
-            <p className="text-xs leading-5 text-red-100/70">
+            <p className="text-xs leading-5 text-[var(--cl-danger)]">
               Learning resources are temporarily unavailable.
             </p>
 
-            <p className="mt-1 text-[11px] leading-5 text-red-100/45">
+            <p className="mt-1 text-[11px] leading-5 text-[var(--cl-danger)]">
               {resourceError}
             </p>
 
             <button
               type="button"
               onClick={onRetry}
-              className="mt-3 rounded-lg border border-red-200/20 px-3 py-2 text-xs font-medium text-red-100/75 transition hover:bg-red-200/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200/70"
+              className="mt-3 rounded-lg border border-[var(--cl-danger)]/30 px-3 py-2 text-xs font-medium text-[var(--cl-danger)] transition hover:bg-[var(--cl-danger-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200/70"
             >
               Retry
             </button>
