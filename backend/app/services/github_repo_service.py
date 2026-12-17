@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import os
@@ -611,30 +612,28 @@ class GitHubRepoService:
             key=lambda p: (-_score_file_priority(p), len(p), p),
         )[:10]
 
-        file_contents: dict[str, str] = {}
-        total_bytes = 0
-        for path in ranked_paths:
-            if total_bytes >= 40_000:
-                break
+        def fetch_file(path):
             try:
-                content_resp = self._http_get(
+                response = self._http_get(
                     f"/repos/{owner}/{repo}/contents/{parse.quote(path)}?ref={parse.quote(commit_sha)}",
                     github_token,
                 )
-            except GitHubRepoError:
-                continue
-            if not isinstance(content_resp, dict):
-                continue
-            encoded = content_resp.get("content")
-            if not isinstance(encoded, str) or not encoded.strip():
-                continue
-            try:
-                decoded = base64.b64decode(encoded).decode("utf-8", errors="ignore")
-            except Exception:
-                continue
-            decoded_slice = redact_secrets(decoded[:6000])
-            file_contents[path] = decoded_slice
-            total_bytes += len(decoded_slice)
+                encoded = response.get("content") if isinstance(response, dict) else None
+                if isinstance(encoded, str) and encoded.strip():
+                    decoded = base64.b64decode(encoded).decode("utf-8", errors="ignore")
+                    return redact_secrets(decoded[:6000])
+            except (GitHubRepoError, ValueError):
+                pass
+            return ""
+
+        # Only network reads run concurrently. Keep ranking and database writes ordered.
+        file_contents: dict[str, str] = {}
+        remaining = 40_000
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for path, text in zip(ranked_paths, pool.map(fetch_file, ranked_paths)):
+                if text and remaining:
+                    file_contents[path] = text[:remaining]
+                    remaining -= len(file_contents[path])
 
         detected_frameworks = _detect_frameworks(all_blob_paths, file_contents)
         snippets: list[GitHubCodeSnippet] = []
