@@ -646,7 +646,7 @@ export default function InterviewWorkspace({
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cl-text-soft)]">
                         Resume Intelligence Snapshot
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
+                      <span className="inline-flex items-center gap-1 text-[10px] text-[var(--cl-success)] font-medium">
                         <CheckCircle2 className="h-3 w-3" />
                         Grounded & Ready
                       </span>
@@ -713,7 +713,7 @@ export default function InterviewWorkspace({
                         </span>
                       </div>
                       <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)] px-2 py-0.5 text-[10px] text-[var(--cl-muted)]">
-                        <Lock className="h-2.5 w-2.5 text-emerald-400" />
+                        <Lock className="h-2.5 w-2.5 text-[var(--cl-success)]" />
                         Read-Only • Secret-Redacted
                       </span>
                     </div>
@@ -802,18 +802,18 @@ export default function InterviewWorkspace({
                     )}
 
                     {githubError && (
-                      <p className="text-xs text-red-400">{githubError}</p>
+                      <p className="text-xs text-[var(--cl-danger)]">{githubError}</p>
                     )}
                     {githubWarnings.length > 0 && (
-                      <p className="text-[11px] text-amber-400">{githubWarnings.join(' • ')}</p>
+                      <p className="text-[11px] text-[var(--cl-warning)]">{githubWarnings.join(' • ')}</p>
                     )}
 
                     {githubDossiers.length > 0 && (
-                      <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs">
+                      <div className="space-y-2 rounded-xl border border-[var(--cl-success)]/30 bg-[var(--cl-success-soft)] p-3 text-xs">
                         {githubDossiers.map((dossier) => (
                           <div key={dossier.repo_full_name} className="space-y-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cl-success)]">
                                 <ShieldCheck className="h-3.5 w-3.5" />
                                 {dossier.repo_full_name} ({dossier.commit_sha.slice(0, 7)})
                               </span>
@@ -966,7 +966,7 @@ export default function InterviewWorkspace({
                   type="button"
                   disabled={generatingSession || !selectedResumeId}
                   onClick={handleStartGroundedInterview}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
                 >
                   {generatingSession ? (
                     <>
@@ -1034,7 +1034,7 @@ export default function InterviewWorkspace({
                             <button
                               type="button"
                               onClick={() => handleResumePastSession(s.id)}
-                              className="flex items-center gap-1 rounded-lg bg-[var(--cl-accent)] px-2.5 py-1 text-xs font-medium text-[var(--cl-accent-contrast)] shadow-sm hover:opacity-90 transition"
+                              className="flex items-center gap-1 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-2.5 py-1 text-xs font-medium text-[var(--cl-accent-contrast)] shadow-sm hover:opacity-90 transition"
                             >
                               <Play className="h-3 w-3" />
                               Resume
@@ -1080,14 +1080,14 @@ export default function InterviewWorkspace({
                     <button
                       type="submit"
                       disabled={sessionLoading}
-                      className="rounded-xl bg-[var(--cl-accent)] px-4 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] hover:opacity-95 transition"
+                      className="cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] hover:opacity-95 transition"
                     >
                       {sessionLoading ? 'Loading...' : 'Launch ID'}
                     </button>
                   </form>
                 )}
                 {validationError && (
-                  <p className="mt-2 text-xs text-red-400">{validationError}</p>
+                  <p className="mt-2 text-xs text-[var(--cl-danger)]">{validationError}</p>
                 )}
               </div>
             </div>
@@ -1164,7 +1164,7 @@ export default function InterviewWorkspace({
                   />
                   <button
                     type="submit"
-                    className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[var(--cl-accent)] px-4 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] shadow-sm transition hover:opacity-95"
+                    className="inline-flex shrink-0 items-center justify-center cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] shadow-sm transition hover:opacity-95"
                   >
                     Load scorecard
                   </button>

@@ -179,7 +179,7 @@ export default function QuestionEvaluationCard({
               type="button"
               onClick={onEvaluate}
               disabled={isEvaluating}
-              className="rounded-lg bg-[var(--cl-accent)] px-3 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]/80 disabled:cursor-not-allowed disabled:opacity-50"
+              className="cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-3 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cl-accent)]/80 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isEvaluating ? 'Evaluating...' : 'Evaluate answer'}
             </button>
@@ -281,7 +281,7 @@ function FeedbackList({ title, items, tone = 'neutral' }) {
         {safeItems.map((item) => (
           <li
             key={item}
-            className={`rounded-lg border p-3 text-sm leading-6 ${tone === 'positive' ? 'border-emerald-300/15 bg-emerald-300/[0.035] text-emerald-100/75' : 'border-[var(--cl-border)] bg-[var(--cl-surface-muted)] text-[var(--cl-text-soft)]'}`}
+            className={`rounded-lg border p-3 text-sm leading-6 ${tone === 'positive' ? 'border-[var(--cl-success)]/30 bg-[var(--cl-success)]/[0.035] text-[var(--cl-success)]' : 'border-[var(--cl-border)] bg-[var(--cl-surface-muted)] text-[var(--cl-text-soft)]'}`}
           >
             {item}
           </li>

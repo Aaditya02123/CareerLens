@@ -915,7 +915,7 @@ export default function LiveInterviewRoom({
               void exitAppFullscreen()
               onFinish(session.id)
             }}
-            className="w-full rounded-2xl bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+            className="w-full cv6-btn cv6-btn--dark bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
           >
             View Performance Summary, Better Answers &amp; Skill Gaps
           </button>
@@ -926,7 +926,7 @@ export default function LiveInterviewRoom({
 
   // 3. Immersive Single Fullscreen Stage (Dynamic viewport + WCAG-AA Ink & Teal tokens)
   return (
-    <div className="fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden select-none bg-[var(--cl-bg)] font-sans text-[var(--cl-text)]">
+    <div data-theme="dark" className="fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden select-none bg-[#070707] text-white">
       {/* Top Cockpit Header */}
       <header className="relative z-10 flex items-center justify-between gap-4 border-b border-[var(--cl-border)] bg-[var(--cl-surface)] px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -1389,7 +1389,7 @@ export default function LiveInterviewRoom({
                   type="button"
                   disabled={submitting}
                   onClick={handleSubmitAnswer}
-                  className="flex items-center gap-2 rounded-xl bg-[var(--cl-accent)] px-6 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
+                  className="flex items-center gap-2 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-6 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
@@ -1632,7 +1632,7 @@ export default function LiveInterviewRoom({
               <button
                 type="button"
                 onClick={() => setActiveWarning(null)}
-                className="w-full rounded-xl bg-[var(--cl-accent)] px-5 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] sm:w-auto"
+                className="w-full cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-5 py-2.5 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] sm:w-auto"
               >
                 I Understand — Return to Interview
               </button>

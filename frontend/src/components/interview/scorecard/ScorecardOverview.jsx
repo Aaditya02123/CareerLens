@@ -2,11 +2,11 @@ import ScorecardStatus from './ScorecardStatus'
 
 function Metric({ label, value }) {
   return (
-    <div className="rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--cl-faint)]">
+    <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--cl-muted)]">
         {label}
       </p>
-      <p className="mt-2 text-xl font-medium text-[var(--cl-text)]">{value}</p>
+      <p className="font-display mt-2 text-2xl text-[var(--cl-text)]">{value}</p>
     </div>
   )
 }
@@ -47,17 +47,17 @@ export default function ScorecardOverview({ scorecard, session }) {
 
   return (
     <section
-      className="rounded-2xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-7"
+      className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-7"
       aria-labelledby="interview-scorecard-heading"
     >
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]">
+          <span className="cv6-eval-badge uppercase tracking-[0.1em]">
             Interview scorecard
-          </p>
+          </span>
           <h2
             id="interview-scorecard-heading"
-            className="mt-1 text-2xl font-semibold tracking-tight text-[var(--cl-text)]"
+            className="font-display mt-2 text-2xl text-[var(--cl-text)] sm:text-3xl"
           >
             Your interview feedback
           </h2>
@@ -73,7 +73,7 @@ export default function ScorecardOverview({ scorecard, session }) {
       </div>
 
       {(topStrength || topMissed || topExcerpt) && (
-        <div className="mt-5 grid gap-3 rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4 md:grid-cols-3">
+        <div className="cv6-cyan-field mt-5 grid gap-4 rounded-2xl p-4 md:grid-cols-3">
           <div>
             <p className="text-xs font-semibold text-[var(--cl-success)]">
               Demonstrated
@@ -95,29 +95,31 @@ export default function ScorecardOverview({ scorecard, session }) {
               Supporting answer excerpt
             </p>
             <p className="mt-1 line-clamp-3 text-sm italic text-[var(--cl-text-soft)]">
-              {topExcerpt ? `“${String(topExcerpt).slice(0, 180)}”` : 'No transcript excerpt captured.'}
+              {topExcerpt
+                ? `“${String(topExcerpt).slice(0, 180)}”`
+                : 'No transcript excerpt captured.'}
             </p>
           </div>
         </div>
       )}
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-[var(--cl-accent-soft)] bg-[var(--cl-accent-soft)] p-4 sm:col-span-2 lg:col-span-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--cl-accent)]/75">
+        <div className="cv6-spotlight-card p-4 sm:col-span-2 lg:col-span-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8AE9FF]">
             Overall score
           </p>
           {hasScore ? (
-            <p className="mt-2 text-3xl font-semibold text-[var(--cl-accent)]">
+            <p className="font-display mt-2 text-3xl text-white">
               {Number(overallScore).toFixed(2)}
-              <span className="ml-1 text-sm font-normal text-[var(--cl-muted)]">
+              <span className="ml-1 text-sm font-normal text-white/60">
                 / 5
               </span>
             </p>
           ) : (
-            <p className="mt-3 text-sm text-[var(--cl-muted)]">Not available yet</p>
+            <p className="mt-3 text-sm text-white/70">Not available yet</p>
           )}
           {scorecard?.status === 'partial' && (
-            <p className="mt-2 text-xs leading-5 text-[var(--cl-accent)]/70">
+            <p className="mt-2 text-xs leading-5 text-white/65">
               Provisional score from the answers evaluated so far.
             </p>
           )}
@@ -132,7 +134,7 @@ export default function ScorecardOverview({ scorecard, session }) {
       </div>
 
       {scorecard?.status === 'pending' && (
-        <p className="mt-5 rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4 text-sm leading-6 text-[var(--cl-muted)]">
+        <p className="mt-5 rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4 text-sm leading-6 text-[var(--cl-muted)]">
           Evaluation has not started. Choose an answer below to begin an
           explicit evaluation.
         </p>

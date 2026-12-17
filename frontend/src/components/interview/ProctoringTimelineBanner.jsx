@@ -121,9 +121,9 @@ export default function ProctoringTimelineBanner({ sessionId }) {
                   <span
                     className={`h-2 w-2 rounded-full ${
                       item.severity === 'high'
-                        ? 'bg-red-400'
+                        ? 'bg-[var(--cl-danger)]'
                         : item.severity === 'medium'
-                        ? 'bg-amber-400'
+                        ? 'bg-[var(--cl-warning)]'
                         : 'bg-zinc-400'
                     }`}
                   />

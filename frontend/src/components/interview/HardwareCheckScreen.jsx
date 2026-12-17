@@ -240,7 +240,7 @@ export default function HardwareCheckScreen({
                   registeredFace: null,
                 })
               }}
-              className="rounded-lg bg-[var(--cl-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+              className="cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
             >
               Continue by typing
             </button>

@@ -77,7 +77,7 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
       </div>
 
       {syncResult && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-300">
+        <div className="rounded-xl border border-[var(--cl-success)]/30 bg-[var(--cl-success-soft)] px-3.5 py-2 text-xs text-[var(--cl-success)]">
           Synced {syncResult.added_count ?? 0} new focus task(s) to Learning Roadmap
           {syncResult.added_skills?.length > 0
             ? `: ${syncResult.added_skills.join(', ')}`
@@ -86,7 +86,7 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
       )}
 
       {syncError && (
-        <p className="text-xs text-red-400">{syncError}</p>
+        <p className="text-xs text-[var(--cl-danger)]">{syncError}</p>
       )}
 
       {authenticitySummary && (
@@ -102,7 +102,7 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
                 {(authenticitySummary.claimed_projects || []).length} project(s)
               </p>
               {unverifiedSkills.length > 0 && (
-                <p className="text-[11px] text-amber-300">
+                <p className="text-[11px] text-[var(--cl-warning)]">
                   Outside attached repo: {unverifiedSkills.slice(0, 4).join(', ')}
                 </p>
               )}
@@ -126,7 +126,7 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
                 </div>
               ))}
               {verifiedSkills.length > 0 && (
-                <p className="text-[11px] text-emerald-300 flex items-center gap-1">
+                <p className="text-[11px] text-[var(--cl-success)] flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3 shrink-0" />
                   Verified in code: {verifiedSkills.slice(0, 4).join(', ')}
                 </p>
@@ -150,12 +150,12 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
           </div>
 
           {(flags.length > 0 || missingPractices.length > 0) && (
-            <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5 space-y-1.5 text-xs">
-              <p className="flex items-center gap-1.5 font-semibold text-amber-300 text-[11px] uppercase tracking-wider">
+            <div className="rounded-xl border border-[var(--cl-warning)]/30 bg-[var(--cl-warning-soft)] p-3.5 space-y-1.5 text-xs">
+              <p className="flex items-center gap-1.5 font-semibold text-[var(--cl-warning)] text-[11px] uppercase tracking-wider">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Authenticity &amp; Engineering Signals
               </p>
-              <ul className="list-disc pl-5 space-y-1 text-amber-200/90 text-[11px]">
+              <ul className="list-disc pl-5 space-y-1 text-[var(--cl-warning)] text-[11px]">
                 {flags.map((flag, idx) => (
                   <li key={`flag-${idx}`}>{flag}</li>
                 ))}
