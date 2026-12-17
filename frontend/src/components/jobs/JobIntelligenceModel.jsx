@@ -336,10 +336,10 @@ function AiSection({
   onRetryAi,
 }) {
   return (
-    <section className="rounded-xl border border-sky-300/15 bg-sky-300/[0.035] p-5">
+    <section className="rounded-xl border border-[var(--cl-border-strong)] bg-[#8AE9FF]/[0.035] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/75">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-text-soft)]">
             Grounded AI interpretation
           </p>
 
@@ -348,12 +348,12 @@ function AiSection({
           </h3>
         </div>
 
-        <span className="rounded-full border border-sky-200/15 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-sky-100/50">
+        <span className="rounded-full border border-[var(--cl-border-strong)] px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-[var(--cl-text-soft)]">
           Supplementary
         </span>
       </div>
 
-      <p className="mt-3 text-xs leading-5 text-sky-100/45">
+      <p className="mt-3 text-xs leading-5 text-[var(--cl-text-soft)]">
         This interpretation is based on the deterministic match and resume
         evidence shown below.
       </p>
@@ -777,7 +777,7 @@ export default function JobIntelligenceModel({
                       onPracticeRole(job.id)
                       onClose?.()
                     }}
-                    className="mt-4 inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                    className="mt-4 inline-flex items-center gap-2 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
                   >
                     Practice for this role →
                   </button>
@@ -803,7 +803,7 @@ export default function JobIntelligenceModel({
                     onPracticeRole(job.id)
                     onClose?.()
                   }}
-                  className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                  className="inline-flex items-center gap-2 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
                 >
                   Practice for this role →
                 </button>

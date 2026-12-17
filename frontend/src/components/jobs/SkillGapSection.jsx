@@ -1,8 +1,8 @@
 function GapItem({ item, status }) {
   const statusStyles = {
-    matched: 'border-emerald-300/15 bg-emerald-300/[0.035]',
-    partial: 'border-amber-300/15 bg-amber-300/[0.035]',
-    missing: 'border-red-300/15 bg-red-300/[0.035]',
+    matched: 'border-[var(--cl-success)]/30 bg-[var(--cl-success)]/[0.035]',
+    partial: 'border-[var(--cl-warning)]/30 bg-[var(--cl-warning)]/[0.035]',
+    missing: 'border-[var(--cl-danger)]/30 bg-[var(--cl-danger)]/[0.035]',
   }
 
   return (
@@ -55,9 +55,9 @@ function GapCategory({ title, items, status }) {
 
 function SummaryPill({ value, label, tone }) {
   const toneStyles = {
-    matched: 'border-emerald-300/15 text-emerald-100/70',
-    partial: 'border-amber-300/15 text-amber-100/70',
-    missing: 'border-red-300/15 text-red-100/70',
+    matched: 'border-[var(--cl-success)]/30 text-[var(--cl-success)]',
+    partial: 'border-[var(--cl-warning)]/30 text-[var(--cl-warning)]',
+    missing: 'border-[var(--cl-danger)]/30 text-[var(--cl-danger)]',
   }
 
   return (

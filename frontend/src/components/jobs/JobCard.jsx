@@ -3,16 +3,14 @@ function MatchIndicator({ score }) {
 
   return (
     <div className="flex items-center gap-2.5">
-      <div className="h-2 w-16 overflow-hidden rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface-muted)]">
+      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--cl-surface-muted)]">
         <div
-          className="h-full rounded-full bg-[var(--cl-accent)] transition-all"
+          className="h-full rounded-full bg-gradient-to-r from-[#20D761] to-[#8AE9FF] transition-all"
           style={{ width: `${percentage}%` }}
         />
       </div>
 
-      <span className="text-sm font-semibold text-[var(--cl-accent)]">
-        {percentage}%
-      </span>
+      <span className="cv6-eval-badge">{percentage}%</span>
     </div>
   )
 }
@@ -21,10 +19,10 @@ function SkillChip({ children, tone = 'matched' }) {
   return (
     <span
       className={[
-        'rounded-md border px-2.5 py-0.5 text-xs font-medium',
+        'rounded-full border px-2.5 py-0.5 text-xs font-medium',
         tone === 'missing'
-          ? 'border-[var(--cl-warning)]/35 bg-[var(--cl-warning-soft)] text-[var(--cl-warning)]'
-          : 'border-[var(--cl-success)]/35 bg-[var(--cl-success-soft)] text-[var(--cl-success)]',
+          ? 'border-[var(--cl-warning)]/30 bg-[var(--cl-warning-soft)] text-[var(--cl-warning)]'
+          : 'border-[var(--cl-success)]/25 bg-[var(--cl-success-soft)] text-[var(--cl-success)]',
       ].join(' ')}
     >
       {children}
@@ -45,18 +43,20 @@ export default function JobCard({
   // Show two prioritized requirements first to keep each card easy to scan
   const keyRequirements = [
     ...matchedSkills.slice(0, 2).map((skill) => ({ skill, status: 'matched' })),
-    ...missingSkills.slice(0, Math.max(0, 2 - Math.min(2, matchedSkills.length))).map((skill) => ({
-      skill,
-      status: 'missing',
-    })),
+    ...missingSkills
+      .slice(0, Math.max(0, 2 - Math.min(2, matchedSkills.length)))
+      .map((skill) => ({
+        skill,
+        status: 'missing',
+      })),
   ]
 
   return (
-    <article className="group rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 shadow-xs transition duration-150 hover:border-[var(--cl-border-strong)] hover:bg-[var(--cl-card-hover)]">
+    <article className="group rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[var(--cl-border-strong)] hover:bg-[var(--cl-card-hover)] hover:shadow-[var(--shadow-soft)]">
       <div className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h3 className="truncate text-lg font-semibold tracking-tight text-[var(--cl-text)]">
+            <h3 className="font-display truncate text-xl leading-snug text-[var(--cl-text)]">
               {job.title}
             </h3>
 
@@ -68,7 +68,7 @@ export default function JobCard({
 
           {matchScore !== null && (
             <div className="shrink-0 text-right">
-              <div className="mb-1 text-xs font-medium text-[var(--cl-muted)]">
+              <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--cl-muted)]">
                 Match
               </div>
               <MatchIndicator score={matchScore} />
@@ -86,13 +86,15 @@ export default function JobCard({
                 key={`${item.status}-${item.skill}`}
                 tone={item.status}
               >
-                {item.status === 'matched' ? `✓ ${item.skill}` : `Missing: ${item.skill}`}
+                {item.status === 'matched'
+                  ? `✓ ${item.skill}`
+                  : `Missing: ${item.skill}`}
               </SkillChip>
             ))}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cl-border)] pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cl-border)] pt-3.5">
           <span className="text-xs text-[var(--cl-muted)]">
             {resumeFilename
               ? `Compared with ${resumeFilename}`
@@ -102,7 +104,7 @@ export default function JobCard({
           <button
             type="button"
             onClick={() => onSelect?.(job)}
-            className="text-sm font-semibold text-[var(--cl-accent)] transition hover:underline"
+            className="cv6-nav-link text-sm font-semibold text-[var(--cl-text)]"
           >
             View comparison →
           </button>
