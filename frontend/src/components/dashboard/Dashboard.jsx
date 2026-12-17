@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { motion } from 'motion/react'
 import {
   ArrowRight,
   BookOpen,
@@ -6,11 +7,15 @@ import {
   FileText,
   LogIn,
   MessageSquare,
+  Sparkles,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { fetchResumeInterviewSessions } from '../../services/api/interviewEvaluation'
 import { fetchJobs, fetchRankedJobs } from '../../services/api/jobs'
 import { fetchUserResumes } from '../../services/api/resumes'
+import ChakraFeatureStepper from '../chakra/ChakraFeatureStepper'
+import ChakraHeroStage from '../chakra/ChakraHeroStage'
+import ChakraWaveBars from '../chakra/ChakraWaveBars'
 
 function formatShortDate(value) {
   if (!value) return 'Recent'
@@ -21,6 +26,30 @@ function formatShortDate(value) {
     day: 'numeric',
   })
 }
+
+const WORKFLOW_CARDS = [
+  {
+    step: '1. Résumé',
+    section: 'Resume',
+    title: 'Extract & verify skills',
+    blurb: 'Review each detected fact before matching roles.',
+    cta: 'Upload résumé',
+  },
+  {
+    step: '2. Roles',
+    section: 'Jobs',
+    title: 'Compare requirements',
+    blurb: 'Inspect supporting quotes alongside role criteria.',
+    cta: 'Explore roles',
+  },
+  {
+    step: '3. Practice',
+    section: 'Interviews',
+    title: 'Mock interview & review',
+    blurb: 'Answer by typing or speaking and inspect scorecard evidence.',
+    cta: 'Start practice',
+  },
+]
 
 export default function Dashboard({ onNavigate }) {
   const { user, isAuthenticated, openAuthModal } = useAuth()
@@ -141,37 +170,53 @@ export default function Dashboard({ onNavigate }) {
 
   if (loadingState) {
     return (
-      <div className="space-y-4">
-        <div className="h-44 animate-pulse rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6" />
-        <div className="h-32 animate-pulse rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6" />
+      <div className="space-y-6 py-4">
+        <div className="h-64 animate-pulse rounded-3xl border border-[var(--cl-border)] bg-[var(--cl-surface)]" />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="h-56 animate-pulse rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)]" />
+          <div className="h-56 animate-pulse rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)]" />
+          <div className="h-56 animate-pulse rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)]" />
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-14 lg:space-y-20">
       {isReturningUser ? (
         <>
-          {/* Returning-user primary state */}
-          <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
-            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--cl-accent)]">
-                  Active preparation
-                </p>
-                <h2 className="text-xl font-semibold tracking-tight text-[var(--cl-text)] sm:text-2xl">
+          {/* Returning-User Chakra V6 Obsidian Spotlight Command Hero */}
+          <section className="cv6-spotlight-card p-7 sm:p-10 lg:p-12">
+            <img
+              src="/assets/chakra/contours.svg"
+              alt=""
+              aria-hidden="true"
+              className="cv6-contour-spin -top-36 -right-32 h-[540px] w-[540px]"
+            />
+
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-2xl space-y-3">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#8AE9FF]/35 bg-[#8AE9FF]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8AE9FF]">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    Active preparation
+                  </span>
+                  <ChakraWaveBars bars={5} color="#8AE9FF" />
+                </div>
+
+                <h2 className="font-display text-3xl leading-[1.12] text-white sm:text-5xl">
                   {topRole?.title || 'Select your next target role'}
                 </h2>
-                <p className="text-sm text-[var(--cl-muted)]">
+                <p className="text-sm text-white/70 sm:text-base">
                   Resume:{' '}
-                  <span className="font-medium text-[var(--cl-text)]">
+                  <span className="font-medium text-white">
                     {latestResume.original_filename || `Resume #${latestResume.id}`}
                   </span>
                   {topRole?.company ? ` · ${topRole.company}` : ''}
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() =>
@@ -179,7 +224,7 @@ export default function Dashboard({ onNavigate }) {
                       jobId: topRole?.job_id ?? topRole?.id ?? null,
                     })
                   }
-                  className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
+                  className="cv6-btn cv6-btn--cyan px-6 py-3.5 text-sm"
                 >
                   <MessageSquare className="h-4 w-4" aria-hidden="true" />
                   <span>Resume practice</span>
@@ -188,9 +233,9 @@ export default function Dashboard({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => handleNavigate('Roadmap')}
-                  className="inline-flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-4 py-2.5 text-sm font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+                  className="cv6-btn cv6-btn--ghost-dark px-6 py-3.5 text-sm"
                 >
-                  <BookOpen className="h-4 w-4 text-[var(--cl-accent)]" aria-hidden="true" />
+                  <BookOpen className="h-4 w-4 text-[#8AE9FF]" aria-hidden="true" />
                   <span>Continue learning</span>
                 </button>
               </div>
@@ -198,33 +243,33 @@ export default function Dashboard({ onNavigate }) {
           </section>
 
           {/* Recent interview sessions & workspace shortcuts */}
-          <div className="grid gap-5 lg:grid-cols-12">
-            <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 lg:col-span-7">
+          <div className="grid gap-6 lg:grid-cols-12">
+            <section className="rounded-3xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6 shadow-[var(--shadow-soft)] sm:p-8 lg:col-span-7">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-semibold text-[var(--cl-text)]">
+                <h3 className="font-display text-2xl text-[var(--cl-text)]">
                   Recent sessions
                 </h3>
                 <button
                   type="button"
                   onClick={() => handleNavigate('Interviews')}
-                  className="text-xs font-semibold text-[var(--cl-accent)] hover:underline"
+                  className="cv6-nav-link text-xs font-semibold text-[var(--cl-text)]"
                 >
                   Open interviews
                 </button>
               </div>
 
               {recentSessions.length > 0 ? (
-                <ul className="mt-4 divide-y divide-[var(--cl-border)]">
+                <ul className="mt-5 divide-y divide-[var(--cl-border)]">
                   {recentSessions.map((session) => (
                     <li
                       key={session.session_id || session.id}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      className="flex items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[var(--cl-text)]">
+                        <p className="truncate text-sm font-semibold text-[var(--cl-text)]">
                           {session.target_role || 'Mock Interview Session'}
                         </p>
-                        <p className="text-xs text-[var(--cl-muted)]">
+                        <p className="mt-0.5 text-xs text-[var(--cl-muted)]">
                           {formatShortDate(session.created_at)} ·{' '}
                           {session.status || 'In progress'}
                         </p>
@@ -232,7 +277,7 @@ export default function Dashboard({ onNavigate }) {
                       <button
                         type="button"
                         onClick={() => handleNavigate('Interviews')}
-                        className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
+                        className="cv6-btn cv6-btn--light shrink-0 px-4 py-2 text-xs"
                       >
                         Review
                       </button>
@@ -240,25 +285,25 @@ export default function Dashboard({ onNavigate }) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-sm text-[var(--cl-muted)]">
+                <p className="mt-4 text-sm text-[var(--cl-muted)]">
                   No interview sessions recorded for this resume yet. Start a typed or spoken
                   practice round above.
                 </p>
               )}
             </section>
 
-            <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-5 lg:col-span-5">
-              <h3 className="text-base font-semibold text-[var(--cl-text)]">
+            <section className="rounded-3xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-6 shadow-[var(--shadow-soft)] sm:p-8 lg:col-span-5">
+              <h3 className="font-display text-2xl text-[var(--cl-text)]">
                 Workspace shortcuts
               </h3>
-              <div className="mt-3 space-y-2.5">
+              <div className="mt-5 space-y-3">
                 <button
                   type="button"
                   onClick={() => handleNavigate('Resume')}
-                  className="flex w-full items-center justify-between rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-3.5 py-2.5 text-left text-sm transition hover:border-[var(--cl-accent)]"
+                  className="flex w-full items-center justify-between rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-4 py-3.5 text-left text-sm transition hover:border-[var(--cl-border-strong)] hover:bg-[var(--cl-card-hover)]"
                 >
-                  <span className="flex items-center gap-2.5 font-medium text-[var(--cl-text)]">
-                    <FileText className="h-4 w-4 text-[var(--cl-accent)]" aria-hidden="true" />
+                  <span className="flex items-center gap-3 font-medium text-[var(--cl-text)]">
+                    <FileText className="h-4 w-4 text-[var(--cl-text)]" aria-hidden="true" />
                     <span>Review or update résumé</span>
                   </span>
                   <ArrowRight className="h-4 w-4 text-[var(--cl-muted)]" aria-hidden="true" />
@@ -266,10 +311,10 @@ export default function Dashboard({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => handleNavigate('Jobs')}
-                  className="flex w-full items-center justify-between rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-3.5 py-2.5 text-left text-sm transition hover:border-[var(--cl-accent)]"
+                  className="flex w-full items-center justify-between rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-4 py-3.5 text-left text-sm transition hover:border-[var(--cl-border-strong)] hover:bg-[var(--cl-card-hover)]"
                 >
-                  <span className="flex items-center gap-2.5 font-medium text-[var(--cl-text)]">
-                    <Briefcase className="h-4 w-4 text-[var(--cl-accent)]" aria-hidden="true" />
+                  <span className="flex items-center gap-3 font-medium text-[var(--cl-text)]">
+                    <Briefcase className="h-4 w-4 text-[var(--cl-text)]" aria-hidden="true" />
                     <span>Compare roles & skill evidence</span>
                   </span>
                   <ArrowRight className="h-4 w-4 text-[var(--cl-muted)]" aria-hidden="true" />
@@ -280,98 +325,128 @@ export default function Dashboard({ onNavigate }) {
         </>
       ) : (
         <>
-          {/* New-user / unauthenticated honest state — immediate first-viewport work */}
-          <section className="rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
-            <h2 className="text-xl font-semibold tracking-tight text-[var(--cl-text)] sm:text-2xl">
-              Prepare for your next role with real evidence
-            </h2>
-            <p className="mt-1.5 max-w-2xl text-sm text-[var(--cl-muted)]">
-              Start by uploading your résumé or choosing a target role to compare requirements
-              side-by-side and launch focused interview practice.
-            </p>
+          {/* Chakra V6 Editorial Split Hero + Kinetic Floating Voice/Dialogue Stage */}
+          <section className="grid items-center gap-10 py-2 lg:grid-cols-12 lg:gap-12 lg:py-8">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-6 lg:col-span-6"
+            >
+              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-3.5 py-1.5 text-xs font-medium text-[var(--cl-text-soft)]">
+                <span className="h-2 w-2 rounded-full bg-[#20D761]" aria-hidden="true" />
+                Evidence-backed career intelligence
+              </span>
 
-            <div className="mt-5 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => handleNavigate('Resume')}
-                className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cl-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)]"
-              >
-                <FileText className="h-4 w-4" aria-hidden="true" />
-                <span>Add your résumé</span>
-              </button>
+              <h2 className="font-display text-4xl leading-[1.08] text-[var(--cl-text)] sm:text-5xl lg:text-[3.5rem]">
+                Prepare for your next role with real evidence
+              </h2>
 
-              <button
-                type="button"
-                onClick={() => handleNavigate('Jobs')}
-                className="inline-flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-soft)] px-4 py-2.5 text-sm font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
-              >
-                <Briefcase className="h-4 w-4 text-[var(--cl-accent)]" aria-hidden="true" />
-                <span>Choose a target role</span>
-              </button>
+              <p className="max-w-xl text-base leading-relaxed text-[var(--cl-muted)]">
+                Start by uploading your résumé or choosing a target role to compare requirements
+                side-by-side and launch focused interview practice.
+              </p>
 
-              {!isAuthenticated && (
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => openAuthModal('login')}
-                  className="inline-flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-transparent px-4 py-2.5 text-sm font-medium text-[var(--cl-text-soft)] transition hover:border-[var(--cl-accent)] hover:text-[var(--cl-text)]"
+                  onClick={() => handleNavigate('Resume')}
+                  className="cv6-btn cv6-btn--dark px-6 py-3.5 text-sm"
                 >
-                  <LogIn className="h-4 w-4 text-[var(--cl-accent)]" aria-hidden="true" />
-                  <span>Sign in</span>
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  <span>Add your résumé</span>
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('Jobs')}
+                  className="cv6-btn cv6-btn--light px-6 py-3.5 text-sm"
+                >
+                  <Briefcase className="h-4 w-4" aria-hidden="true" />
+                  <span>Choose a target role</span>
+                </button>
+
+                {!isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('login')}
+                    className="cv6-btn cv6-btn--light px-5 py-3.5 text-sm"
+                  >
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
+                    <span>Sign in</span>
+                  </button>
+                )}
+              </div>
+            </motion.div>
+
+            <div className="lg:col-span-6">
+              <ChakraHeroStage />
             </div>
           </section>
 
-          <section className="grid gap-3 sm:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => handleNavigate('Resume')}
-              className="flex flex-col items-start rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-4 text-left transition hover:border-[var(--cl-accent)]"
-            >
-              <span className="text-xs font-semibold text-[var(--cl-accent)]">1. Résumé</span>
-              <span className="mt-1 text-sm font-semibold text-[var(--cl-text)]">
-                Extract & verify skills
-              </span>
-              <span className="mt-0.5 text-xs text-[var(--cl-muted)]">
-                Review each detected fact before matching roles.
-              </span>
-            </button>
+          {/* Chakra V6 Tall Obsidian Role Cards with Spinning Contours & Hover-Reveal CTAs */}
+          <section className="space-y-6">
+            <div className="text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--cl-muted)]">
+                Three-Stage Pipeline
+              </p>
+              <h2 className="font-display mt-2 text-3xl text-[var(--cl-text)] sm:text-4xl">
+                Choose where to begin
+              </h2>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => handleNavigate('Jobs')}
-              className="flex flex-col items-start rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-4 text-left transition hover:border-[var(--cl-accent)]"
-            >
-              <span className="text-xs font-semibold text-[var(--cl-accent)]">2. Roles</span>
-              <span className="mt-1 text-sm font-semibold text-[var(--cl-text)]">
-                Compare requirements
-              </span>
-              <span className="mt-0.5 text-xs text-[var(--cl-muted)]">
-                Inspect supporting quotes alongside role criteria.
-              </span>
-            </button>
+            <div className="grid gap-5 sm:grid-cols-3">
+              {WORKFLOW_CARDS.map((card, idx) => (
+                <motion.button
+                  key={card.section}
+                  type="button"
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.55,
+                    delay: 0.08 * idx,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  onClick={() => handleNavigate(card.section)}
+                  className="cv6-spotlight-card cv6-spotlight-card--interactive cv6-role-card flex flex-col items-center justify-end p-6 text-center"
+                >
+                  <img
+                    src="/assets/chakra/contours.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className="cv6-contour-spin -top-24 left-1/2 h-[380px] w-[380px] -translate-x-1/2"
+                  />
 
-            <button
-              type="button"
-              onClick={() => handleNavigate('Interviews')}
-              className="flex flex-col items-start rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-4 text-left transition hover:border-[var(--cl-accent)]"
-            >
-              <span className="text-xs font-semibold text-[var(--cl-accent)]">3. Practice</span>
-              <span className="mt-1 text-sm font-semibold text-[var(--cl-text)]">
-                Mock interview & review
-              </span>
-              <span className="mt-0.5 text-xs text-[var(--cl-muted)]">
-                Answer by typing or speaking and inspect scorecard evidence.
-              </span>
-            </button>
+                  <span className="absolute top-5 left-5 rounded-full border border-[#8AE9FF]/30 bg-[#8AE9FF]/10 px-3 py-1 text-[11px] font-semibold text-[#8AE9FF]">
+                    {card.step}
+                  </span>
+
+                  <div className="cv6-role-content flex flex-col items-center">
+                    <span className="font-display text-xl text-white">
+                      {card.title}
+                    </span>
+                    <span className="mt-2 max-w-[240px] text-xs leading-relaxed text-white/65">
+                      {card.blurb}
+                    </span>
+                  </div>
+
+                  <span className="cv6-role-cta cv6-btn cv6-btn--ghost-dark pointer-events-none absolute bottom-5 px-4 py-1.5 text-xs">
+                    {card.cta} →
+                  </span>
+                </motion.button>
+              ))}
+            </div>
           </section>
         </>
       )}
 
-      {/* Quiet audience preference selector moved out of top hero */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] px-4 py-3">
+      {/* Interactive Chakra V6 Split Feature Stepper */}
+      <ChakraFeatureStepper onNavigate={handleNavigate} />
+
+      {/* Quiet audience preference selector */}
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] px-6 py-5 shadow-xs">
         <div>
-          <p className="text-xs font-medium text-[var(--cl-text)]">
+          <p className="text-sm font-semibold text-[var(--cl-text)]">
             Track focus preference
           </p>
           <p className="text-xs text-[var(--cl-muted)]">
@@ -381,16 +456,16 @@ export default function Dashboard({ onNavigate }) {
         <div
           role="group"
           aria-label="Track focus preference"
-          className="inline-flex rounded-[var(--radius-sm)] border border-[var(--cl-border)] bg-[var(--cl-surface)] p-1"
+          className="inline-flex rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-1"
         >
           <button
             type="button"
             onClick={() => setAudiencePreference('student')}
             aria-pressed={audiencePreference === 'student'}
             className={[
-              'rounded px-3 py-1 text-xs font-medium transition',
+              'rounded-full px-4 py-1.5 text-xs font-medium transition',
               audiencePreference === 'student'
-                ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)]'
+                ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] shadow-xs'
                 : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]',
             ].join(' ')}
           >
@@ -401,9 +476,9 @@ export default function Dashboard({ onNavigate }) {
             onClick={() => setAudiencePreference('professional')}
             aria-pressed={audiencePreference === 'professional'}
             className={[
-              'rounded px-3 py-1 text-xs font-medium transition',
+              'rounded-full px-4 py-1.5 text-xs font-medium transition',
               audiencePreference === 'professional'
-                ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)]'
+                ? 'bg-[var(--cl-accent)] text-[var(--cl-accent-contrast)] shadow-xs'
                 : 'text-[var(--cl-muted)] hover:text-[var(--cl-text)]',
             ].join(' ')}
           >
