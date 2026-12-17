@@ -47,6 +47,7 @@ def rank_jobs_for_resume(
     resume_id: int,
     session: Session,
     limit: int = 10,
+    candidates=None,
 ) -> JobRankingResponse:
     """Calculate and rank hybrid matches for all available jobs."""
     if limit <= 0:
@@ -59,7 +60,7 @@ def rank_jobs_for_resume(
             "No persisted resume analysis was found."
         )
 
-    jobs = _get_all_jobs(session)
+    jobs = _get_all_jobs(session) if candidates is None else candidates
     hybrid_matches: list[HybridMatchResult] = []
 
     for job in jobs:

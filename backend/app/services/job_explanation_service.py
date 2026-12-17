@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+from app.services.llm.observability import generation_context, new_correlation_id
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -14,7 +16,7 @@ from app.services.job_explanation_generator import JobExplanationGenerator
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.ollama_generator import (
     OllamaGenerationProvider,
-    get_ollama_generation_provider,
+
 )
 from app.services.match_explaination_service import explain_match
 
@@ -68,7 +70,7 @@ def build_job_explanation_prompt(
             "excerpt": item.excerpt,
             "strength": item.strength,
         }
-        for item in evidence
+        for item in sorted(evidence, key=lambda e: e.source_type not in ("experience", "project"))[:6]
     ]
 
     context = {
@@ -329,18 +331,23 @@ def generate_job_explanation(
             "The requested job was not found."
         )
 
-    generator = JobExplanationGenerator(
-        provider=provider or get_ollama_generation_provider(task="fast"),
-    )
-
+    origin = "ai"
     try:
-        raw_why_it_fits = generator.generate(
-            explanation=deterministic,
-            job_title=job.title,
-            company=job.company,
-        )
+        if provider is None:
+            provider = OllamaGenerationProvider(
+                model=os.getenv("JOB_FIT_MODEL", "llama3.2:3b"), timeout_seconds=15
+            )
+            provider.max_tokens = 128
+        with generation_context(operation="job_fit", correlation_id=new_correlation_id(),
+                                attempt=1, provider=provider):
+            raw_why_it_fits = JobExplanationGenerator(provider=provider).generate(
+                explanation=deterministic, job_title=job.title, company=job.company,
+            )
+        if not raw_why_it_fits.strip():
+            raise ValueError("Empty job fit summary")
         why_it_fits = _sanitize_why_it_fits(raw_why_it_fits)
     except Exception as error:
+        origin = "evidence"
         _LOGGER.warning(
             "LLM generation failed or provider unavailable for job explanation "
             "(resume_id=%s, job_id=%s): %s. Falling back to deterministic explanation.",
@@ -365,6 +372,7 @@ def generate_job_explanation(
     )
 
     return JobExplanationResult(
+        origin=origin,
         resume_id=deterministic.resume_id,
         job_id=deterministic.job_id,
         hybrid_score=deterministic.hybrid_score,

@@ -10,7 +10,41 @@ from app.services.job_service import (
     JobService,
 )
 
+from app.core.security import get_current_user, require_owned_resume
+from app.services.job_ingestion.discovery import Search, discover, infer, profile
+from app.services.job_ingestion.plan import plan
+
 router = APIRouter()
+
+
+@router.post("/jobs/discover/resumes/{resume_id}")
+def live_jobs(resume_id: int, search: Search, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    require_owned_resume(resume_id, user, db)
+    try:
+        return discover(db, resume_id, search)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/jobs/roles/resumes/{resume_id}")
+def suggest_roles(resume_id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    require_owned_resume(resume_id, user, db)
+    try:
+        return infer(profile(db, resume_id))
+    except Exception as exc:
+        raise HTTPException(503, "Could not infer roles. Enter your own keywords.") from exc
+
+
+@router.post("/jobs/{job_id}/plan/resumes/{resume_id}")
+def job_plan(job_id: int, resume_id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    require_owned_resume(resume_id, user, db)
+    try:
+        return plan(db, user.id, resume_id, job_id, save=True)
+    except JobNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
 
 
 @router.post(

@@ -15,6 +15,8 @@ from app.services.job_explanation_service import (
     generate_job_explanation,
 )
 from app.services.match_explaination_service import explain_match
+from app.services.skill_proof_service import skill_proof
+from app.services.llm.ollama_generator import OllamaProviderError
 
 
 router = APIRouter()
@@ -100,3 +102,15 @@ def get_ai_job_explanation(
             status_code=503,
             detail="The AI explanation service is currently unavailable.",
         ) from error
+
+
+@router.get("/matching/resumes/{resume_id}/jobs/{job_id}/skill-proof")
+def get_skill_proof(resume_id: int, job_id: int, db: Session = Depends(get_db),
+                    current_user: User = Depends(get_current_user)) -> dict[str, str]:
+    require_owned_resume(resume_id, current_user, db)
+    try:
+        return skill_proof(db, resume_id, job_id)
+    except (ResumeAnalysisNotFoundError, JobNotFoundError) as error:
+        raise HTTPException(404, str(error)) from error
+    except (OllamaProviderError, ValueError) as error:
+        raise HTTPException(503, "Skill summaries are temporarily unavailable.") from error

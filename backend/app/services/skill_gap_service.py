@@ -30,12 +30,7 @@ def get_skill_gap(
     job_id: int,
     session: Session,
 ) -> SkillGapResponse:
-    """
-    Build a skill-gap response from the authoritative match explanation.
-
-    Partial classification is intentionally empty because the current
-    matching system does not provide reliable related-skill relationships.
-    """
+    """Keep related evidence separate from direct matches."""
     explanation = explain_match(
         resume_id=resume_id,
         job_id=job_id,
@@ -67,7 +62,13 @@ def get_skill_gap(
 
     missing: list[SkillGapItem] = []
 
+    partial: list[SkillGapItem] = []
+    related = related_evidence(session, resume_id, explanation.missing_required_skills)
     for skill in explanation.missing_required_skills:
+        if skill in related:
+            partial.append(SkillGapItem(skill=skill, status="partial", priority="medium",
+                evidence=[related[skill]], reason="Related evidence only. Verify this skill against the quoted work."))
+            continue
         missing.append(
             SkillGapItem(
                 skill=skill,
@@ -80,8 +81,6 @@ def get_skill_gap(
                 priority="high",
             )
         )
-
-    partial: list[SkillGapItem] = []
 
     return SkillGapResponse(
         resume_id=explanation.resume_id,
@@ -98,3 +97,33 @@ def get_skill_gap(
         partial=partial,
         missing=missing,
     )
+
+def related_evidence(db, resume_id, skills):
+    from app.repositories.resume_analysis_repository import ResumeAnalysisRepository
+    from app.models.resume import StructuredResume
+    from app.services.match_explaination_service import _resume_evidence_sections
+    from app.services.semantic_matching_service import _cosine_similarity
+    from app.services.embedding_service import embed_text
+
+    if not skills or not isinstance(db, Session):
+        return {}
+    analysis = ResumeAnalysisRepository(db).get_by_resume_id(resume_id)
+    if not analysis:
+        return {}
+    sections = _resume_evidence_sections(StructuredResume.model_validate(analysis.structured_resume))
+    samples = [(kind, title, line[:320]) for kind, title, text in sections
+               if kind in ("experience", "project") for line in text.splitlines() if line.strip()][:20]
+    result = {}
+    for skill in skills:
+        best = 0.60
+        for kind, title, text in samples:
+            similarity = _cosine_similarity(embed_text(skill), embed_text(text))
+            if skill.casefold() == "sql" and any(dbms in text.lower() for dbms in ("postgresql", "mysql")):
+                similarity = max(similarity, 0.75)
+            if skill.casefold() == "data wrangling" and "etl" in text.lower() and "pandas" in text.lower():
+                similarity = max(similarity, 0.75)
+            if similarity > best:
+                best = similarity
+                result[skill] = MatchEvidence(skill=skill, source_type=kind, source_title=title,
+                                              excerpt=text, strength="supporting")
+    return result

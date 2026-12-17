@@ -24,6 +24,12 @@ class JobService:
         self.repository = JobRepository(session)
         self.duplicate_detector = JobDuplicateDetector(self.repository)
 
+    def ingest(self, listing, now):
+        duplicate = self.duplicate_detector.find_duplicate(normalize_job_data(listing))
+        if duplicate and (duplicate.job.source, duplicate.job.source_job_id) != (listing.source, listing.source_job_id):
+            return duplicate.job.id
+        return self.repository.live_upsert(listing, now)
+
     def create_job(self, job_data: JobCreate) -> Job:
         """Normalize, check, and persist a job posting."""
         if not job_data.title.strip():
@@ -55,6 +61,7 @@ class JobService:
             source=normalized_data.source,
             source_job_id=normalized_data.source_job_id,
             source_url=normalized_data.source_url,
+            **job_data.model_dump(include={"salary_text", "posted_at", "work_mode", "is_active", "search_query_tag"}),
         )
 
     def get_job(self, job_id: int) -> Job:
