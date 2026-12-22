@@ -1629,7 +1629,7 @@ export default function RoadmapWorkspace({ onPracticeRetry, initialJobId } = {})
                     </div>
                   ) : (
                     <div className="space-y-3" data-testid="roadmap-items">
-                      {filteredAndSortedRoadmapItems.map((item) => {
+                      {filteredAndSortedRoadmapItems.map((item, index) => {
                         const resourceCacheKey = getResourceCacheKey(
                           activeUserId,
                           item.skill,
@@ -1637,24 +1637,28 @@ export default function RoadmapWorkspace({ onPracticeRetry, initialJobId } = {})
                         const resourceState = resourceStates[resourceCacheKey] || {}
 
                         return (
-                          <RoadmapItem
+                          <div
                             key={item.id}
-                            item={item}
-                            resourceKey={String(item.id)}
-                            isUpdating={Boolean(updatingItems[item.id])}
-                            updateError={progressErrors[item.id] || ''}
-                            onProgressChange={handleProgressChange}
-                            resourceData={resourceCache[resourceCacheKey] || null}
-                            resourceLoading={Boolean(resourceState.loading)}
-                            resourceError={resourceState.error || ''}
-                            isResourcesExpanded={Boolean(
-                              expandedResources[String(item.id)],
-                            )}
-                            onToggleResources={() =>
-                              handleToggleResources(item, String(item.id))
-                            }
-                            onRetryResources={() => handleRetryResources(item.skill)}
-                          />
+                            className={index >= 4 ? 'cv6-deferred-card' : undefined}
+                          >
+                            <RoadmapItem
+                              item={item}
+                              resourceKey={String(item.id)}
+                              isUpdating={Boolean(updatingItems[item.id])}
+                              updateError={progressErrors[item.id] || ''}
+                              onProgressChange={handleProgressChange}
+                              resourceData={resourceCache[resourceCacheKey] || null}
+                              resourceLoading={Boolean(resourceState.loading)}
+                              resourceError={resourceState.error || ''}
+                              isResourcesExpanded={Boolean(
+                                expandedResources[String(item.id)],
+                              )}
+                              onToggleResources={() =>
+                                handleToggleResources(item, String(item.id))
+                              }
+                              onRetryResources={() => handleRetryResources(item.skill)}
+                            />
+                          </div>
                         )
                       })}
                     </div>

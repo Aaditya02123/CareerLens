@@ -98,12 +98,17 @@ function Topbar({
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const scrolledRef = useRef(false)
   const menuRef = useRef(null)
   const moreRef = useRef(null)
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 12)
+      const next = window.scrollY > 12
+      if (next !== scrolledRef.current) {
+        scrolledRef.current = next
+        setScrolled(next)
+      }
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -140,10 +145,10 @@ function Topbar({
     <>
       <header
         className={[
-          'sticky top-0 z-40 w-full transition-all duration-300',
+          'sticky top-0 z-40 w-full py-3.5 transition-[background-color,border-color,box-shadow] duration-200',
           scrolled
-            ? 'border-b border-[var(--cl-border)] bg-[var(--cl-bg)]/90 py-3 shadow-[0_6px_24px_-16px_rgba(0,0,0,0.14)] backdrop-blur-xl'
-            : 'border-b border-transparent bg-[var(--cl-bg)] py-5',
+            ? 'border-b border-[var(--cl-border)] bg-[var(--cl-bg)]/95 shadow-[0_6px_24px_-16px_rgba(0,0,0,0.14)] backdrop-blur-xs'
+            : 'border-b border-transparent bg-[var(--cl-bg)]',
         ].join(' ')}
       >
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -162,7 +167,7 @@ function Topbar({
             </span>
           </button>
 
-          {/* Center: Chakra V6 Horizontal Navigation Links */}
+          {/* Center: Horizontal Navigation Links */}
           <nav
             aria-label="CareerLens sections"
             className="hidden items-center gap-7 lg:flex"
@@ -302,7 +307,7 @@ function Topbar({
       <nav
         ref={moreRef}
         aria-label="Mobile sections"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--cl-border)] bg-[var(--cl-bg)]/95 px-3 py-2 backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--cl-border)] bg-[var(--cl-bg)]/95 px-3 py-2 backdrop-blur-xs lg:hidden"
       >
         {moreOpen && (
           <div className="mx-auto mb-2 max-w-md rounded-2xl border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-2.5 shadow-[var(--shadow-soft)]">

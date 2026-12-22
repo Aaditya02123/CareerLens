@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import AuthModal from '../auth/AuthModal'
-import ChakraFooter from '../chakra/ChakraFooter'
+import EditorialFooter from '../editorial/EditorialFooter'
 import Topbar from './Topbar'
 
 function AppShell({
@@ -17,9 +17,9 @@ function AppShell({
   const isOverview = activeSection === 'Overview'
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[var(--cl-text)] transition-colors duration-200">
-      {/* Main Editorial Surface with Chakra V6 Curved Bottom Overlap */}
-      <div className="relative z-10 flex min-h-screen flex-col rounded-b-[32px] bg-[var(--cl-bg)] shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)] sm:rounded-b-[44px]">
+    <div className="min-h-screen bg-[#0B0B0B] text-[var(--cl-text)]">
+      {/* Main Editorial Surface with Curved Bottom Overlap */}
+      <div className="relative z-10 flex min-h-screen flex-col rounded-b-[32px] border-b border-white/10 bg-[var(--cl-bg)] sm:rounded-b-[44px]">
         <Topbar
           activeSection={activeSection}
           backendStatus={backendStatus}
@@ -64,7 +64,7 @@ function AppShell({
         </main>
       </div>
 
-      {activeSection !== 'Interviews' && <ChakraFooter onNavigate={onNavigate} />}
+      {activeSection !== 'Interviews' && <EditorialFooter onNavigate={onNavigate} />}
       <AuthModal />
     </div>
   )

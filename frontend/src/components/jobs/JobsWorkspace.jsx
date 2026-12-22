@@ -434,14 +434,18 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
             </div>
           ) : recommendedJobs.length > 0 ? (
             <div className="space-y-3">
-              {recommendedJobs.map(({ job, recommendation }) => (
-                <JobCard
+              {recommendedJobs.map(({ job, recommendation }, index) => (
+                <div
                   key={job.id}
-                  job={job}
-                  recommendation={recommendation}
-                  resumeFilename={resume?.original_filename || ''}
-                  onSelect={handleSelectJob}
-                />
+                  className={index >= 4 ? 'cv6-deferred-card' : undefined}
+                >
+                  <JobCard
+                    job={job}
+                    recommendation={recommendation}
+                    resumeFilename={resume?.original_filename || ''}
+                    onSelect={handleSelectJob}
+                  />
+                </div>
               ))}
             </div>
           ) : (
@@ -481,14 +485,18 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredJobs.map((job) => (
-                <JobCard
+              {filteredJobs.map((job, index) => (
+                <div
                   key={`discovery-${job.id}`}
-                  job={job}
-                  recommendation={recommendationByJobId.get(job.id)}
-                  resumeFilename={resume?.original_filename || ''}
-                  onSelect={handleSelectJob}
-                />
+                  className={index >= 4 ? 'cv6-deferred-card' : undefined}
+                >
+                  <JobCard
+                    job={job}
+                    recommendation={recommendationByJobId.get(job.id)}
+                    resumeFilename={resume?.original_filename || ''}
+                    onSelect={handleSelectJob}
+                  />
+                </div>
               ))}
             </div>
           )}

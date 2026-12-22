@@ -316,7 +316,7 @@ export default function JobIntelligenceModel({
         aria-labelledby={dialogTitleId}
         className="cl-scrollbar relative ml-auto flex h-full w-full flex-col overflow-y-auto border-l border-[var(--cl-border)] bg-[var(--cl-bg-elevated)] shadow-2xl lg:w-[94vw] lg:max-w-[1280px]"
       >
-        <header className="sticky top-0 z-10 border-b border-[var(--cl-border)] bg-[var(--cl-bg-elevated)]/95 px-5 py-3 backdrop-blur-xl sm:px-7">
+        <header className="sticky top-0 z-10 border-b border-[var(--cl-border)] bg-[var(--cl-bg-elevated)]/95 px-5 py-3 backdrop-blur-xs sm:px-7">
           <div className="flex items-start justify-between gap-5">
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--cl-accent)]">
