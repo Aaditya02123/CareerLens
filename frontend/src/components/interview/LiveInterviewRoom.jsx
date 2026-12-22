@@ -798,7 +798,7 @@ export default function LiveInterviewRoom({
       setSubmissionFeedback({
         questionNumber: currentQuestion.question_order || activeQuestionIndex + 1,
         message: injectedFollowUp
-          ? 'Answer accepted — Chakra AI is escalating with a targeted follow-up!'
+          ? 'Answer accepted — CareerLens AI is escalating with a targeted follow-up!'
           : 'Response saved. Evaluation is in progress.',
       })
 
