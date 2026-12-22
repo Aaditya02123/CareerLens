@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" fill="none">
+  <g stroke="#FFFFFF" stroke-linecap="round">
+    <circle cx="500" cy="500" r="456" stroke-width="2" stroke-opacity="0.72" stroke-dasharray="180 34 64 26 240 42" />
+    <circle cx="500" cy="500" r="408" stroke-width="1.5" stroke-opacity="0.46" stroke-dasharray="12 18" />
+    <circle cx="500" cy="500" r="356" stroke-width="2" stroke-opacity="0.65" stroke-dasharray="280 56 140 44" />
+    <circle cx="500" cy="500" r="296" stroke-width="1.5" stroke-opacity="0.48" stroke-dasharray="90 24 18 24" />
+    <circle cx="500" cy="500" r="232" stroke-width="2" stroke-opacity="0.78" stroke-dasharray="210 48 110 36" />
+    <circle cx="500" cy="500" r="168" stroke-width="1.5" stroke-opacity="0.52" stroke-dasharray="8 14" />
+    <circle cx="500" cy="500" r="108" stroke-width="2" stroke-opacity="0.7" />
+    <ellipse cx="500" cy="500" rx="432" ry="392" transform="rotate(24 500 500)" stroke-width="1.4" stroke-opacity="0.34" />
+    <ellipse cx="500" cy="500" rx="330" ry="285" transform="rotate(-32 500 500)" stroke-width="1.4" stroke-opacity="0.38" />
+  </g>
+  <g fill="#FFFFFF" fill-opacity="0.85">
+    <circle cx="500" cy="44" r="4" />
+    <circle cx="856" cy="500" r="3.5" />
+    <circle cx="268" cy="500" r="3" />
+    <circle cx="500" cy="732" r="3.5" />
+  </g>
+</svg>

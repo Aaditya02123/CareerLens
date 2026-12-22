@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { Mic, Radio, ShieldCheck, Sparkles } from 'lucide-react'
-import ChakraWaveBars from './ChakraWaveBars'
+import WaveBars from './WaveBars'
 
 const DIALOGUE_SCENES = [
   {
@@ -24,7 +24,7 @@ const DIALOGUE_SCENES = [
   },
 ]
 
-export default function ChakraHeroStage() {
+export default function HeroStage() {
   const [sceneIndex, setSceneIndex] = useState(0)
   const [typedLength, setTypedLength] = useState(0)
 
@@ -63,21 +63,23 @@ export default function ChakraHeroStage() {
       className="relative mx-auto w-full max-w-[540px] py-4 select-none"
       aria-hidden="true"
     >
-      {/* Back Layer: Pale Cyan Contour Field (Exact Chakra V6 hero__role aesthetic) */}
+      {/* Back Layer: Cyan Atmospheric Field */}
       <div className="cv6-cyan-field relative h-[240px] w-[82%] ml-auto rounded-2xl shadow-sm">
         <img
-          src="/assets/chakra/contours.svg"
+          src="/assets/careerlens/orbital-rings.svg"
           alt=""
+          decoding="async"
           className="cv6-contour-spin -top-24 -right-24 h-[420px] w-[420px] opacity-40"
         />
         <img
-          src="/assets/chakra/role-rings.svg"
+          src="/assets/careerlens/aurora-waves.svg"
           alt=""
+          decoding="async"
           className="pointer-events-none absolute -bottom-10 -left-10 w-[340px] opacity-65"
         />
       </div>
 
-      {/* Mid Layer: Obsidian VoicePanel Console (#070707 / #060606) */}
+      {/* Mid Layer: Dark Voice Console (#070707 / #060606) */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -114,12 +116,12 @@ export default function ChakraHeroStage() {
             </p>
           </div>
           <div className="flex h-12 w-24 items-center justify-center rounded-xl border border-white/10 bg-[#141419]">
-            <ChakraWaveBars bars={7} color="#8AE9FF" />
+            <WaveBars bars={7} color="#8AE9FF" />
           </div>
         </div>
       </motion.div>
 
-      {/* Front Layer: Floating White Dialogue & Typewriter Card (Exact Chakra V6 .cv6-chat) */}
+      {/* Front Layer: Floating Dialogue & Typewriter Card */}
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}

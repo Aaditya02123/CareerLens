@@ -13,9 +13,9 @@ import { useAuth } from '../../context/AuthContext'
 import { fetchResumeInterviewSessions } from '../../services/api/interviewEvaluation'
 import { fetchJobs, fetchRankedJobs } from '../../services/api/jobs'
 import { fetchUserResumes } from '../../services/api/resumes'
-import ChakraFeatureStepper from '../chakra/ChakraFeatureStepper'
-import ChakraHeroStage from '../chakra/ChakraHeroStage'
-import ChakraWaveBars from '../chakra/ChakraWaveBars'
+import FeatureStepper from '../editorial/FeatureStepper'
+import HeroStage from '../editorial/HeroStage'
+import WaveBars from '../editorial/WaveBars'
 
 function formatShortDate(value) {
   if (!value) return 'Recent'
@@ -185,12 +185,13 @@ export default function Dashboard({ onNavigate }) {
     <div className="space-y-14 lg:space-y-20">
       {isReturningUser ? (
         <>
-          {/* Returning-User Chakra V6 Obsidian Spotlight Command Hero */}
+          {/* Returning-User Obsidian Spotlight Command Hero */}
           <section className="cv6-spotlight-card p-7 sm:p-10 lg:p-12">
             <img
-              src="/assets/chakra/contours.svg"
+              src="/assets/careerlens/orbital-rings.svg"
               alt=""
               aria-hidden="true"
+              decoding="async"
               className="cv6-contour-spin -top-36 -right-32 h-[540px] w-[540px]"
             />
 
@@ -201,7 +202,7 @@ export default function Dashboard({ onNavigate }) {
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     Active preparation
                   </span>
-                  <ChakraWaveBars bars={5} color="#8AE9FF" />
+                  <WaveBars bars={5} color="#8AE9FF" />
                 </div>
 
                 <h2 className="font-display text-3xl leading-[1.12] text-white sm:text-5xl">
@@ -325,7 +326,7 @@ export default function Dashboard({ onNavigate }) {
         </>
       ) : (
         <>
-          {/* Chakra V6 Editorial Split Hero + Kinetic Floating Voice/Dialogue Stage */}
+          {/* Editorial Split Hero + Kinetic Floating Voice/Dialogue Stage */}
           <section className="grid items-center gap-10 py-2 lg:grid-cols-12 lg:gap-12 lg:py-8">
             <motion.div
               initial={{ opacity: 0, y: 18 }}
@@ -380,11 +381,11 @@ export default function Dashboard({ onNavigate }) {
             </motion.div>
 
             <div className="lg:col-span-6">
-              <ChakraHeroStage />
+              <HeroStage />
             </div>
           </section>
 
-          {/* Chakra V6 Tall Obsidian Role Cards with Spinning Contours & Hover-Reveal CTAs */}
+          {/* Tall Obsidian Role Cards with Spinning Orbital Rings & Hover-Reveal CTAs */}
           <section className="space-y-6">
             <div className="text-center">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--cl-muted)]">
@@ -395,7 +396,7 @@ export default function Dashboard({ onNavigate }) {
               </h2>
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-3">
               {WORKFLOW_CARDS.map((card, idx) => (
                 <motion.button
                   key={card.section}
@@ -408,20 +409,21 @@ export default function Dashboard({ onNavigate }) {
                     ease: [0.22, 1, 0.36, 1],
                   }}
                   onClick={() => handleNavigate(card.section)}
-                  className="cv6-spotlight-card cv6-spotlight-card--interactive cv6-role-card flex flex-col items-center justify-end p-6 text-center"
+                  className="cv6-spotlight-card cv6-spotlight-card--interactive cv6-role-card flex min-w-0 flex-col items-center gap-4 p-5 text-center"
                 >
                   <img
-                    src="/assets/chakra/contours.svg"
+                    src="/assets/careerlens/orbital-rings.svg"
                     alt=""
                     aria-hidden="true"
+                    decoding="async"
                     className="cv6-contour-spin -top-24 left-1/2 h-[380px] w-[380px] -translate-x-1/2"
                   />
 
-                  <span className="absolute top-5 left-5 rounded-full border border-[#8AE9FF]/30 bg-[#8AE9FF]/10 px-3 py-1 text-[11px] font-semibold text-[#8AE9FF]">
+                  <span className="mb-auto self-start rounded-full border border-[#8AE9FF]/30 bg-[#8AE9FF]/10 px-3 py-1 text-[11px] font-semibold text-[#8AE9FF]">
                     {card.step}
                   </span>
 
-                  <div className="cv6-role-content flex flex-col items-center">
+                  <div className="cv6-role-content flex w-full flex-col items-center [overflow-wrap:anywhere]">
                     <span className="font-display text-xl text-white">
                       {card.title}
                     </span>
@@ -430,7 +432,7 @@ export default function Dashboard({ onNavigate }) {
                     </span>
                   </div>
 
-                  <span className="cv6-role-cta cv6-btn cv6-btn--ghost-dark pointer-events-none absolute bottom-5 px-4 py-1.5 text-xs">
+                  <span className="cv6-role-cta cv6-btn cv6-btn--ghost-dark pointer-events-none px-4 py-1.5 text-xs">
                     {card.cta} →
                   </span>
                 </motion.button>
@@ -440,8 +442,8 @@ export default function Dashboard({ onNavigate }) {
         </>
       )}
 
-      {/* Interactive Chakra V6 Split Feature Stepper */}
-      <ChakraFeatureStepper onNavigate={handleNavigate} />
+      {/* Interactive Split Feature Stepper */}
+      <FeatureStepper onNavigate={handleNavigate} />
 
       {/* Quiet audience preference selector */}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface)] px-6 py-5 shadow-xs">

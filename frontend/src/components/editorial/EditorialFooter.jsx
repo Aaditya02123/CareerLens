@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 
 const FOOTER_LINKS = [
@@ -8,20 +9,62 @@ const FOOTER_LINKS = [
   { label: 'Interview Studio', section: 'Interviews' },
 ]
 
-export default function ChakraFooter({ onNavigate }) {
+export default function EditorialFooter({ onNavigate }) {
+  const footerRef = useRef(null)
+  const [isPaused, setIsPaused] = useState(false)
+
+  useEffect(() => {
+    const node = footerRef.current
+    if (!node) return undefined
+
+    const onVisibilityChange = (event) => {
+      setIsPaused(Boolean(event.skipped))
+    }
+
+    node.addEventListener('contentvisibilityautostatechange', onVisibilityChange)
+
+    let observer = null
+    if (
+      typeof window !== 'undefined' &&
+      'IntersectionObserver' in window &&
+      !('oncontentvisibilityautostatechange' in node)
+    ) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          setIsPaused(!entries[0]?.isIntersecting)
+        },
+        { rootMargin: '200px' },
+      )
+      observer.observe(node)
+    }
+
+    return () => {
+      node.removeEventListener('contentvisibilityautostatechange', onVisibilityChange)
+      observer?.disconnect()
+    }
+  }, [])
+
   return (
-    <footer className="relative overflow-hidden bg-[#0B0B0B] px-6 pt-16 pb-10 text-white sm:px-10 lg:px-16 lg:pt-20">
-      {/* Subtle Spinning Contours & Cyan Glow (Exact Chakra V6 Footer Atmosphere) */}
+    <footer
+      ref={footerRef}
+      className="cv6-deferred-footer relative overflow-hidden bg-[#0B0B0B] px-6 pt-16 pb-10 text-white sm:px-10 lg:px-16 lg:pt-20"
+    >
+      {/* Subtle Spinning Orbital Rings & Cyan Glow */}
       <img
-        src="/assets/chakra/footer-glow.svg"
+        src="/assets/careerlens/footer-glow.svg"
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
         className="pointer-events-none absolute -bottom-24 left-1/2 w-[1100px] max-w-none -translate-x-1/2 opacity-45"
       />
       <img
-        src="/assets/chakra/contours.svg"
+        src="/assets/careerlens/orbital-rings.svg"
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        data-paused={isPaused ? 'true' : undefined}
         className="cv6-contour-spin -bottom-72 left-1/2 h-[780px] w-[780px] -translate-x-1/2 opacity-15"
       />
 

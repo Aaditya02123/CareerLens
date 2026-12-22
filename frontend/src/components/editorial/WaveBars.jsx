@@ -1,7 +1,7 @@
 const DEFAULT_DELAYS = [0, 0.16, 0.32, 0.1, 0.26, 0.42, 0.18]
 const DEFAULT_HEIGHTS = [12, 22, 16, 26, 18, 24, 14]
 
-export default function ChakraWaveBars({
+export default function WaveBars({
   bars = 7,
   color = '#8AE9FF',
   className = '',

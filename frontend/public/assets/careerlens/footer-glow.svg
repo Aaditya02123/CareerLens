@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1400" viewBox="0 0 2200 1400" fill="none" preserveAspectRatio="none">
+  <ellipse cx="1100" cy="720" rx="1040" ry="560" fill="url(#cl-fg-outer)" />
+  <ellipse cx="1100" cy="760" rx="760" ry="400" fill="url(#cl-fg-mid)" />
+  <ellipse cx="1100" cy="790" rx="480" ry="250" fill="url(#cl-fg-inner)" />
+  <defs>
+    <radialGradient id="cl-fg-outer" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1100 720) scale(1040 560)">
+      <stop offset="0" stop-color="#8AE9FF" stop-opacity="0.42" />
+      <stop offset="0.55" stop-color="#9C99FF" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#9C99FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="cl-fg-mid" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1100 760) scale(760 400)">
+      <stop offset="0" stop-color="#9C99FF" stop-opacity="0.46" />
+      <stop offset="0.6" stop-color="#9C99FF" stop-opacity="0.14" />
+      <stop offset="1" stop-color="#9C99FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="cl-fg-inner" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1100 790) scale(480 250)">
+      <stop offset="0" stop-color="#8AE9FF" stop-opacity="0.52" />
+      <stop offset="0.6" stop-color="#8AE9FF" stop-opacity="0.16" />
+      <stop offset="1" stop-color="#8AE9FF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+</svg>

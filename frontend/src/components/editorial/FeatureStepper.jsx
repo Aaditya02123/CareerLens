@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, CheckCircle2, FileSearch, Layers, Mic } from 'lucide-react'
-import ChakraWaveBars from './ChakraWaveBars'
+import WaveBars from './WaveBars'
 
 const STEPS = [
   {
@@ -48,7 +48,7 @@ const STEPS = [
   },
 ]
 
-export default function ChakraFeatureStepper({ onNavigate }) {
+export default function FeatureStepper({ onNavigate }) {
   const [activeIndex, setActiveIndex] = useState(0)
 
   useEffect(() => {
@@ -64,7 +64,7 @@ export default function ChakraFeatureStepper({ onNavigate }) {
   return (
     <section className="overflow-hidden rounded-3xl border border-[var(--cl-border)] bg-[var(--cl-surface)] shadow-[var(--shadow-soft)]">
       <div className="grid lg:grid-cols-12">
-        {/* Left Column: Chakra V6 Step Accordion with Auto-Advancing Progress Line */}
+        {/* Left Column: Step Accordion with Auto-Advancing Progress Line */}
         <div className="flex flex-col justify-between bg-[var(--cl-bg-elevated)] p-6 sm:p-10 lg:col-span-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cl-muted)]">
@@ -104,7 +104,7 @@ export default function ChakraFeatureStepper({ onNavigate }) {
                     </div>
                   </div>
 
-                  {/* Chakra V6 Step Progress Rule */}
+                  {/* Step Progress Rule */}
                   <div className="relative mt-5 h-[2px] w-full overflow-hidden bg-[var(--cl-border)]">
                     {isActive && (
                       <div
@@ -122,9 +122,10 @@ export default function ChakraFeatureStepper({ onNavigate }) {
         {/* Right Column: Glowing Cyan Field with Animated Visual Panel */}
         <div className="cv6-cyan-field relative flex min-h-[380px] items-center justify-center p-6 sm:p-10 lg:col-span-6">
           <img
-            src="/assets/chakra/contours.svg"
+            src="/assets/careerlens/orbital-rings.svg"
             alt=""
             aria-hidden="true"
+            decoding="async"
             className="cv6-contour-spin h-[640px] w-[640px] opacity-35"
           />
 
@@ -135,7 +136,7 @@ export default function ChakraFeatureStepper({ onNavigate }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.98 }}
               transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 w-full max-w-md rounded-2xl border border-black/10 bg-white/95 p-6 text-[#05070F] shadow-[0_20px_50px_-18px_rgba(0,0,0,0.22)] backdrop-blur-md"
+              className="relative z-10 w-full max-w-md rounded-2xl border border-black/10 bg-white/[0.97] p-6 text-[#05070F] shadow-[0_20px_50px_-18px_rgba(0,0,0,0.22)]"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -152,7 +153,7 @@ export default function ChakraFeatureStepper({ onNavigate }) {
 
                 {active.id === 'interviews' && (
                   <div className="rounded-lg bg-[#0B0B0B] px-2.5 py-1.5">
-                    <ChakraWaveBars bars={5} color="#8AE9FF" />
+                    <WaveBars bars={5} color="#8AE9FF" />
                   </div>
                 )}
               </div>
