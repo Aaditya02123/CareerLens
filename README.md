@@ -33,9 +33,11 @@ Open [the app](http://127.0.0.1:5173) and register with a password of at least 1
 
 ## Security and compatibility
 
-Run migrations through `0008_practice_role` before starting the API. Use `POST /auth/register` for account creation. The duplicate `POST /users` route was retired. Set `JOB_PUBLISHER_USER_IDS` to a comma-separated list of trusted existing account IDs if manual catalog publication is required. The empty default denies everyone. External job discovery is a separate provider-backed flow.
+Run migrations through `0009_auth_sessions` before starting the API. Existing accounts need **Resend verification** or password recovery. Older JWTs expire on upgrade. Registration requires email confirmation before login. In development without SMTP, open the latest message in `backend/storage/mail` in an email reader. Use the link within 15 minutes. Keep the same hostname for the API and SPA. See [account setup and production mail](docs/authentication.md).
 
-For GitHub OAuth, register the exact frontend callback (for example `http://127.0.0.1:5173/github-callback.html`) and set `GITHUB_REDIRECT_URI`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on the server. Open the app at that same origin. In Interviews select a resume and choose **Connect public GitHub profile**. Allow the popup and return to verify the selected repositories. Private repository inspection requires a separate fine-grained read-only token. See [Phase 2 controls and verification](docs/security.md) for deployment limits.
+ Use `POST /auth/register` for account creation. The duplicate `POST /users` route was retired. Set `JOB_PUBLISHER_USER_IDS` to a comma-separated list of trusted existing account IDs if manual catalog publication is required. The empty default denies everyone. External job discovery is a separate provider-backed flow.
+
+For GitHub OAuth, register the exact frontend callback (for example `http://127.0.0.1:5173/github-callback.html`) and set `GITHUB_REDIRECT_URI`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on the server. Open the app at that same origin. In Interviews select a resume and choose **Connect public GitHub profile**. Allow the popup and return to verify the selected repositories. Private repository inspection requires a separate fine-grained read-only token. See [Security controls and verification](docs/security.md) for deployment limits.
 
 Role-only practice uses the resume and entered role without creating a job. Start from a specific job to sync weaknesses to its roadmap.
 

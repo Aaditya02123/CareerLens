@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { API_BASE_URL } from './services/api/config'
 import AppShell from './components/layout/AppShell'
 import AuthPage from './components/auth/AuthPage'
@@ -40,6 +40,7 @@ function readInitialRouteState() {
 }
 
 function AppContent() {
+  const { user, isLoading } = useAuth()
   const initialRoute = useMemo(() => readInitialRouteState(), [])
   const [backendStatus, setBackendStatus] = useState('loading')
   const [activeSection, setActiveSection] = useState(initialRoute.section)
@@ -201,7 +202,7 @@ function AppContent() {
     }
     return {
       title: 'Account',
-      description: 'Sign in or create an account to save your progress.',
+      description: 'Manage sign-in, security and access to your workspace.',
     }
   }, [activeSection])
 
@@ -223,7 +224,11 @@ function AppContent() {
       onNavigate={navigateTo}
     >
       {activeSection === 'Overview' ? (
-        <Dashboard onNavigate={navigateTo} />
+        <Dashboard key={user?.id} onNavigate={navigateTo} />
+      ) : isLoading ? (
+        <p role="status">Checking your session...</p>
+      ) : !user || activeSection === 'Account' ? (
+        <AuthPage />
       ) : activeSection === 'Resume' ? (
         <ResumeWorkspace onNavigateToRoles={() => navigateTo('Jobs')} />
       ) : activeSection === 'Jobs' ? (
@@ -244,11 +249,7 @@ function AppContent() {
           preselectedJobId={selectedJobIdForInterview}
           practiceTopic={practiceTopicForInterview}
         />
-      ) : (
-        <div className="py-4">
-          <AuthPage initialMode="login" />
-        </div>
-      )}
+      ) : null}
     </AppShell>
   )
 }

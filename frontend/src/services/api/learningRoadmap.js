@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -35,7 +36,7 @@ export async function fetchLearningRoadmap(resumeId, jobId) {
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/roadmaps/resumes/${encodeURIComponent(
           resumeId,
         )}/jobs/${encodeURIComponent(jobId)}`,
@@ -43,7 +44,7 @@ export async function fetchLearningRoadmap(resumeId, jobId) {
           headers: authHeaders,
         },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/roadmaps/resumes/${encodeURIComponent(
           resumeId,
         )}/jobs/${encodeURIComponent(jobId)}`,
@@ -66,7 +67,7 @@ export async function fetchRoadmapSchedule(resumeId, jobId) {
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/roadmaps/resumes/${encodeURIComponent(
           resumeId,
         )}/jobs/${encodeURIComponent(jobId)}/schedule`,
@@ -74,7 +75,7 @@ export async function fetchRoadmapSchedule(resumeId, jobId) {
           headers: authHeaders,
         },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/roadmaps/resumes/${encodeURIComponent(
           resumeId,
         )}/jobs/${encodeURIComponent(jobId)}/schedule`,
@@ -103,7 +104,7 @@ export async function updateLearningRoadmapProgress(
   }
 
   const authHeaders = getAuthHeaders()
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/roadmaps/items/${encodeURIComponent(
       itemId,
     )}/progress`,
@@ -143,10 +144,10 @@ export async function fetchLearningResources(skill, userId = null) {
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
-    ? await fetch(`${API_BASE_URL}${resourcePath}`, {
+    ? await apiFetch(`${API_BASE_URL}${resourcePath}`, {
         headers: authHeaders,
       })
-    : await fetch(`${API_BASE_URL}${resourcePath}`)
+    : await apiFetch(`${API_BASE_URL}${resourcePath}`)
 
   return readJsonResponse(
     response,

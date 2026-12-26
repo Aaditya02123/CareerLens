@@ -411,3 +411,7 @@ Mixed interviews reserve one slot per five for project evidence when available. 
 ## 2026-12-18 — Source grounding for interview assessment
 
 Use the existing official documentation catalog and bounded background retrieval for all interview skills. Select passages locally without sending candidate data to publishers. Keep project excerpts scoped to the original repository, including for follow-ups. Build the example before showing the model the candidate response. Use the same grading scale for all technologies and preserve the existing scorecard API.
+
+## 2026-12-26 - Revocable JWT sessions and verified email
+
+Keep signed access JWTs for the existing API. Bind them to a server-side session and require a verified active account. Store the access token in memory and rotate a random HttpOnly refresh cookie under row locks. This adds a database lookup per authorized request and allows immediate server revocation. A reused refresh token invalidates that device. Email actions use short-lived single-use digests. Use SMTP with TLS and a development-only local mailbox. See [authentication operations](authentication.md) for the upgrade path and deployment trade-offs.

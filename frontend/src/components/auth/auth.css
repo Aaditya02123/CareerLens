@@ -1,0 +1,38 @@
+.account-panel {
+  background: var(--cl-surface);
+  color: var(--cl-text);
+  border: 1px solid var(--cl-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--shadow-soft);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  font-size: .925rem;
+}
+.account-panel label { display: block; font-weight: 500; }
+.account-panel input {
+  display: block;
+  margin-top: .4rem;
+  padding-inline-start: .9rem;
+  height: 3rem;
+  width: 100%;
+  background: var(--cl-bg);
+  color: var(--cl-text);
+  border: 1px solid var(--cl-border);
+  border-radius: .875rem;
+}
+.account-panel :is(input,button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.account-panel button { cursor: pointer; }
+.account-panel button:disabled { opacity: .55; cursor: wait; }
+.account-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+  border-radius: 999px;
+  min-height: 3rem;
+  background: var(--cl-text);
+  color: var(--cl-bg);
+  padding: .7rem 1.25rem;
+  font-weight: 600;
+}
+.account-action:hover { background: #8de8fa; color: #08131b; }
+.account-link { text-decoration: underline; text-underline-offset: .24em; }

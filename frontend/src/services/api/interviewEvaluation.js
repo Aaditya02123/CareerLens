@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -34,11 +35,11 @@ export async function fetchInterviewExecutionSession(sessionId) {
   const authHeaders = getAuthHeaders()
 
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}`,
         { headers: authHeaders },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}`,
       )
 
@@ -53,11 +54,11 @@ export async function fetchInterviewScorecard(sessionId) {
   const authHeaders = getAuthHeaders()
 
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}/scorecard`,
         { headers: authHeaders },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}/scorecard`,
       )
 
@@ -76,11 +77,11 @@ export async function fetchInterviewAnswerEvaluation(
   const authHeaders = getAuthHeaders()
 
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/evaluation`,
         { headers: authHeaders },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/evaluation`,
       )
 
@@ -100,7 +101,7 @@ export async function evaluateInterviewAnswer(sessionId, answerId) {
     ...(authHeaders ? { headers: authHeaders } : {}),
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
       sessionId,
     )}/answers/${encodeURIComponent(answerId)}/evaluate`,
@@ -138,7 +139,7 @@ export async function quickStartResumeInterview(resumeId, config = {}) {
     }),
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
       resumeId,
     )}/quick-start`,
@@ -157,7 +158,7 @@ export async function fetchResumeInterviewSessions(resumeId) {
   }
   const authHeaders = getAuthHeaders()
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
       resumeId,
     )}/sessions`,

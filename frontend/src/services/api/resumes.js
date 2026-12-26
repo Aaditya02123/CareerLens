@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -30,13 +31,13 @@ export async function fetchUserResumes(
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/users/${activeUserId}/resumes`,
         {
           headers: authHeaders,
         },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/users/${activeUserId}/resumes`,
       )
 
@@ -50,7 +51,7 @@ export async function fetchResumeAnalysis(storedFilename) {
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/resume/${encodeURIComponent(
           storedFilename,
         )}/analysis`,
@@ -58,7 +59,7 @@ export async function fetchResumeAnalysis(storedFilename) {
           headers: authHeaders,
         },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/resume/${encodeURIComponent(
           storedFilename,
         )}/analysis`,
@@ -83,7 +84,7 @@ export async function uploadResume(
   formData.append('file', file)
 
   const authHeaders = getAuthHeaders()
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/resume?user_id=${encodeURIComponent(
       activeUserId,
     )}`,

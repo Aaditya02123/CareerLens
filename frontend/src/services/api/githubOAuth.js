@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -10,7 +11,7 @@ export async function connectGitHub() {
   let timer
   try {
     const redirect = encodeURIComponent(window.location.origin + '/github-callback.html')
-    const response = await fetch(API_BASE_URL + '/github/oauth/authorize-url?redirect_uri=' + redirect, { headers })
+    const response = await apiFetch(API_BASE_URL + '/github/oauth/authorize-url?redirect_uri=' + redirect, { headers })
     if (!response.ok) throw new Error('GitHub sign-in is unavailable for this website.')
     const { authorize_url: url, state } = await response.json()
     const destination = new URL(url)
@@ -30,7 +31,7 @@ export async function connectGitHub() {
       }
       popup.location.replace(destination.href)
     })
-    const result = await fetch(API_BASE_URL + '/github/oauth/callback', {
+    const result = await apiFetch(API_BASE_URL + '/github/oauth/callback', {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ state, code }),
     })
@@ -44,7 +45,7 @@ export async function connectGitHub() {
 }
 
 export async function disconnectGitHub(connection) {
-  const response = await fetch(API_BASE_URL + '/github/oauth/disconnect', {
+  const response = await apiFetch(API_BASE_URL + '/github/oauth/disconnect', {
     method: 'POST',
     headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ connection }),

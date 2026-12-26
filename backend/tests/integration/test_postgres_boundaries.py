@@ -24,6 +24,8 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
     engine = create_engine(url)
     assert engine.dialect.name == "postgresql"
     monkeypatch.setattr(resume_service, "STORAGE_DIRECTORY", tmp_path)
+    mailbox = []
+    monkeypatch.setattr("app.services.email_service.send_action", lambda *args: mailbox.append(args))
     with engine.connect() as conn:
         tx = conn.begin()
         try:
@@ -48,14 +50,18 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
             monkeypatch.setitem(app.dependency_overrides, get_db, isolated_session)
             with TestClient(app) as client:
                 for first in (True, False):
-                    response = client.post("/auth/register", json={
-                        "name": "Owner" if first else "Other",
-                        "email": uuid4().hex + "@example.org", "password": uuid4().hex,
-                    })
-                    assert response.status_code == 201
+                    account = dict(name="Owner" if first else "Other",
+                                   email=uuid4().hex + "@example.org", password=uuid4().hex)
+                    assert client.post("/auth/register", json=account).status_code == 202
+                    assert client.post("/auth/verify-email", json={
+                        "token": mailbox[-1][2], "password": account["password"]}).status_code == 200
+                    response = client.post("/auth/login", json=account)
+                    assert response.status_code == 200
                     client.headers["Authorization"] = "Bearer " + response.json()["access_token"]
                     if first:
+                        owner_session = response.json()["session_id"]
                         uid = response.json()["user"]["id"]
+                        owner_password, owner_token = account["password"], response.json()["access_token"]
                         monkeypatch.setenv("JOB_PUBLISHER_USER_IDS", str(uid))
                         doc = Document()
                         doc.add_paragraph("Technical Skills\nPython, SQL")
@@ -65,6 +71,10 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                         upload = client.post("/resume", files={"file": file})
                         assert upload.status_code == 200
                         filename = upload.json()["stored_filename"]
+                    else:
+                        assert client.delete("/auth/sessions/" + owner_session).status_code == 404
+                        devices = client.get("/auth/sessions").json()
+                        assert [s["id"] for s in devices] == [response.json()["session_id"]]
                     path = f"/resume/{filename}/analysis"
                     assert client.get(path).status_code == (200 if first else 403)
                     assert ("Python" in client.get("/profile").json()["skills"]) == first
@@ -76,7 +86,71 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                     for resource in ["applications", "learning-preferences", "resumes"]:
                         result = client.get(f"/users/{uid}/{resource}")
                         assert result.status_code == (200 if first else 403)
+                other_token = response.json()["access_token"]
+                client.headers["Authorization"] = "Bearer " + owner_token
+                assert client.request("DELETE", "/auth/account", json={"current_password": owner_password}).status_code == 204
+                assert client.get("/auth/me").status_code == 401
+                assert not (tmp_path / filename).exists()
+                assert conn.scalar(text("SELECT count(*) FROM resume_analysis")) == 0
+                assert conn.scalar(text("SELECT count(*) FROM jobs")) == 1
+                client.headers["Authorization"] = "Bearer " + other_token
+                assert client.get("/auth/me").status_code == 200
             assert tx.is_active
         finally:
             tx.rollback()
     engine.dispose()
+
+
+@pytest.mark.integration
+def test_concurrent_refresh_replay_invalidates_winner():
+    """Use two actual database connections so SELECT FOR UPDATE is exercised."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from sqlalchemy.schema import CreateSchema, DropSchema
+    from app.models.auth import LoginSession, RefreshToken
+    from app.models.user import User
+    from app.repositories import auth_repository as repo
+    from app.services.auth_service import AuthError, rotate
+
+    url = os.getenv("TEST_POSTGRES_URL")
+    if not url:
+        pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database.")
+    schema = "test_rotation_" + uuid4().hex
+    engine = create_engine(url, execution_options={"schema_translate_map": {None: schema}})
+    assert engine.dialect.name == "postgresql"
+    now = repo.current_time()
+    cookie = uuid4().hex
+    gate = Barrier(2, timeout=10)
+    with engine.begin() as conn:
+        conn.execute(CreateSchema(schema))
+        for model in (User, LoginSession, RefreshToken):
+            model.__table__.create(conn)
+    try:
+        with Session(engine) as db:
+            db.add(User(id=1, name="Test", email="test@example.org", verified_at=now))
+            db.flush()
+            db.add(LoginSession(id="one", user_id=1, device="Test", created=now,
+                                last_used=now, expires=now + 300))
+            db.flush()
+            db.add(RefreshToken(digest=repo.digest(cookie), session_id="one", spent=False))
+            db.commit()
+
+        def attempt():
+            with Session(engine) as db:
+                db.execute(text("SET LOCAL lock_timeout = '5s'"))
+                gate.wait()
+                try:
+                    rotate(db, cookie)
+                    return 200
+                except AuthError as exc:
+                    return exc.status
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = [pool.submit(attempt) for _ in range(2)]
+            assert sorted(t.result() for t in attempts) == [200, 401]
+        with Session(engine) as db:
+            assert db.get(LoginSession, "one").revoked is not None
+    finally:
+        with engine.begin() as conn:
+            conn.execute(DropSchema(schema, cascade=True))
+        engine.dispose()

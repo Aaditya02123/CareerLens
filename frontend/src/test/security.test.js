@@ -1,3 +1,4 @@
+import { acceptLogin, clearSession } from '../services/api/session'
 import { afterEach, expect, it, vi } from 'vitest'
 import { connectGitHub } from '../services/api/githubOAuth'
 import { fetchUserResumes } from '../services/api/resumes'
@@ -6,6 +7,7 @@ import { fetchLearningPreferences, saveLearningPreferences } from '../services/a
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  clearSession(false)
   localStorage.clear()
 })
 
@@ -36,7 +38,7 @@ it('accepts only matching callback state and exchanges the code with the signed-
     channel.onmessage({ data: { state: 'expected', code: 'correct' } })
   } } }
   vi.spyOn(window, 'open').mockReturnValue(popup)
-  localStorage.setItem('careerlens_auth_token', 'signed')
+  acceptLogin({ access_token: 'signed', session_id: 'one', user: { id: 7 } })
   vi.stubGlobal('fetch', vi.fn()
     .mockResolvedValueOnce({ ok: true, json: async () => ({
       authorize_url: 'https://github.com/login/oauth/authorize', state: 'expected',

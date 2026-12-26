@@ -103,6 +103,15 @@ def resolve(user_id, value):
         return grant[2]
 
 
+def disconnect_all(user_id):
+    """Forget local OAuth credentials after account-wide sign-out."""
+    with _lock:
+        for cache in (_pending, _grants):
+            for key, entry in list(cache.items()):
+                if entry[0] == user_id:
+                    del cache[key]
+
+
 def disconnect(user_id, handle):
     with _lock:
         _prune()

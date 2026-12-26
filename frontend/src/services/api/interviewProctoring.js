@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -30,7 +31,7 @@ export async function recordProctoringEvent(
   if (!sessionId) return null
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
         sessionId
       )}/proctoring-events`,
@@ -60,7 +61,7 @@ export async function fetchProctoringSummary(sessionId) {
     throw new Error('Interview session ID is required.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
       sessionId
     )}/proctoring-summary`,
@@ -85,7 +86,7 @@ export async function fetchModelAnswerComparison(
 
   const query = durationSeconds ? `?duration_seconds=${encodeURIComponent(durationSeconds)}` : ''
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
       sessionId
     )}/answers/${encodeURIComponent(answerId)}/model-answer${query}`,
@@ -105,7 +106,7 @@ export async function syncInterviewGapsToRoadmap(sessionId) {
     throw new Error('Interview session ID is required.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
       sessionId
     )}/sync-roadmap`,
@@ -136,14 +137,14 @@ export async function submitInterviewAnswer(
     body.append('audio', audio.recording, 'answer')
     body.append('question_id', String(questionId))
     body.append('notes', audio.notes)
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(sessionId)}/answers/audio`,
       { method: 'POST', headers: getAuthHeaders(), body }
     )
     return readJsonResponse(response)
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
       sessionId
     )}/answers`,
@@ -167,7 +168,7 @@ export async function submitInterviewAnswer(
 export async function checkNetworkLatency() {
   const start = performance.now()
   try {
-    const response = await fetch(`${API_BASE_URL}/health`, {
+    const response = await apiFetch(`${API_BASE_URL}/health`, {
       method: 'GET',
       cache: 'no-store',
     })
@@ -183,7 +184,7 @@ export async function requestAdaptiveDecision(sessionId, parentQuestionId) {
   if (!sessionId || !parentQuestionId) return null
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
         sessionId
       )}/adaptive-decision`,
@@ -212,7 +213,7 @@ export async function discoverResumeGithubRepos(resumeId, githubUsername = '') {
   const query = githubUsername?.trim()
     ? `?github_username=${encodeURIComponent(githubUsername.trim())}`
     : ''
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
       resumeId
     )}/github/discover${query}`,
@@ -232,7 +233,7 @@ export async function analyzeResumeGithubRepos(
   if (!resumeId) {
     throw new Error('Resume ID is required.')
   }
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
       resumeId
     )}/github/analyze`,

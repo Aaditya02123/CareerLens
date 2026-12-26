@@ -1,15 +1,29 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 74 operations. 45 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 88 operations. 59 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
 
-Only health, registration and login are public in this table. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
+Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
 | Method and path | SPA action or boundary |
 | --- | --- |
 | `GET /health` | Service status |
 | `POST /auth/register` | Register |
 | `POST /auth/login` | Sign in |
-| `GET /auth/me` | Restore account |
+| `POST /auth/refresh` | Rotate browser session |
+| `POST /auth/resend-verification` | Resend verification |
+| `POST /auth/verify-email` | Confirm email |
+| `POST /auth/forgot-password` | Request password reset |
+| `POST /auth/reset-password` | Confirm password reset |
+| `POST /auth/change-password` | Replace password |
+| `POST /auth/deactivate` | Deactivate account |
+| `POST /auth/request-reactivation` | Request reactivation |
+| `POST /auth/reactivate` | Confirm reactivation |
+| `DELETE /auth/account` | Permanently delete account |
+| `POST /auth/logout` | End current session |
+| `POST /auth/logout-all` | End all sessions |
+| `GET /auth/sessions` | List devices |
+| `DELETE /auth/sessions/{login_id}` | Revoke a device |
+| `GET /auth/me` | Recheck active account |
 | `GET /profile` | Current account and latest analyzed resume, API only |
 | `POST /resume` | Upload file |
 | `GET /users/{user_id}/resumes` | Select resume |

@@ -13,18 +13,19 @@ FastAPI   app/main.py -> api -> services -> repositories -> PostgreSQL
                                   +-- private file storage, local ML, provider adapters
 ~~~
 
-The React SPA uses browser history. Selected jobs and retry topics travel through App state. Refresh can lose that context. AuthContext reads the locally cached user and token and requests /auth/me. Logout clears browser state. Theme and audience choices are client preferences. Navigation or a hidden button provides no server authorization.
+The React SPA uses browser history. Selected jobs and retry topics travel through App state. AuthContext subscribes to an in-memory session. The API client coordinates refresh with an HttpOnly cookie. Theme and audience choices remain local preferences. See [authentication](authentication.md) for the full lifecycle.
 
-FastAPI mounts the domain routers with a current-user dependency. Health and the auth router are separate. The me endpoint authenticates individually. `core/security.py` hashes passwords with Argon2 and verifies token expiry, subject and user existence. Defaults are HS256 and 30 minutes. Development uses a random process-local key if the configured key is missing or weak. Restarts invalidate these sessions. Other environments require a strong signing key of at least 32 characters. Configure both variables explicitly outside local use. Default allowed origins are localhost and 127.0.0.1 on port 5173.
+FastAPI protects private operations with a current-user dependency. The auth router delegates to auth_service, auth_repository and email_service. The security module checks JWT signature and expiry, the active device session and account status on every authorized request. Development can use an ephemeral signing key. Configure trusted origins, a stable signing key and HTTPS in deployment.
 
 User ID checks and resource lookups guard private data. Follow execution session to blueprint to resume to owner. Legacy sessions carry a user ID. Validate nested answer and question relationships within the authorized session. Applications check ownership and status transitions. Jobs form a shared catalog. Only configured publisher IDs can create postings manually. Some routers still perform orchestration and database queries directly, including quick start. Keep new behavior in services and queries in repositories.
 
 ## Storage map
 
-PostgreSQL is the operational database. The 26 application tables below exclude alembic_version. Names identify separate persistence boundaries even when screens combine their results.
+PostgreSQL is the operational database. The 30 application tables below exclude alembic_version. Names identify separate persistence boundaries even when screens combine their results.
 
 | Domain | Tables and relationships |
 | --- | --- |
+| Authentication | login_sessions links users to refresh_tokens. email_actions stores one-time link digests. auth_limits holds shared attempt counters. Revision 0009 adds these tables and account timestamps. |
 | Identity and files | users owns resumes and user_learning_preferences. resume_analysis holds extracted data. Uploaded bytes live separately under backend/storage/resumes. |
 | Search and tracking | jobs stores normalized postings. job_search_cache stores query results by ID. applications associates a user with a job and its tracked status. |
 | Study | learning_roadmaps ties a resume to a role and stores phases. learning_roadmap_items stores skill progress. Resource links and effort ranges are source catalogs under app/data. |

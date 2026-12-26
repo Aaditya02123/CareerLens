@@ -1,153 +1,56 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import {
-  clearStoredAuth,
-  fetchCurrentUser,
-  getStoredToken,
-  getStoredUser,
-  loginUser,
-  registerUser,
-  setStoredToken,
-  setStoredUser,
-} from '../services/api/auth'
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { authRequest, loginUser, logout } from '../services/api/auth'
+import { restoreSession, snapshot, subscribe } from '../services/api/session'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => getStoredToken())
-  const [user, setUser] = useState(() => getStoredUser())
-  const [isLoading, setIsLoading] = useState(false)
-  const [authModalOpen, setAuthModalOpen] = useState(false)
+  const session = useSyncExternalStore(subscribe, snapshot)
+  const [isLoading, setLoading] = useState(true)
+  const [authModalOpen, setOpen] = useState(false)
   const [authMode, setAuthMode] = useState('login')
-
-  // Re-verify session on mount if token is present
   useEffect(() => {
-    const existingToken = getStoredToken()
-    if (!existingToken) return
+    try {
+      localStorage.removeItem('careerlens_auth_token')
+      localStorage.removeItem('careerlens_auth_user')
+    } catch { /* Restricted browser storage. */ }
+    let mounted = true
+    restoreSession().catch(() => false).finally(() => { if (mounted) setLoading(false) })
+    return () => { mounted = false }
+  }, [])
 
-    let isMounted = true
-    setIsLoading(true)
-
-    fetchCurrentUser(existingToken)
-      .then((verifiedUser) => {
-        if (isMounted) {
-          setUser(verifiedUser)
-          setStoredUser(verifiedUser)
-        }
-      })
-      .catch(() => {
-        // Token was invalid or expired
-        if (isMounted) {
-          clearStoredAuth()
-          setToken(null)
-          setUser(null)
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false)
-        }
-      })
-
+  useEffect(() => {
+    if (!session) return
+    const check = () => {
+      if (!document.hidden) authRequest('me', null, 'GET', true).catch(() => {})
+    }
+    const timer = setInterval(check, 60000)
+    window.addEventListener('focus', check)
+    window.addEventListener('pageshow', check)
     return () => {
-      isMounted = false
+      clearInterval(timer)
+      window.removeEventListener('focus', check)
+      window.removeEventListener('pageshow', check)
     }
-  }, [])
-
-  const login = useCallback(async (email, password) => {
-    setIsLoading(true)
-    try {
-      const data = await loginUser({ email, password })
-      setStoredToken(data.access_token)
-      setStoredUser(data.user)
-      setToken(data.access_token)
-      setUser(data.user)
-      setAuthModalOpen(false)
-      return data.user
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  const register = useCallback(async (name, email, password) => {
-    setIsLoading(true)
-    try {
-      const data = await registerUser({ name, email, password })
-      setStoredToken(data.access_token)
-      setStoredUser(data.user)
-      setToken(data.access_token)
-      setUser(data.user)
-      setAuthModalOpen(false)
-      return data.user
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  const logout = useCallback(() => {
-    clearStoredAuth()
-    setToken(null)
-    setUser(null)
-  }, [])
+  }, [session])
 
   const openAuthModal = useCallback((mode = 'login') => {
     setAuthMode(mode)
-    setAuthModalOpen(true)
+    setOpen(true)
   }, [])
-
-  const closeAuthModal = useCallback(() => {
-    setAuthModalOpen(false)
+  const closeAuthModal = useCallback(() => setOpen(false), [])
+  const login = useCallback(async (email, password) => {
+    const user = await loginUser({ email, password })
+    setOpen(false)
+    return user
   }, [])
-
-  const value = useMemo(
-    () => ({
-      user,
-      token,
-      isAuthenticated: Boolean(user && token),
-      isLoading,
-      login,
-      register,
-      logout,
-      authModalOpen,
-      authMode,
-      setAuthMode,
-      openAuthModal,
-      closeAuthModal,
-    }),
-    [
-      user,
-      token,
-      isLoading,
-      login,
-      register,
-      logout,
-      authModalOpen,
-      authMode,
-      openAuthModal,
-      closeAuthModal,
-    ],
-  )
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{
+    user: session?.user, isAuthenticated: Boolean(session), isLoading,
+    login, logout, authMode, setAuthMode, authModalOpen, openAuthModal, closeAuthModal,
+  }}>{children}</AuthContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    return {
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      isLoading: false,
-      login: async () => {},
-      register: async () => {},
-      logout: () => {},
-      authModalOpen: false,
-      authMode: 'login',
-      setAuthMode: () => {},
-      openAuthModal: () => {},
-      closeAuthModal: () => {},
-    }
-  }
-  return context
+  return useContext(AuthContext) ?? { user: null, isAuthenticated: false, isLoading: false }
 }

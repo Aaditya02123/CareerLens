@@ -1,3 +1,4 @@
+import { clearSession } from '../services/api/session'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +15,7 @@ describe('Dashboard (Overview Page)', () => {
   })
 
   afterEach(() => {
+    clearSession(false)
     cleanup()
   })
 
@@ -52,7 +54,7 @@ describe('Dashboard (Overview Page)', () => {
       vi.fn(() =>
         Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ id: 7, name: 'Aaditya', email: 'aaditya@example.com' }),
+          json: () => Promise.resolve({ session_id: 'one', access_token: 'new', user: { id: 7, name: 'Aaditya', email: 'aaditya@example.com' } }),
         }),
       ),
     )

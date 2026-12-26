@@ -19,9 +19,11 @@ def owned_client(monkeypatch):
     from app.main import app
     from app.models.user import User
 
-    owner = User(id=3, name="Test owner", email="owner@example.test")
+    owner = User(id=3, verified_at=1, name="Test owner", email="owner@example.test")
 
     def lookup(model, key):
+        if model.__tablename__ == "login_sessions":
+            return SimpleNamespace(user_id=3, expires=2_100_000_000, last_used=2_000_000_000, revoked=None)
         if model is User:
             return owner if key == owner.id else None
         return SimpleNamespace(id=key, user_id=owner.id, blueprint_id=1, resume_id=1, roadmap_id=1)
@@ -29,5 +31,5 @@ def owned_client(monkeypatch):
     db = Mock()
     db.get.side_effect = lookup
     monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
-    with TestClient(app, headers={"Authorization": f"Bearer {create_access_token(owner)}"}) as client:
+    with TestClient(app, headers={"Authorization": f"Bearer {create_access_token(owner, 'signed-test-session')}"}) as client:
         yield client

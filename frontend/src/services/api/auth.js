@@ -1,139 +1,35 @@
 import { API_BASE_URL } from './config'
+import { acceptLogin, apiFetch, clearSession, getAuthHeaders, withCookieLock } from './session'
 
-export const TOKEN_STORAGE_KEY = 'careerlens_auth_token'
-export const USER_STORAGE_KEY = 'careerlens_auth_user'
+export { getAuthHeaders, getStoredUser } from './session'
 
-export function getStoredToken() {
-  try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY) || null
-  } catch {
-    return null
-  }
-}
-
-export function setStoredToken(token) {
-  try {
-    if (token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, token)
-    } else {
-      localStorage.removeItem(TOKEN_STORAGE_KEY)
-    }
-  } catch {
-    // Ignore storage errors in restricted contexts
-  }
-}
-
-export function getStoredUser() {
-  try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-export function setStoredUser(user) {
-  try {
-    if (user) {
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
-    } else {
-      localStorage.removeItem(USER_STORAGE_KEY)
-    }
-  } catch {
-    // Ignore storage errors in restricted contexts
-  }
-}
-
-export function clearStoredAuth() {
-  try {
-    localStorage.removeItem(TOKEN_STORAGE_KEY)
-    localStorage.removeItem(USER_STORAGE_KEY)
-  } catch {
-    // Ignore storage errors in restricted contexts
-  }
-}
-
-export function getAuthHeaders(customToken = null) {
-  const token = customToken || getStoredToken()
-  if (!token) return null
-  return {
-    Authorization: `Bearer ${token}`,
-  }
-}
-
-async function readJsonResponse(response, fallbackMessage) {
-  let body = null
-  try {
-    body = await response.json()
-  } catch {
-    body = null
-  }
-
+export async function authRequest(path, payload, method = 'POST', authenticated = false) {
+  const send = authenticated ? apiFetch : fetch
+  const response = await send(API_BASE_URL + '/auth/' + path, {
+    method, credentials: 'include',
+    headers: { ...(payload ? { 'Content-Type': 'application/json' } : {}),
+      ...(authenticated ? getAuthHeaders() : {}) },
+    body: payload ? JSON.stringify(payload) : undefined,
+  })
+  if (response.status === 204) return null
+  const data = await response.json().catch(() => null)
   if (!response.ok) {
-    const detail = body?.detail
-    const message =
-      typeof detail === 'string'
-        ? detail
-        : Array.isArray(detail)
-          ? detail.map((d) => d.msg || JSON.stringify(d)).join(', ')
-          : fallbackMessage || `Request failed with status ${response.status}`
-    throw new Error(message)
+    const delay = Number(response.headers?.get('Retry-After'))
+    throw new Error(delay ? 'Too many attempts. Retry in ' + Math.ceil(delay / 60) + ' min.'
+      : data?.detail || 'Request failed. Please retry.')
   }
-
-  return body
+  return data
 }
 
-export async function registerUser({ email, name, password }) {
-  if (!email?.trim()) throw new Error('Email address is required.')
-  if (!name?.trim()) throw new Error('Full name is required.')
-  if (!password || password.length < 12) {
-    throw new Error('Password must contain at least 12 characters.')
-  }
-
-  const response = await fetch(`${API_BASE_URL}/auth/register`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      email: email.trim().toLowerCase(),
-      name: name.trim(),
-      password,
-    }),
+export function loginUser(credentials) {
+  return withCookieLock(async () => {
+    const data = await authRequest('login', credentials)
+    acceptLogin(data)
+    return data.user
   })
-
-  return readJsonResponse(response, 'CareerLens could not create your account.')
 }
 
-export async function loginUser({ email, password }) {
-  if (!email?.trim()) throw new Error('Email address is required.')
-  if (!password) throw new Error('Password is required.')
-
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      email: email.trim().toLowerCase(),
-      password,
-    }),
-  })
-
-  return readJsonResponse(response, 'CareerLens could not log you in.')
-}
-
-export async function fetchCurrentUser(token = null) {
-  const authToken = token || getStoredToken()
-  if (!authToken) {
-    throw new Error('No authentication token available.')
-  }
-
-  const response = await fetch(`${API_BASE_URL}/auth/me`, {
-    headers: {
-      Authorization: `Bearer ${authToken}`,
-    },
-  })
-
-  return readJsonResponse(response, 'Could not verify authentication session.')
+export async function logout(all = false) {
+  await authRequest(all ? 'logout-all' : 'logout', null, 'POST', true)
+  clearSession()
 }

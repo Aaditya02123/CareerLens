@@ -1,4 +1,5 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { clearSession } from '../services/api/session'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,10 +10,14 @@ describe('Authentication UI & Workflows', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.restoreAllMocks()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
   })
 
   afterEach(() => {
     cleanup()
+    clearSession(false)
+    vi.unstubAllGlobals()
+    window.history.replaceState({}, '', '/')
   })
 
   it('renders sign-in mode by default with email and password inputs', () => {
@@ -68,24 +73,6 @@ describe('Authentication UI & Workflows', () => {
     ).toBeInTheDocument()
   })
 
-  it('autofills credentials when clicking quick demo account buttons', async () => {
-    const user = userEvent.setup()
-    render(
-      <AuthProvider>
-        <AuthPage initialMode="login" />
-      </AuthProvider>,
-    )
-
-    const studentBtn = screen.getByRole('button', { name: /Student Lens/i })
-    await user.click(studentBtn)
-
-    const emailInput = screen.getByLabelText(/Email Address/i)
-    const passwordInput = screen.getByLabelText(/^Password$/i)
-
-    expect(emailInput.value).toBe('student@careerlens.dev')
-    expect(passwordInput.value).toBe('CareerLens2026!Student')
-  })
-
   it('toggles password visibility when clicking eye button', async () => {
     const user = userEvent.setup()
     render(
@@ -106,44 +93,90 @@ describe('Authentication UI & Workflows', () => {
     expect(passwordInput.type).toBe('password')
   })
 
-  it('handles successful sign in and stores credentials in localStorage', async () => {
+  it('uses the in-memory session and can revoke another device', async () => {
     const user = userEvent.setup()
-    const mockUserResponse = {
-      access_token: 'fake.jwt.token',
-      token_type: 'bearer',
-      user: {
-        id: 1,
-        email: 'student@careerlens.dev',
-        name: 'Aaditya Soni',
-      },
-    }
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify(mockUserResponse), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      ),
-    )
-
-    render(
-      <AuthProvider>
-        <AuthPage initialMode="login" />
-      </AuthProvider>,
-    )
-
-    await user.click(screen.getByRole('button', { name: /Student Lens/i }))
+    vi.stubGlobal('fetch', vi.fn(async url => {
+      if (url.endsWith('/refresh')) return new Response(null, { status: 401 })
+      if (url.endsWith('/sessions/other')) return new Response(null, { status: 204 })
+      if (url.endsWith('/sessions')) return Response.json([{ id: 'other', device: 'Chrome', created: 100, last_used: 110 }])
+      return Response.json({ access_token: 'jwt', session_id: 'one', user: { id: 1, name: 'Student' } })
+    }))
+    render(<AuthProvider><AuthPage /></AuthProvider>)
+    await user.type(screen.getByLabelText(/Email Address/i), 'student@example.com')
+    await user.type(screen.getByLabelText(/^Password$/i), 'a long passphrase')
     await user.click(screen.getByTestId('auth-submit-btn'))
+    await user.click(await screen.findByText('Revoke'))
+    await screen.findByText('Device signed out.')
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/sessions/other'), expect.objectContaining({
+      method: 'DELETE', headers: { Authorization: 'Bearer jwt' },
+    }))
+    expect(localStorage.length).toBe(0)
+  })
 
-    await waitFor(() => {
-      expect(screen.getByText(/Signed in\. Returning to your workspace\./i)).toBeInTheDocument()
+  it('strips the reset token from browser history and sends it only on submit', async () => {
+    window.history.replaceState({}, '', '/account#action=reset&token=private')
+    fetch.mockImplementation(async url => url.endsWith('/refresh') ? new Response(null, { status: 401 }) :
+      Response.json({ message: 'Password reset.' }))
+    const user = userEvent.setup()
+    render(<AuthProvider><AuthPage /></AuthProvider>)
+    expect(window.location.hash).toBe('')
+    await user.type(screen.getByLabelText(/^New password$/i), 'a long new passphrase')
+    await user.click(screen.getByTestId('auth-submit-btn'))
+    await screen.findByText('Password reset.')
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/reset-password'), expect.objectContaining({
+      body: JSON.stringify({ password: 'a long new passphrase', token: 'private' }),
+    }))
+  })
+
+  it.each([
+    ['Create Account', 'register'],
+    ['Forgot password?', 'forgot-password'],
+    ['Resend verification', 'resend-verification'],
+    ['Reactivate account', 'request-reactivation'],
+  ])('sends %s to the correct email endpoint', async (button, path) => {
+    const user = userEvent.setup()
+    fetch.mockImplementation(async url => url.endsWith('/refresh') ? new Response(null, { status: 401 }) :
+      Response.json({ message: 'Check your email.' }, { status: 202 }))
+    render(<AuthProvider><AuthPage /></AuthProvider>)
+    await user.click(screen.getByText(button))
+    const fields = { email: 'student@example.org' }
+    if (path === 'register') {
+      fields.name = 'Test Person'
+      fields.password = 'a secure passphrase'
+      await user.type(screen.getByLabelText('Full Name'), fields.name)
+      await user.type(screen.getByLabelText('Password'), fields.password)
+    }
+    await user.type(screen.getByLabelText('Email Address'), fields.email)
+    await user.click(screen.getByTestId('auth-submit-btn'))
+    await screen.findByText('Check your email.')
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/auth/' + path), expect.objectContaining({
+      body: expect.any(String), method: 'POST',
+    }))
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual(fields)
+    expect(screen.getByText('Sign in to CareerLens')).toBeInTheDocument()
+  })
+
+  it('requires explicit confirmation and a password before account deletion', async () => {
+    const user = userEvent.setup()
+    fetch.mockImplementation(async url => {
+      if (url.endsWith('/refresh')) return Response.json({ access_token: 'jwt', user: { id: 1 }, session_id: 's' })
+      if (url.endsWith('/sessions')) return Response.json([])
+      return new Response(null, { status: 204 })
     })
-
-    expect(localStorage.getItem('careerlens_auth_token')).toBe('fake.jwt.token')
-    expect(JSON.parse(localStorage.getItem('careerlens_auth_user'))).toEqual(
-      mockUserResponse.user,
-    )
+    render(<AuthProvider><AuthPage /></AuthProvider>)
+    await user.click(await screen.findByRole('button', { name: 'Delete account' }))
+    await user.type(screen.getByLabelText('Current password'), 'a secure passphrase')
+    await user.type(screen.getByLabelText('Confirmation'), 'NO')
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Type DELETE')
+    expect(fetch.mock.calls.some(([, options]) => options.method === 'DELETE')).toBe(false)
+    await user.clear(screen.getByLabelText('Confirmation'))
+    await user.type(screen.getByLabelText('Confirmation'), 'DELETE')
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+    await screen.findByText('Account deleted.')
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/auth/account'), expect.objectContaining({
+      method: 'DELETE', body: JSON.stringify({ current_password: 'a secure passphrase' }),
+    }))
+    expect(screen.getByText('Sign in to CareerLens')).toBeInTheDocument()
   })
 })

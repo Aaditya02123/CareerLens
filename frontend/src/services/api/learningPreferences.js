@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -24,13 +25,13 @@ export async function fetchLearningPreferences(userId = null) {
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
-    ? await fetch(
+    ? await apiFetch(
         `${API_BASE_URL}/users/${encodeURIComponent(activeUserId)}/learning-preferences`,
         {
           headers: authHeaders,
         },
       )
-    : await fetch(
+    : await apiFetch(
         `${API_BASE_URL}/users/${encodeURIComponent(activeUserId)}/learning-preferences`,
       )
 
@@ -51,7 +52,7 @@ export async function saveLearningPreferences(userId = null, payload = {}) {
     ...(authHeaders || {}),
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/users/${encodeURIComponent(
       activeUserId,
     )}/learning-preferences`,

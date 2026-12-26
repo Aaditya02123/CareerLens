@@ -1,4 +1,5 @@
 from app.core.database import Base
+from app.models import auth  # noqa: F401
 from app.models.application import Application  # noqa: F401
 from app.models.github_dossier import GitHubRepoDossier  # noqa: F401
 from app.models.interview_session import (  # noqa: F401

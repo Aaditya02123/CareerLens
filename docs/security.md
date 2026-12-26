@@ -1,11 +1,11 @@
-# Phase 2 security and deployment
+# Security and deployment
 
 Reviewed 2026-12-26. Use the [route inventory](api-inventory.md) to identify API consumers and the [architecture map](architecture.md) to trace ownership.
 
 ## Access and data integrity
 
-- Health, login and registration are the only public business operations. FastAPI also serves its built-in schema and documentation. Email validation and normalization apply to registration. The old POST /users path has been removed. Existing sign-in credentials still use the login endpoint.
-- The server validates bearer signatures, expiry, user ID and account existence. A configured secret must be unique, high entropy and at least 32 characters. Development can use an ephemeral key. Configure the environment and secret explicitly for deployment. Tokens remain accessible to browser JavaScript. Logout clears the browser copy. Deleting a user invalidates that account's tokens.
+- Health, registration, sign-in, email link requests and confirmations are public. Refresh requires the cookie and a custom header. See [authentication operations](authentication.md) for migration and deployment.
+- The server checks JWT signatures, expiry, user ID, account status and device sessions. A configured secret must be unique, high entropy and at least 32 characters. Access tokens stay in memory. Logout revokes the server session and expires the refresh cookie.
 - Resource handlers verify the signed-in account against the requested user, stored filename, resume, application, legacy session or parent resume through the roadmap or blueprint. The API tests enumerate protected operations and foreign resource paths. A 403 can disclose that a record exists. IDs do not grant access.
 - Manual POST /jobs requires `JOB_PUBLISHER_USER_IDS`. Keep the list empty unless a publisher is needed. Configure only existing trusted IDs and review after database restoration. Catalog listing is shared. Provider ingestion remains available to signed-in owners of the resume being matched.
 - Migration 0008 allows a null blueprint job ID for independent practice. Existing records are unchanged. Downgrade refuses to discard role-only sessions. Choose a job for automatic roadmap sync. Historical synthetic jobs require a separate review before removal.
@@ -31,4 +31,4 @@ Run the commands in the README. Set `TEST_POSTGRES_URL` to a disposable PostgreS
 
 The staged backend suite passed 662 tests with the PostgreSQL integration enabled. Two optional provider tests were skipped. The web client passed 91 tests, lint and production build. npm audit and pip-audit reported no known advisories after updates. The main JavaScript bundle still exceeds the Vite warning threshold.
 
-This review included a real local PostgreSQL and Ollama workflow using a generated test DOCX, role-only interview, answer, evaluation and scorecard. A second account was denied private reads, regrading and blueprint deletion. OAuth tests substitute the provider. No live consent, cloud model, job-board, Piston, Deepgram or real-device proctoring run was performed. Before public exposure, rotate credentials from the historical archive, enforce ingress rate limits, secure browser token storage, exercise concurrent load and test live providers in an approved environment.
+This review included a real local PostgreSQL and Ollama workflow using a generated test DOCX, role-only interview, answer, evaluation and scorecard. A second account was denied private reads, regrading and blueprint deletion. OAuth tests substitute the provider. No live consent, cloud model, job-board, Piston, Deepgram or real-device proctoring run was performed. Before public exposure, rotate credentials from the historical archive, enforce ingress rate limits, verify production cookie settings, exercise concurrent load and test live providers in an approved environment.

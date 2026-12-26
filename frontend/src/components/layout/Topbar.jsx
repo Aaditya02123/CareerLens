@@ -94,6 +94,7 @@ function Topbar({
   onToggleTheme,
   onNavigate,
 }) {
+  const [logoutError, setLogoutError] = useState(false)
   const { user, isAuthenticated, logout, openAuthModal } = useAuth()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -277,8 +278,23 @@ function Topbar({
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          logout()
                           setDropdownOpen(false)
+                          onNavigate?.('Account')
+                        }}
+                        className="flex w-full rounded-xl px-3 py-3 text-sm hover:bg-[var(--cl-surface-soft)]"
+                      >Account security</button>
+                      {logoutError && <p role="alert" className="px-3 text-xs">Sign out failed. Please retry.</p>}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={async () => {
+                          setLogoutError(false)
+                          try {
+                            await logout()
+                            setDropdownOpen(false)
+                          } catch {
+                            setLogoutError(true)
+                          }
                         }}
                         className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[var(--cl-danger)] transition hover:bg-[var(--cl-danger-soft)]"
                       >

@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -50,7 +51,7 @@ export async function fetchJobs({
   params.set('limit', String(limit))
   params.set('offset', String(offset))
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/jobs?${params.toString()}`,
     {
       headers: {
@@ -67,7 +68,7 @@ export async function fetchJob(jobId) {
     throw new Error('A job ID is required.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/jobs/${encodeURIComponent(jobId)}`,
     {
       headers: {
@@ -87,7 +88,7 @@ export async function fetchJobRecommendations(
     throw new Error('A resume ID is required for recommendations.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/recommendations/resumes/${encodeURIComponent(
       resumeId
     )}?limit=${encodeURIComponent(limit)}`,
@@ -106,7 +107,7 @@ export async function fetchRankedJobs(resumeId, limit = 10) {
     throw new Error('A resume ID is required for ranking.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/matching/resumes/${encodeURIComponent(
       resumeId
     )}/jobs?limit=${encodeURIComponent(limit)}`,
@@ -132,7 +133,7 @@ export async function fetchMatchExplanation(
     throw new Error('A job ID is required for match explanation.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/matching/resumes/${encodeURIComponent(
       resumeId
     )}/jobs/${encodeURIComponent(jobId)}/explanation`,
@@ -159,7 +160,7 @@ export async function fetchAiJobExplanation(
     throw new Error('A job ID is required for AI explanation.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/matching/resumes/${encodeURIComponent(
       resumeId
     )}/jobs/${encodeURIComponent(jobId)}/ai-explanation`,
@@ -175,7 +176,7 @@ export async function fetchAiJobExplanation(
 }
 
 export async function jobRequest(path, data, method = 'POST') {
-  const response = await fetch(API_BASE_URL + path, {
+  const response = await apiFetch(API_BASE_URL + path, {
     method,
     headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(data),

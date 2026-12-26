@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getAuthHeaders } from './auth'
 import { API_BASE_URL } from './config'
 
@@ -30,7 +31,7 @@ export async function fetchSkillGap(resumeId, jobId) {
     throw new Error('A job ID is required for skill-gap analysis.')
   }
 
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/skill-gap/resumes/${encodeURIComponent(
       resumeId,
     )}/jobs/${encodeURIComponent(jobId)}`,

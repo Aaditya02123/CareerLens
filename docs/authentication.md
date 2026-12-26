@@ -1,0 +1,28 @@
+# Authentication and account operations
+
+## Upgrade and local use
+
+Apply Alembic `0009_auth_sessions` before restarting all API processes and deploying the matching frontend. Back up first. This adds verification and deactivation timestamps plus four tables. Prior JWTs lack a session ID and are rejected. Existing users must choose **Resend verification** and confirm their password, or complete **Forgot password?** if they have no usable password. Never bulk-verify addresses.
+
+Use http://127.0.0.1:5173 for the SPA and http://127.0.0.1:8000 for the API in development. Keep the hostname consistent for cookies. With development mode and no SMTP host, open the latest file in `backend/storage/mail` in an email reader. These local messages contain sensitive single-use links. Restrict directory access and remove test messages when finished. Never serve this directory. No external mail is sent in this mode.
+
+## Deployment checklist
+
+- Set `CAREERLENS_ENV=production` and a unique high-entropy `JWT_SECRET` shared across API workers. Serve both origins over HTTPS on the same site. Set `VITE_API_BASE_URL` when building the SPA and `CORS_ALLOW_ORIGINS` to the exact trusted frontend origin. Route direct /account visits to the SPA. Keep third-party scripts off authentication pages. Enforce trusted proxy addresses, HTTPS, rate limits and appropriate browser security headers at ingress.
+- Set `FRONTEND_URL` to the public HTTPS origin without a path. Set `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` and the SMTP credentials required by your provider. Port 465 uses implicit TLS. Other ports require STARTTLS. Configure sender authentication with your provider. Never put these secrets in Vite variables.
+- Verify delivery and link handling with a controlled mailbox before accepting registrations. The reusable `email_service.deliver` transport accepts recipient, subject and plain text. Action messages are dispatched after commit by process-local background tasks. Generic accepted responses protect account privacy. A process crash or provider error can lose delivery. Monitor sanitized failure logs and use resend. Durable queued retries are outside this implementation.
+- Keep credentials, headers, request bodies, URL fragments and mail out of telemetry. Audit retention of local uploads, database backups and mail. Account deletion removes owned database records and then unlinks resume files. Shared jobs remain. Filesystem errors after commit need operator cleanup. Restoring backups can restore historical sessions, so revoke restored sessions and invalidate outstanding email actions before reopening access.
+
+## Request lifecycle
+
+1. Registration returns 202. Verification, recovery and reactivation emails use separate purposes, 15-minute random secrets and digest-only database records. The browser strips the URL fragment and submits the token only with a password. Verification checks the original password. Recovery and reactivation set a new password. Successful consumption invalidates other links and all sessions. An inactive account requires reactivation.
+2. Argon2 verifies passwords. The shared database counts login attempts per address (6) and IP (50) over 15 minutes. Success clears the address counter. The API returns 429 with Retry-After. Registration, mail, confirmation and sensitive changes have separate limits.
+3. Login issues a short-lived bearer JWT (10 minutes by default, capped at 15) and sets a host-only HttpOnly SameSite=Strict refresh cookie, with Secure and the __Host- prefix outside development. Every authenticated request checks the JWT and its owning active session and account in PostgreSQL. The access JWT exists in memory. Signing key rotation alone does not invalidate refresh sessions.
+4. Startup and an authenticated 401 can trigger POST /auth/refresh with credentials and `X-CareerLens: refresh`. The API checks request origins, locks the user, session and token, then replaces the token. Reuse revokes the entire device session including the latest JWT. Shared in-flight refreshes and browser Web Locks where available avoid racing tabs. Without Web Locks a concurrent replay can require signing in again. A dropped response can also require reauthentication. A stolen bearer remains usable until expiry or session invalidation. Replay detection cannot identify every compromise.
+5. Sessions expire after seven days without renewal or 30 days total. Account security shows devices based on reported user agents and last renewal. Sign out, revoke one device, or sign out everywhere. API denial applies to subsequent requests. Same-origin tabs receive sign-out notifications where BroadcastChannel is supported. Other active screens recheck on focus and once a minute when visible. Changing a password, deactivating or deleting requires the current password. Account-wide revocation also clears local GitHub handles in the current process.
+
+## Verification
+
+Run backend `pytest -q tests/test_auth_api.py tests/integration/test_postgres_boundaries.py` with TEST_POSTGRES_URL set to a disposable PostgreSQL database. Run frontend `npm test -- --maxWorkers=2`. For release testing, verify a real link in a fresh browser, reload the page, log in through a second browser, revoke the first device and confirm its next private request fails. Repeat with recovery and account-wide logout. Use disposable accounts for deletion.
+
+Design references include the [OWASP recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html), [session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) and [refresh rotation in RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14).

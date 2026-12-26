@@ -1,12 +1,16 @@
 # Implementation and verification ledger
 
-Phase 2 reviewed against 3118d82 on 2026-12-26. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 74 operations with 45 client paths. The baseline results below are historical.
+Phase 3 implementation prepared for review on 2026-12-26. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 88 operations with 59 client paths. The baseline results below are historical.
+
+## Phase 3 verification
+
+675 backend tests passed. Two optional live model tests were skipped. The PostgreSQL suite exercised upgrades, account isolation, deletion and simultaneous refresh replay with two connections. Local mail rendering passed. External SMTP delivery and a live multi-browser walkthrough remain release checks. All 100 frontend tests, lint and the Vite production build passed. The main chunk still exceeds the default size warning threshold.
 
 ## Findings for review
 
 | Area | Evidence and behavior | Boundary or gap |
 | --- | --- | --- |
-| Account | PostgreSQL checks cover registration, login and profile isolation. Profile uses the account name and latest analyzed resume skills. | Target role is empty without a stored preference. Logout clears client state. No career profile editor or server JWT revocation. |
+| Account | PostgreSQL checks cover registration, login and profile isolation. Profile uses the account name and latest analyzed resume skills. | Target role is empty without a stored preference. Session revocation, password recovery and account controls are connected. [Mail delivery](authentication.md) requires production SMTP. No career profile editor. |
 | Overview and navigation | History, theme, audience, filters, expansion and navigation are browser actions. Health uses the API. | Editorial content and example values are static. Audience selection does not save a career profile. |
 | Resume | Upload, list and analysis are connected to stored user files. Tests cover service and request behavior. | Pasted text, skill confirmation and additions in ResumeWorkspace stay local. There is no edit endpoint, so downstream matching can differ from what the candidate verified. |
 | Discovery | JobsWorkspace calls role suggestion, discovery, listing, detail and recommendation APIs. Persisted and cached jobs can appear without a new network fetch. | Availability depends on boards, model and keys. Listings can be stale. Manual publication is limited to configured account IDs. |
@@ -32,6 +36,6 @@ Phase 2 reviewed against 3118d82 on 2026-12-26. [Security controls and verificat
 ## Historical cleanup and priorities at baseline
 
 1. **Credential exposure.** CareerLens.zip contained root and backend environment files. Untracking and ignoring the local archive prevents normal future staging. Existing history and copies still contain it. Rotate affected keys and passwords, invalidate exposed signing secrets and coordinate any shared history cleanup before distribution. Do not publish old snapshots.
-2. **Identity and provenance.** Phase 2 removed the ID 3 fallback, static profile and synthetic job selection and added email validation. Resume corrections remain client-only. Review authentication throttling, browser token storage and retention before deployment.
+2. **Identity and provenance.** Phase 2 removed the ID 3 fallback, static profile and synthetic job selection and added email validation. Resume corrections remain client-only. Verify deployment limits, TLS and retention before release.
 3. **Reliability.** Test two-account write isolation, a full saved workflow, real devices and model behavior under load. Review application-specific migrations against populated snapshots. The CI job now installs declared test requirements and applies migrations to disposable PostgreSQL before unit tests.
 4. **Scope.** Removed the superseded frontend-old tracked tree and four unreachable dashboard/layout components after checking entry points, imports and repository references. Restored the ignored resource_links.py catalog to version control. Retained declared runtime dependencies with import, driver or tooling evidence. Historical SQL and legacy APIs require a compatibility decision. Use Alembic for new installs. Review this baseline before beginning feature work.

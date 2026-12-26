@@ -68,11 +68,18 @@ from app.api.users import router as users_router
 from app.core.http import RequestLimits, internal_error, invalid_request
 from app.core.security import get_current_user
 from app.services.github_oauth import OAuthError
+from app.services.auth_service import AuthError
 
 app = FastAPI(title="CareerLens API")
 app.add_middleware(RequestLimits)
 app.add_exception_handler(RequestValidationError, invalid_request)
 app.add_exception_handler(Exception, internal_error)
+
+
+@app.exception_handler(AuthError)
+async def auth_failure(request, exc):
+    headers = {"Retry-After": str(exc.retry)} if exc.retry else {}
+    return JSONResponse({"detail": exc.message}, exc.status, headers=headers)
 
 
 @app.exception_handler(OAuthError)
@@ -90,9 +97,13 @@ _allowed_origins = (
     ]
 )
 
+if "*" in _allowed_origins:
+    raise RuntimeError("Credentialed requests require explicit trusted origins.")
+app.state.trusted_origins = set(_allowed_origins)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
+    allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )

@@ -5,7 +5,9 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
+from app.models.auth import LoginSession
+from app.repositories.auth_repository import active, current_time
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import InvalidTokenError
 from pwdlib import PasswordHash
@@ -26,7 +28,7 @@ _development_secret = secrets.token_urlsafe(48)
 _algorithm = os.getenv("JWT_ALGORITHM", "HS256")
 if _algorithm not in {"HS256", "HS384", "HS512"}:
     raise RuntimeError("Unsupported JWT signing algorithm.")
-_token_minutes = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
+_token_minutes = min(15, max(1, int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "10"))))
 
 
 def _jwt_secret() -> str:
@@ -53,16 +55,17 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return bool(password_hash) and _password_hash.verify(password, password_hash)
 
 
-def create_access_token(user: User) -> str:
+def create_access_token(user: User, session_id: str) -> str:
     expires_at = datetime.now(UTC) + timedelta(minutes=_token_minutes)
     return jwt.encode(
-        {"sub": str(user.id), "exp": expires_at},
+        {"sub": str(user.id), "sid": session_id, "exp": expires_at, "type": "access"},
         _jwt_secret(),
         algorithm=_algorithm,
     )
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -73,8 +76,11 @@ def get_current_user(
             credentials.credentials,
             _jwt_secret(),
             algorithms=[_algorithm],
-            options={"require": ["sub", "exp"]},
+            options={"require": ["sub", "exp", "sid", "type"]},
         )
+        sid = payload["sid"]
+        if not isinstance(sid, str) or not sid or payload["type"] != "access":
+            raise ValueError
         user_id = int(payload["sub"])
         if not 1 <= user_id <= 2_147_483_647:
             raise ValueError
@@ -82,8 +88,11 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid authentication token.") from error
 
     user = db.get(User, user_id)
-    if user is None:
-        raise HTTPException(status_code=401, detail="Authentication user no longer exists.")
+    session = db.get(LoginSession, sid)
+    if (user is None or not user.verified_at or user.deactivated_at is not None
+            or not active(session, current_time()) or session.user_id != user.id):
+        raise HTTPException(401, "Session expired or revoked. Sign in again.")
+    request.state.session_id = sid
     return user
 
 

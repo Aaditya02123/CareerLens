@@ -44,7 +44,9 @@ def request_fixture(method, route):
 
 def operations():
     return [(method, path) for path, methods in app.openapi()["paths"].items()
-            for method in methods if path not in {"/health", "/auth/register", "/auth/login"}]
+            for method in methods if path not in {"/health", "/auth/register", "/auth/login", "/auth/refresh",
+            "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email", "/auth/resend-verification",
+            "/auth/reactivate", "/auth/request-reactivation"}]
 
 
 @pytest.mark.parametrize("method,route", operations())
@@ -60,14 +62,16 @@ def test_auth_required(method, route):
     or path in ("/applications", "/interview-sessions")
 ])
 def test_foreign_resources_are_forbidden(monkeypatch, method, route):
-    user = User(id=3)
+    user = User(id=3, verified_at=1)
     other = SimpleNamespace(id=9, user_id=9, resume_id=9, roadmap_id=9, blueprint_id=9)
     db = Mock()
-    db.get.side_effect = lambda model, key: user if model is User else other
+    login = SimpleNamespace(user_id=3, expires=2_100_000_000, last_used=2_000_000_000, revoked=None)
+    db.get.side_effect = lambda model, key: user if model is User else (
+        login if model.__tablename__ == "login_sessions" else other)
     db.scalar.return_value = other
     monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
     path, kwargs = request_fixture(method, route)
-    with TestClient(app, headers={"Authorization": "Bearer " + create_access_token(user)}) as client:
+    with TestClient(app, headers={"Authorization": "Bearer " + create_access_token(user, "signed-test-session")}) as client:
         response = client.request(method, path, **kwargs)
         assert response.status_code == 403, response.text
     db.commit.assert_not_called()
@@ -98,7 +102,7 @@ def test_safe_database_failure(monkeypatch):
     db.get.side_effect = SQLAlchemyError("database password marker")
     monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
     with TestClient(app, raise_server_exceptions=False) as client:
-        response = client.get("/auth/me", headers={"Authorization": "Bearer " + create_access_token(User(id=3))})
+        response = client.get("/auth/me", headers={"Authorization": "Bearer " + create_access_token(User(id=3), "test")})
     assert response.status_code == 500 and "marker" not in response.text
 
 
