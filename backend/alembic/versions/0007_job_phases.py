@@ -9,7 +9,9 @@ branch_labels = depends_on = None
 
 
 def upgrade():
-    op.add_column("learning_roadmaps", sa.Column("phases", JSONB()))
+    columns = sa.inspect(op.get_bind()).get_columns("learning_roadmaps")
+    if not any(column["name"] == "phases" for column in columns):
+        op.add_column("learning_roadmaps", sa.Column("phases", JSONB()))
 
 
 def downgrade():

@@ -1,11 +1,5 @@
-from collections.abc import Generator
-
-import pytest
-from fastapi.testclient import TestClient
 
 from app.api import interview_report as report_api
-from app.core.database import get_db
-from app.main import app
 from app.models.interview_report import (
     InterviewCategoryScore,
     InterviewSessionReport,
@@ -13,16 +7,6 @@ from app.models.interview_report import (
 from app.services.interview_evaluation_service import (
     InterviewSessionNotFoundError,
 )
-
-
-@pytest.fixture
-def client() -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
 
 
 def make_report() -> InterviewSessionReport:
@@ -52,7 +36,7 @@ def make_report() -> InterviewSessionReport:
 
 
 def test_report_endpoint_returns_200_and_expected_structure(
-    client,
+    owned_client,
     monkeypatch,
 ):
     expected_report = make_report()
@@ -68,7 +52,7 @@ def test_report_endpoint_returns_200_and_expected_structure(
         fake_generate_report,
     )
 
-    response = client.get(
+    response = owned_client.get(
         "/interview-sessions/1/report"
     )
 
@@ -79,7 +63,7 @@ def test_report_endpoint_returns_200_and_expected_structure(
 
 
 def test_missing_session_maps_to_404(
-    client,
+    owned_client,
     monkeypatch,
 ):
     error = InterviewSessionNotFoundError(
@@ -95,7 +79,7 @@ def test_missing_session_maps_to_404(
         fake_generate_report,
     )
 
-    response = client.get(
+    response = owned_client.get(
         "/interview-sessions/999/report"
     )
 
@@ -104,7 +88,7 @@ def test_missing_session_maps_to_404(
 
 
 def test_report_endpoint_delegates_to_report_service(
-    client,
+    owned_client,
     monkeypatch,
 ):
     calls = []
@@ -119,7 +103,7 @@ def test_report_endpoint_delegates_to_report_service(
         fake_generate_report,
     )
 
-    response = client.get(
+    response = owned_client.get(
         "/interview-sessions/7/report"
     )
 

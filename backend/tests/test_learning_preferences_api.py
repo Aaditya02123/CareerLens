@@ -2,29 +2,12 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import learning_preferences as api_module
-from app.core.database import get_db
-from app.main import app
 from app.services.learning_preferences_service import (
     LearningPreferencesUserNotFoundError,
 )
-
-
-@pytest.fixture
-def client():
-    previous_overrides = app.dependency_overrides.copy()
-    app.dependency_overrides[get_db] = lambda: object()
-
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
-        app.dependency_overrides.update(previous_overrides)
 
 
 def make_response(user_id=3, is_saved=True):
@@ -41,7 +24,7 @@ def make_response(user_id=3, is_saved=True):
     }
 
 
-def test_get_defaults_returns_http_200_without_saving(client, monkeypatch):
+def test_get_defaults_returns_http_200_without_saving(owned_client, monkeypatch):
     expected = make_response(is_saved=False)
     mocked_service = Mock(return_value=expected)
     monkeypatch.setattr(
@@ -50,7 +33,7 @@ def test_get_defaults_returns_http_200_without_saving(client, monkeypatch):
         mocked_service,
     )
 
-    response = client.get(
+    response = owned_client.get(
         "/users/3/learning-preferences",
     )
 
@@ -61,7 +44,7 @@ def test_get_defaults_returns_http_200_without_saving(client, monkeypatch):
     assert mocked_service.call_args.kwargs["session"] is not None
 
 
-def test_put_saves_preferences_and_returns_http_200(client, monkeypatch):
+def test_put_saves_preferences_and_returns_http_200(owned_client, monkeypatch):
     expected = make_response()
     mocked_service = Mock(return_value=expected)
     monkeypatch.setattr(
@@ -79,7 +62,7 @@ def test_put_saves_preferences_and_returns_http_200(client, monkeypatch):
         "preferred_resource_types": ["official_docs"],
     }
 
-    response = client.put(
+    response = owned_client.put(
         "/users/3/learning-preferences",
         json=payload,
     )
@@ -90,8 +73,8 @@ def test_put_saves_preferences_and_returns_http_200(client, monkeypatch):
     assert mocked_service.call_args.kwargs["payload"].weekly_hours == 8
 
 
-def test_cors_preflight_allows_learning_preferences_put(client):
-    response = client.options(
+def test_cors_preflight_allows_learning_preferences_put(owned_client):
+    response = owned_client.options(
         "/users/3/learning-preferences",
         headers={
             "Origin": "http://127.0.0.1:5173",
@@ -107,7 +90,7 @@ def test_cors_preflight_allows_learning_preferences_put(client):
     assert "PUT" in response.headers["access-control-allow-methods"]
 
 
-def test_unknown_user_returns_http_404(client, monkeypatch):
+def test_unknown_user_returns_http_404(owned_client, monkeypatch):
     monkeypatch.setattr(
         api_module,
         "get_learning_preferences",
@@ -118,8 +101,8 @@ def test_unknown_user_returns_http_404(client, monkeypatch):
         ),
     )
 
-    response = client.get(
-        "/users/999/learning-preferences",
+    response = owned_client.get(
+        "/users/3/learning-preferences",
     )
 
     assert response.status_code == 404
@@ -128,7 +111,7 @@ def test_unknown_user_returns_http_404(client, monkeypatch):
     )
 
 
-def test_put_unknown_user_returns_http_404(client, monkeypatch):
+def test_put_unknown_user_returns_http_404(owned_client, monkeypatch):
     monkeypatch.setattr(
         api_module,
         "save_learning_preferences",
@@ -139,8 +122,8 @@ def test_put_unknown_user_returns_http_404(client, monkeypatch):
         ),
     )
 
-    response = client.put(
-        "/users/999/learning-preferences",
+    response = owned_client.put(
+        "/users/3/learning-preferences",
         json={
             "weekly_hours": 8,
             "target_completion_date": None,
@@ -152,8 +135,8 @@ def test_put_unknown_user_returns_http_404(client, monkeypatch):
     assert response.status_code == 404
 
 
-def test_invalid_request_returns_http_422(client):
-    response = client.put(
+def test_invalid_request_returns_http_422(owned_client):
+    response = owned_client.put(
         "/users/3/learning-preferences",
         json={
             "weekly_hours": 0,
@@ -165,14 +148,14 @@ def test_invalid_request_returns_http_422(client):
     assert response.status_code == 422
 
 
-def test_database_error_returns_http_500(client, monkeypatch):
+def test_database_error_returns_http_500(owned_client, monkeypatch):
     monkeypatch.setattr(
         api_module,
         "get_learning_preferences",
         Mock(side_effect=SQLAlchemyError("database failure")),
     )
 
-    response = client.get(
+    response = owned_client.get(
         "/users/3/learning-preferences",
     )
 
@@ -182,14 +165,14 @@ def test_database_error_returns_http_500(client, monkeypatch):
     )
 
 
-def test_put_database_error_returns_http_500(client, monkeypatch):
+def test_put_database_error_returns_http_500(owned_client, monkeypatch):
     monkeypatch.setattr(
         api_module,
         "save_learning_preferences",
         Mock(side_effect=SQLAlchemyError("database failure")),
     )
 
-    response = client.put(
+    response = owned_client.put(
         "/users/3/learning-preferences",
         json={
             "weekly_hours": 8,
@@ -203,3 +186,6 @@ def test_put_database_error_returns_http_500(client, monkeypatch):
     assert response.json()["detail"] == (
         "Learning preferences could not be saved."
     )
+
+def test_other_user_preferences_are_forbidden(owned_client):
+    assert owned_client.get("/users/999/learning-preferences").status_code == 403

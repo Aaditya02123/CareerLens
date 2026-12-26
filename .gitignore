@@ -3,7 +3,8 @@
 .env.*
 !.env.example
 
-# JavaScript / Next.js
+# JavaScript / Vite
+dist/
 node_modules/
 .next/
 out/
@@ -30,6 +31,12 @@ env/
 *.sqlite3
 *.db
 data/
+# Python catalogs are application source, not runtime data.
+!backend/app/data/
+backend/app/data/*
+!backend/app/data/*.py
+/CareerLens.zip
+/frontend-old/
 storage/
 backend/storage/
 uploads/

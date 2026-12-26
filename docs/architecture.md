@@ -1,130 +1,49 @@
-# Planned Architecture
+# CareerLens architecture
 
-## Overview
+Last reviewed 2026-12-26. [Implementation evidence](implementation-status.md) separates verified behavior from design intent. [API inventory](api-inventory.md) lists the actual routes.
 
-CareerLens will begin as a modular monolith: one web frontend and one FastAPI backend, with clear internal module boundaries. This keeps the project practical for learning and deployment while avoiding premature microservices.
+## Request and trust boundaries
 
-```text
-Browser (Next.js / React)
-          |
-          v
-FastAPI API routes
-          |
-          v
-Application services
-   |          |          |
-   v          v          v
-Repositories  AI/NLP     Integration adapters
-   |          |          |
-   v          v          +--> Plugs job-scraping application
-PostgreSQL    Model/LLM  +--> Outreach Assistant (.NET executable)
-  + pgvector  providers
-```
+~~~text
+Browser   main.jsx -> App.jsx -> workspace -> services/api
+                                      | HTTP, JSON or multipart, bearer JWT
+FastAPI   app/main.py -> api -> services -> repositories -> PostgreSQL
+                                  |         |
+                                  |         +-- SQLAlchemy session per request
+                                  +-- private file storage, local ML, provider adapters
+~~~
 
-## Intended responsibilities
+The React SPA uses browser history. Selected jobs and retry topics travel through App state. Refresh can lose that context. AuthContext reads the locally cached user and token and requests /auth/me. Logout clears browser state. Theme and audience choices are client preferences. Navigation or a hidden button provides no server authorization.
 
-### Frontend
+FastAPI mounts the domain routers with a current-user dependency. Health and the auth router are separate. The me endpoint authenticates individually. `core/security.py` hashes passwords with Argon2 and verifies token expiry, subject and user existence. Defaults are HS256 and 30 minutes. A missing secret permits a known key only in development, which is the default environment. Configure both variables explicitly outside local use. Default allowed origins are localhost and 127.0.0.1 on port 5173.
 
-The Next.js application will provide the user interface, collect explicit user input and consent, and call the backend API. It should not contain business rules, scraping logic, or direct database access.
+User ID checks and resource lookups guard private data. Follow execution session to blueprint to resume to owner. Legacy sessions carry a user ID. Validate nested answer and question relationships within the authorized session. Applications check ownership and status transitions. Jobs form a shared catalog. Some routers still perform orchestration and database queries directly, including quick start. Keep new behavior in services and queries in repositories.
 
-### Backend API
+## Storage map
 
-FastAPI route handlers will validate requests, apply authentication and authorization once introduced, and delegate work to services. Routes should remain thin and should not embed AI or persistence logic.
+PostgreSQL is the operational database. The 26 application tables below exclude alembic_version. Names identify separate persistence boundaries even when screens combine their results.
 
-### Application services
+| Domain | Tables and relationships |
+| --- | --- |
+| Identity and files | users owns resumes and user_learning_preferences. resume_analysis holds extracted data. Uploaded bytes live separately under backend/storage/resumes. |
+| Search and tracking | jobs stores normalized postings. job_search_cache stores query results by ID. applications associates a user with a job and its tracked status. |
+| Study | learning_roadmaps ties a resume to a role and stores phases. learning_roadmap_items stores skill progress. Resource links and effort ranges are source catalogs under app/data. |
+| Preparation | github_repo_dossiers caches repository context. interview_blueprints stores configuration and context. interview_blueprint_competencies, interview_blueprint_questions and interview_blueprint_rubric_criteria describe assessment targets. |
+| Active practice | interview_execution_sessions, interview_session_questions, interview_execution_answers and interview_adaptive_decisions hold session state and responses. interview_code_submissions and interview_proctoring_events store additional evidence. |
+| Review | interview_answer_evaluations and interview_criterion_evaluations record feedback. interview_scorecards stores the aggregate. |
+| Earlier API | interview_sessions, interview_questions and interview_answers belong to the older interview-sessions routes. Keep their data separate. |
 
-Services will coordinate use cases such as resume analysis, job matching, roadmap generation, application tracking, outreach approval, and interview feedback. They own business workflows and policy checks.
+Run Alembic from backend. Revisions 0001 and 0002 use current model metadata and therefore may already create later columns on an empty database. Revisions 0003 through 0005 cover interview evidence, camera events and exemplars. Revisions 0006 and 0007 check for existing job fields, cache and roadmap phases before adding them. Presence checks cannot correct wrong types or constraints. Test both empty and prior-version databases for future changes. SQLite test doubles do not exercise PostgreSQL JSONB, enums or full transaction semantics.
 
-### Repositories and database
+## Data provenance and execution
 
-Repositories will isolate persistence concerns. PostgreSQL is planned for application data; pgvector will initially support embedding storage and similarity search. The data model and migrations will be designed only when the first persistence feature is approved.
+1. Resume upload checks file type and size (PDF/DOCX up to 10 MiB), saves a generated filename and associates metadata with the owner. Text extraction and skill matching supply evidence for comparisons. Browser-only edits do not change persisted analysis.
+2. Job discovery normalizes board results and looks up cached IDs by provider, query and location. The normal window is eight hours, with a one-minute minimum on refresh. Failed providers may reuse older results with warnings. JobSpy covers LinkedIn, Indeed and Naukri. Unstop supplements internships. Adzuna requires credentials and runs on explicit selection or empty primary results in default search.
+3. Matching uses skill evidence and semantic similarity. Explanation and proof services can use local generation. Match explanations also have a deterministic path. Gaps drive study items. Saved preferences feed scheduling and resource selection. A job-specific plan can add generated project and practice phases.
+4. The live client starts via quick-start. A blueprint captures role, resume and optional repository evidence, rubric and fit thresholds. The execution flow submits answers, requests adaptive decisions and grades answers separately. Stored answers support scorecard refresh and gap sync. See the status ledger for role selection limitations.
+5. `services/llm/interview_llama.py` uses dedicated Ollama settings (1B questions, 3B assessment). Python selects topics and checks structured outputs. Project claims, code excerpts and available public documentation inform generation. Background preparation is optional. The model can still make factual errors. A refusal check handles explicit non-answers. Python aggregates rubric scores on 0-5 and derives a 0-100 fit score with default strong/neutral boundaries of 70/50. Proctor events are separate evidence.
+6. The generic model layer supports Ollama and configured remote providers. Its unset Ollama model fallback is qwen3.5:9b. The example environment explicitly selects Llama. Check the actual call site before enabling cloud processing. Local inference is serialized per backend process, so multiple attempts can queue.
 
-### AI/NLP modules
+## Operational boundaries
 
-AI and NLP capabilities will live outside API routes. Initial candidates are sentence-transformers for embeddings, Whisper-compatible transcription, and narrowly scoped LLM integrations. Each model-dependent feature should expose a testable interface and support evaluation.
-
-### Integration adapters
-
-External systems are accessed through adapters rather than being absorbed into the core application:
-
-- **Plugs:** retain its existing FastAPI, Playwright, MongoDB, and Flutter implementation. A future adapter will normalize its job output for CareerLens.
-- **Outreach Assistant:** retain the existing .NET executable. A future integration will require explicit user approval before any outreach action and will record the action outcome.
-
-## Initial module boundaries
-
-The backend will eventually be organized by functional modules, for example profile, resume, jobs, matching, skills, roadmaps, applications, outreach, and interviews. Shared infrastructure should be kept small and introduced only when a feature requires it.
-
-### Interview blueprint foundation
-
-The interview preparation module now has a persisted blueprint aggregate. A
-blueprint references a resume and job, and owns competency, question-plan, and
-rubric child records. Generation is an application-service workflow: the
-service loads persisted resume analysis and job requirements, calls the
-provider-neutral `LLMGenerationProvider`, validates grounded structured JSON,
-and asks a repository to persist the complete aggregate atomically. API routes
-only validate HTTP input, map domain errors, and return Pydantic responses.
-
-Blueprint generation is deliberately separate from an executed
-`InterviewSession`. The existing deterministic question/session flow remains
-backward compatible, while future milestones can start a session from a
-validated blueprint. Blueprint records store references and the evidence
-strings needed to explain why a question is relevant; raw resume contents and
-candidate performance scores are not stored in the blueprint.
-
-The J5.2 execution engine uses `InterviewExecutionSession` and immutable
-`InterviewSessionQuestion` snapshots. A session is created from a persisted
-blueprint in one transaction, starts explicitly, and accepts only the next
-unanswered snapshot in order. Answers and progress are committed together;
-the final answer transitions the session to `completed`. This separate table
-family preserves the existing legacy interview-session API while making
-blueprint execution resumable and auditable.
-
-Adaptive decisions are requested explicitly after a planned answer through
-`POST /interview-preparation/sessions/{session_id}/adaptive-decision`. The
-answer is already committed before provider generation starts, so provider
-failure leaves the answer and session progress intact. A unique
-session/parent-question decision constraint makes retries idempotent; a short
-row-locked transaction persists either a `continue` decision or one follow-up
-snapshot. Follow-ups use fractional conversation ordering and do not open a
-second answer model.
-
-### J5.4 answer evaluation and scorecards
-
-Submitted execution answers are evaluated separately from answer submission.
-The evaluation service loads the immutable session question, its persisted
-blueprint competency and rubric criteria, the submitted answer, and grounded
-resume/job context before calling the provider abstraction. Provider JSON is
-validated strictly: every configured criterion must appear exactly once, all
-evidence excerpts must occur in the submitted answer, and scores remain on the
-blueprint's 0-5 scale. The repository persists one evaluation per answer and
-its criterion rows atomically, then maintains one scorecard per execution
-session.
-
-Scorecards aggregate evaluated answers by competency using blueprint weights.
-Unevaluated answers remain pending and are not treated as zero. Evaluation is
-advisory only; it never changes session progression, creates follow-up
-questions, or makes hiring decisions. Provider calls happen outside the
-persistence transaction, and retries return an existing evaluation protected
-by a database uniqueness constraint.
-
-### Structured Ollama generation
-
-Blueprint and answer-evaluation generation use the provider-neutral
-`LLMGenerationProvider` boundary. The local Ollama implementation additionally
-supports structured generation by sending the Pydantic JSON schema through
-Ollama's native `format` request field. Services keep Pydantic as the final
-validation authority and accept only one unambiguous JSON object, either plain
-JSON or a complete code fence. A single corrective retry is allowed after
-malformed, schema-invalid, or grounding-invalid output; provider availability
-and timeout failures are not retried. Invalid output is never persisted.
-
-## Deferred decisions
-
-- Authentication provider and authorization model
-- Database schema, migration tooling, and local PostgreSQL workflow
-- API versioning and error-response conventions
-- LLM provider, data-retention policy, and evaluation datasets
-- Real-time interview transport and media storage policy
-- Docker and deployment topology
-
-These must be decided deliberately as related features are introduced.
+Browser camera analysis produces client-reported events. Optional Deepgram uploads send audio to an external service and can return word timing and speaker labels. Piston receives source and test input on a separate runner. Repository analysis can read public code. Treat all returned content as untrusted. Keep secrets server-side, bound requests and avoid logging raw inputs. A process health response does not establish database, file, model or provider readiness.

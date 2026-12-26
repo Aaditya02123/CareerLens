@@ -1,12 +1,7 @@
-from collections.abc import Generator
-
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import adaptive_interview as api_module
-from app.core.database import get_db
-from app.main import app
 from app.models.interview_execution import AdaptiveDecisionResponse
 from app.services.adaptive_interview_service import (
     AdaptiveProviderError,
@@ -17,15 +12,7 @@ from app.services.interview_execution_service import (
 )
 
 
-@pytest.fixture
-def client(monkeypatch) -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
-
-
-def test_adaptive_decision_success(client, monkeypatch):
+def test_adaptive_decision_success(owned_client, monkeypatch):
     class FakeService:
         def __init__(self, db):
             pass
@@ -39,7 +26,7 @@ def test_adaptive_decision_success(client, monkeypatch):
             )
 
     monkeypatch.setattr(api_module, "AdaptiveInterviewService", FakeService)
-    response = client.post(
+    response = owned_client.post(
         "/interview-preparation/sessions/1/adaptive-decision",
         json={"parent_question_id": 2},
     )
@@ -57,7 +44,7 @@ def test_adaptive_decision_success(client, monkeypatch):
     ],
 )
 def test_adaptive_decision_error_mapping(
-    client,
+    owned_client,
     monkeypatch,
     exception,
     expected_status,
@@ -70,7 +57,7 @@ def test_adaptive_decision_error_mapping(
             raise exception
 
     monkeypatch.setattr(api_module, "AdaptiveInterviewService", FakeService)
-    response = client.post(
+    response = owned_client.post(
         "/interview-preparation/sessions/1/adaptive-decision",
         json={"parent_question_id": 2},
     )

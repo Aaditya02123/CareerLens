@@ -2,12 +2,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import learning_roadmap as api_module
-from app.core.database import get_db
-from app.main import app
 from app.models.learning_roadmap import (
     JobLearningRoadmapResponse,
     LearningRoadmapItem,
@@ -50,19 +47,6 @@ def make_item(progress_status="not_started"):
     )
 
 
-@pytest.fixture
-def client():
-    previous_overrides = app.dependency_overrides.copy()
-    app.dependency_overrides[get_db] = lambda: object()
-
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
-        app.dependency_overrides.update(previous_overrides)
-
-
 @pytest.mark.parametrize(
     "progress_status",
     [
@@ -73,7 +57,7 @@ def client():
 )
 def test_successful_progress_update_returns_http_200(
     monkeypatch,
-    client,
+    owned_client,
     progress_status,
 ):
     item = make_item()
@@ -86,7 +70,7 @@ def test_successful_progress_update_returns_http_200(
         ),
     )
 
-    response = client.patch(
+    response = owned_client.patch(
         "/roadmaps/items/10/progress",
         json={"progress_status": progress_status},
     )
@@ -104,9 +88,9 @@ def test_successful_progress_update_returns_http_200(
 
 
 def test_invalid_progress_status_returns_http_422(
-    client,
+    owned_client,
 ):
-    response = client.patch(
+    response = owned_client.patch(
         "/roadmaps/items/10/progress",
         json={"progress_status": "paused"},
     )
@@ -116,7 +100,7 @@ def test_invalid_progress_status_returns_http_422(
 
 def test_unknown_item_id_returns_http_404(
     monkeypatch,
-    client,
+    owned_client,
 ):
     monkeypatch.setattr(
         api_module,
@@ -126,7 +110,7 @@ def test_unknown_item_id_returns_http_404(
         ),
     )
 
-    response = client.patch(
+    response = owned_client.patch(
         "/roadmaps/items/999/progress",
         json={"progress_status": "in_progress"},
     )
@@ -139,7 +123,7 @@ def test_unknown_item_id_returns_http_404(
 
 def test_database_error_returns_http_500(
     monkeypatch,
-    client,
+    owned_client,
 ):
     monkeypatch.setattr(
         api_module,
@@ -152,7 +136,7 @@ def test_database_error_returns_http_500(
         ),
     )
 
-    response = client.patch(
+    response = owned_client.patch(
         "/roadmaps/items/10/progress",
         json={"progress_status": "completed"},
     )
@@ -165,7 +149,7 @@ def test_database_error_returns_http_500(
 
 def test_roadmap_get_includes_persisted_progress_status(
     monkeypatch,
-    client,
+    owned_client,
 ):
     expected = JobLearningRoadmapResponse(
         resume_id=5,
@@ -191,7 +175,7 @@ def test_roadmap_get_includes_persisted_progress_status(
         mocked_builder,
     )
 
-    response = client.get(
+    response = owned_client.get(
         "/roadmaps/resumes/5/jobs/1",
     )
 
@@ -215,7 +199,7 @@ def test_roadmap_get_includes_persisted_progress_status(
 
 def test_roadmap_get_includes_persisted_progress_status(
     monkeypatch,
-    client,
+    owned_client,
 ):
     expected = JobLearningRoadmapResponse(
         resume_id=5,
@@ -245,7 +229,7 @@ def test_roadmap_get_includes_persisted_progress_status(
         mocked_builder,
     )
 
-    response = client.get(
+    response = owned_client.get(
         "/roadmaps/resumes/5/jobs/1",
     )
 
@@ -253,6 +237,7 @@ def test_roadmap_get_includes_persisted_progress_status(
     assert response.json() == {
         "resume_id": 5,
         "job_id": 1,
+        "phases": None,
         "total_items": 1,
         "total_minimum_hours": 0,
         "total_maximum_hours": 0,

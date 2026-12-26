@@ -2,6 +2,10 @@
 
 Record durable decisions here as the project evolves. Each entry should include the context, decision, consequences, date, and any alternatives considered.
 
+## 2026-12-26 - Baseline and maintenance
+
+Keep the current React/Vite SPA and FastAPI monolith. Use Alembic as the schema upgrade path. Early revisions load live ORM metadata, so CI must exercise an empty PostgreSQL database as well as unit tests. Keep mounted legacy APIs until their consumers and data have a retirement plan. The [current architecture](architecture.md) and [verification ledger](implementation-status.md) take precedence over historical implementation notes, including older scoring strategies.
+
 ## D-000: First-party authentication and protected resources
 
 - **Status:** Accepted
@@ -15,7 +19,7 @@ Record durable decisions here as the project evolves. Each entry should include 
 - **Status:** Accepted
 - **Date:** 2026-09-02
 - **Context:** CareerLens covers several distinct domains but is being built as a learning-oriented major project.
-- **Decision:** Use one Next.js frontend and one FastAPI backend with internal module boundaries; do not begin with microservices.
+- **Decision:** Use one frontend (originally proposed as Next.js, implemented with React and Vite) and one FastAPI backend with internal module boundaries; do not begin with microservices.
 - **Consequences:** Development and debugging stay simpler. Modules must still have clear responsibilities so that future extraction remains possible if justified.
 
 ## D-002: Keep existing systems external

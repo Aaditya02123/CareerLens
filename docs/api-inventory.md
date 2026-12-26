@@ -1,0 +1,81 @@
+# API and frontend coverage
+
+The FastAPI schema exposes 73 operations. 42 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
+
+Only health, registration and login are public in this table. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
+
+| Method and path | SPA action or boundary |
+| --- | --- |
+| `GET /health` | Service status |
+| `POST /auth/register` | Register |
+| `POST /auth/login` | Sign in |
+| `GET /auth/me` | Restore account |
+| `GET /profile` | Static profile, API only |
+| `POST /resume` | Upload file |
+| `GET /users/{user_id}/resumes` | Select resume |
+| `GET /resume/{stored_filename}/text` | API only |
+| `GET /resume/{stored_filename}/parsed` | API only |
+| `GET /resume/{stored_filename}/skills` | API only |
+| `GET /resume/{stored_filename}/analysis` | Review extracted evidence |
+| `POST /users` | API only |
+| `GET /users/{user_id}` | API only |
+| `POST /jobs/discover/resumes/{resume_id}` | Discover openings |
+| `POST /jobs/roles/resumes/{resume_id}` | Suggest roles |
+| `POST /jobs/{job_id}/plan/resumes/{resume_id}` | Create job plan |
+| `POST /jobs` | API only |
+| `GET /jobs` | Browse openings |
+| `GET /jobs/{job_id}` | Job details |
+| `GET /users/{user_id}/learning-preferences` | Load preferences |
+| `PUT /users/{user_id}/learning-preferences` | Save preferences |
+| `GET /matching/resumes/{resume_id}/jobs/{job_id}` | API only |
+| `GET /semantic-matching/resumes/{resume_id}/jobs/{job_id}` | API only |
+| `GET /hybrid-matching/resumes/{resume_id}/jobs/{job_id}` | API only |
+| `GET /matching/resumes/{resume_id}/jobs` | Compare openings |
+| `GET /matching/resumes/{resume_id}/jobs/{job_id}/explanation` | Match breakdown |
+| `GET /matching/resumes/{resume_id}/jobs/{job_id}/ai-explanation` | Why it fits |
+| `GET /matching/resumes/{resume_id}/jobs/{job_id}/skill-proof` | Skill proof |
+| `GET /recommendations/resumes/{resume_id}` | Recommendations |
+| `GET /roadmaps/resumes/{resume_id}/jobs/{job_id}` | Open roadmap |
+| `PATCH /roadmaps/items/{item_id}/progress` | Update progress |
+| `GET /roadmaps/resumes/{resume_id}/jobs/{job_id}/schedule` | Schedule |
+| `GET /skill-gap/resumes/{resume_id}/jobs/{job_id}` | Skill gaps |
+| `GET /learning-resources/{skill}` | Resources without preferences |
+| `GET /users/{user_id}/learning-resources/{skill}` | Personalized resources |
+| `POST /applications` | Track application |
+| `GET /applications/{application_id}` | API only |
+| `GET /users/{user_id}/applications` | Tracked jobs |
+| `PATCH /applications/{application_id}/status` | Update status |
+| `GET /interview-preparation/resumes/{resume_id}/jobs/{job_id}` | API only |
+| `POST /interview-sessions` | Legacy API only |
+| `GET /interview-sessions/{session_id}/questions` | Legacy API only |
+| `GET /interview-sessions/{session_id}/next-question` | Legacy API only |
+| `GET /interview-sessions/{session_id}/progress` | Legacy API only |
+| `PATCH /interview-sessions/{session_id}/status` | Legacy API only |
+| `POST /interview-sessions/{session_id}/answers` | Legacy API only |
+| `POST /interview-sessions/{session_id}/answers/{answer_id}/evaluate` | Legacy API only |
+| `POST /interview-sessions/{session_id}/answers/{answer_id}/evaluate-llm` | Legacy API only |
+| `GET /interview-sessions/{session_id}/report` | Legacy API only |
+| `POST /interview-preparation/resumes/{resume_id}/jobs/{job_id}/blueprint` | API only |
+| `GET /interview-preparation/blueprints/{blueprint_id}` | API only |
+| `DELETE /interview-preparation/blueprints/{blueprint_id}` | API only |
+| `GET /interview-preparation/resumes/{resume_id}/blueprints` | API only |
+| `POST /interview-preparation/resumes/{resume_id}/quick-start` | Start practice |
+| `GET /interview-preparation/resumes/{resume_id}/sessions` | Practice history |
+| `POST /interview-preparation/blueprints/{blueprint_id}/sessions` | API only |
+| `GET /interview-preparation/sessions/{session_id}` | Review session |
+| `POST /interview-preparation/sessions/{session_id}/start` | API only |
+| `POST /interview-preparation/sessions/{session_id}/answers` | Submit answer |
+| `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/run-code` | Piston, API only |
+| `POST /interview-preparation/sessions/{session_id}/answers/audio` | Optional voice upload |
+| `POST /interview-preparation/sessions/{session_id}/adaptive-decision` | Choose follow-up |
+| `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/evaluate` | Grade answer |
+| `GET /interview-preparation/sessions/{session_id}/answers/{answer_id}/evaluation` | Client helper only |
+| `GET /interview-preparation/sessions/{session_id}/scorecard` | Review scores |
+| `POST /interview-preparation/sessions/{session_id}/proctoring-events` | Record event |
+| `GET /interview-preparation/sessions/{session_id}/proctoring-summary` | Integrity review |
+| `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/model-answer` | Request exemplar |
+| `POST /interview-preparation/sessions/{session_id}/sync-roadmap` | Sync gaps |
+| `GET /github/oauth/status` | OAuth setup only |
+| `GET /github/oauth/authorize-url` | OAuth setup only |
+| `GET /interview-preparation/resumes/{resume_id}/github/discover` | Find repositories |
+| `POST /interview-preparation/resumes/{resume_id}/github/analyze` | Analyze repositories |

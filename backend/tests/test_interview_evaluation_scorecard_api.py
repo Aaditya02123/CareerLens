@@ -1,13 +1,9 @@
-from collections.abc import Generator
 from datetime import datetime, timezone
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import interview_evaluation_scorecard as api_module
-from app.core.database import get_db
-from app.main import app
 from app.models.interview_scorecard import (
     AnswerEvaluationResponse,
     InterviewScorecardResponse,
@@ -20,14 +16,6 @@ from app.services.interview_evaluation_scorecard_service import (
 from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
-
-
-@pytest.fixture
-def client() -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
 
 
 def _evaluation_response() -> AnswerEvaluationResponse:
@@ -50,7 +38,7 @@ def _evaluation_response() -> AnswerEvaluationResponse:
     )
 
 
-def test_evaluate_answer_returns_201(client, monkeypatch):
+def test_evaluate_answer_returns_201(owned_client, monkeypatch):
     class FakeService:
         def __init__(self, db):
             pass
@@ -59,7 +47,7 @@ def test_evaluate_answer_returns_201(client, monkeypatch):
             return _evaluation_response()
 
     monkeypatch.setattr(api_module, "InterviewEvaluationScorecardService", FakeService)
-    response = client.post(
+    response = owned_client.post(
         "/interview-preparation/sessions/2/answers/3/evaluate"
     )
 
@@ -78,7 +66,7 @@ def test_evaluate_answer_returns_201(client, monkeypatch):
     ],
 )
 def test_evaluate_answer_error_mapping(
-    client,
+    owned_client,
     monkeypatch,
     exception,
     expected_status,
@@ -91,7 +79,7 @@ def test_evaluate_answer_error_mapping(
             raise exception
 
     monkeypatch.setattr(api_module, "InterviewEvaluationScorecardService", FakeService)
-    response = client.post(
+    response = owned_client.post(
         "/interview-preparation/sessions/2/answers/3/evaluate"
     )
 
@@ -100,7 +88,7 @@ def test_evaluate_answer_error_mapping(
         assert "internal" not in response.text
 
 
-def test_get_evaluation_and_scorecard(client, monkeypatch):
+def test_get_evaluation_and_scorecard(owned_client, monkeypatch):
     evaluation = _evaluation_response()
     scorecard = InterviewScorecardResponse(
         session_id=2,
@@ -125,10 +113,10 @@ def test_get_evaluation_and_scorecard(client, monkeypatch):
             return scorecard
 
     monkeypatch.setattr(api_module, "InterviewEvaluationScorecardService", FakeService)
-    evaluation_response = client.get(
+    evaluation_response = owned_client.get(
         "/interview-preparation/sessions/2/answers/3/evaluation"
     )
-    scorecard_response = client.get(
+    scorecard_response = owned_client.get(
         "/interview-preparation/sessions/2/scorecard"
     )
 

@@ -1,23 +1,14 @@
-# CareerLens Development Guide
+# CareerLens development guide
 
-## Project context
+CareerLens is a B.Tech career intelligence project. Read [setup](README.md), [architecture](docs/architecture.md), [implementation status](docs/implementation-status.md) and the [route inventory](docs/api-inventory.md) before changing the affected flow. Requirements describe intent. Confirm current behavior against source and tests.
 
-CareerLens is a learning-oriented B.Tech major project: an AI-powered career intelligence platform for students, freshers, professionals, and career switchers. It will support career profiles, resume intelligence, job discovery and matching, skill-gap analysis, learning roadmaps, applications, user-approved outreach, and personalized mock interviews.
+## Working architecture
 
-The project starts as a modular monolith. The intended request path is:
-
-`Next.js frontend -> FastAPI backend -> service layer -> repositories/database`
-
-Keep AI/NLP work separate from API routes. PostgreSQL with pgvector is the planned initial data store for relational and vector-search needs.
-
-## Planned stack
-
-- Frontend: Next.js, TypeScript, React, Tailwind CSS
-- Backend: Python, FastAPI
-- Data: PostgreSQL and pgvector
-- AI/NLP: sentence-transformers initially, LLM integrations where justified, Whisper-compatible speech-to-text
-
-Docker is deferred until the project has a clear local development shape.
+- `frontend/` is the active Vite, React and JavaScript application. Follow existing workspace components, CSS tokens, Tailwind styles, keyboard behavior and light/dark themes. Keep HTTP clients in `src/services/api`.
+- `backend/app/` is a FastAPI modular monolith. Use the router, service, repository and SQLAlchemy model boundaries. Keep prompts, provider calls and scoring independently testable.
+- PostgreSQL and private file storage hold state. Include an Alembic revision for schema changes. Check fresh installs and upgrades with disposable databases. Never reset a developer database to make a test pass.
+- Protect routes with the current user dependency and resource ownership checks, including nested IDs. Validate payloads and uploads. Keep credentials, resumes, recordings and archives out of commits and client bundles.
+- Trace controls through the API to stored or computed results. Identify static content, offline behavior and provider failures explicitly. Never present fixtures as live results.
 
 ## Existing components
 
@@ -37,6 +28,6 @@ Docker is deferred until the project has a clear local development shape.
 9. Record durable architectural choices in `docs/decisions.md`.
 10. Add learning-oriented explanations and, where useful, future notes under `docs/learning-notes/`.
 
-## Current scope
+## Review gate
 
-This repository bootstrap intentionally contains no application implementation, authentication, scraping, AI pipeline, database schema, or frontend setup. Add those only through later focused tasks.
+Run backend tests from backend with the virtual environment active (`python -m pytest -q -rs`). Run `npm run lint`, `npm test` and `npm run build` from frontend. Check both authorized and unauthorized requests and use synthetic inputs for provider smoke tests. Report skipped integrations and unverified paths. Update the API inventory and status with changes. Keep commits focused and wait for review before beginning another phase.

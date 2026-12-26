@@ -1,26 +1,11 @@
-from collections.abc import Generator
-
 import pytest
-from fastapi.testclient import TestClient
 
-from app.core.database import get_db
-from app.main import app
 from app.models.interview_evaluation import InterviewEvaluationResponse
 from app.services.interview_evaluation_service import (
     InterviewAnswerNotFoundError,
     InterviewSessionNotFoundError,
 )
 from app.api import interview_evaluation as evaluation_api
-
-
-@pytest.fixture
-def client() -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
 
 
 def evaluation_response() -> InterviewEvaluationResponse:
@@ -37,7 +22,7 @@ def evaluation_response() -> InterviewEvaluationResponse:
 
 
 def test_llm_evaluation_returns_200_and_response_model(
-    client,
+    owned_client,
     monkeypatch,
 ):
     expected = evaluation_response()
@@ -53,7 +38,7 @@ def test_llm_evaluation_returns_200_and_response_model(
         fake_evaluate_answer_with_llm,
     )
 
-    response = client.post(
+    response = owned_client.post(
         "/interview-sessions/1/answers/2/evaluate-llm"
     )
 
@@ -76,7 +61,7 @@ def test_llm_evaluation_returns_200_and_response_model(
     ],
 )
 def test_llm_evaluation_maps_missing_resources_to_404(
-    client,
+    owned_client,
     monkeypatch,
     service_error,
 ):
@@ -89,7 +74,7 @@ def test_llm_evaluation_maps_missing_resources_to_404(
         fake_evaluate_answer_with_llm,
     )
 
-    response = client.post(
+    response = owned_client.post(
         "/interview-sessions/1/answers/2/evaluate-llm"
     )
 
@@ -98,7 +83,7 @@ def test_llm_evaluation_maps_missing_resources_to_404(
 
 
 def test_deterministic_evaluation_endpoint_remains_separate(
-    client,
+    owned_client,
     monkeypatch,
 ):
     expected = evaluation_response()
@@ -124,7 +109,7 @@ def test_deterministic_evaluation_endpoint_remains_separate(
         fail_if_llm_called,
     )
 
-    response = client.post(
+    response = owned_client.post(
         "/interview-sessions/1/answers/2/evaluate"
     )
 

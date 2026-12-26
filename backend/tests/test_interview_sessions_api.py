@@ -1,13 +1,9 @@
-from collections.abc import Generator
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.api import interview_sessions as api_module
-from app.core.database import get_db
-from app.main import app
 from app.models.interview_session import (
     InterviewQuestionResponse,
     InterviewSessionProgressResponse,
@@ -199,18 +195,9 @@ class FakeService:
 
 
 @pytest.fixture
-def client(monkeypatch) -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = lambda: object()
-    monkeypatch.setattr(
-        api_module,
-        "InterviewSessionService",
-        FakeService,
-    )
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
+def client(owned_client, monkeypatch):
+    monkeypatch.setattr(api_module, "InterviewSessionService", FakeService)
+    return owned_client
 
 
 def test_list_questions_returns_answered_flags(client):

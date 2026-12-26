@@ -132,6 +132,13 @@ def test_user_aware_endpoint_returns_empty_unknown_skill(monkeypatch):
     }
 
 
+def test_other_users_resource_preferences_are_private(monkeypatch):
+    lookup = Mock()
+    monkeypatch.setattr(api_module, "get_learning_resources_for_user", lookup)
+    assert client.get("/users/999/learning-resources/python").status_code == 403
+    lookup.assert_not_called()
+
+
 def test_user_aware_endpoint_maps_unknown_user_to_404(monkeypatch):
     monkeypatch.setattr(
         api_module,
@@ -143,7 +150,7 @@ def test_user_aware_endpoint_maps_unknown_user_to_404(monkeypatch):
         ),
     )
 
-    response = client.get("/users/999/learning-resources/python")
+    response = client.get("/users/3/learning-resources/python")
 
     assert response.status_code == 404
     assert response.json()["detail"] == (
