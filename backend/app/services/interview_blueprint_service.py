@@ -34,6 +34,7 @@ from app.repositories.interview_blueprint_repository import (
     InterviewBlueprintRepository,
 )
 from app.repositories.job_repository import JobRepository
+from app.services.practice_role import practice_role
 from app.repositories.resume_analysis_repository import (
     ResumeAnalysisRepository,
 )
@@ -857,8 +858,9 @@ def build_deterministic_interview_blueprint_payload(
 def generate_interview_blueprint(
     *,
     resume_id: int,
-    job_id: int,
+    job_id: int | None,
     session: Session,
+    practice_title: str | None = None,
     config: InterviewBlueprintConfig | None = None,
     provider: LLMGenerationProvider | None = None,
 ) -> InterviewBlueprintResponse:
@@ -871,7 +873,8 @@ def generate_interview_blueprint(
             "The requested resume was not found."
         )
 
-    job = JobRepository(session).get_by_id(job_id)
+    job = (practice_role(practice_title) if job_id is None and practice_title
+           else JobRepository(session).get_by_id(job_id))
     if job is None:
         raise BlueprintJobNotFoundError("The requested job was not found.")
     if not job.description or not job.description.strip():

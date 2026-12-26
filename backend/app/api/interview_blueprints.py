@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.services.github_oauth import resolve
 from app.core.database import get_db
 from app.core.security import get_current_user, require_owned_blueprint, require_owned_resume
 from app.models.interview_blueprint import (
@@ -18,7 +19,6 @@ from app.models.interview_execution import (
     InterviewExecutionSession,
     InterviewExecutionSessionResponse,
 )
-from app.models.jobs import Job
 from app.models.user import User
 from app.services.interview_blueprint_service import (
     BlueprintJobDescriptionError,
@@ -45,7 +45,7 @@ router = APIRouter(tags=["Interview Blueprints"])
 
 
 class ResumeInterviewQuickStartRequest(InterviewBlueprintConfig):
-    target_role: str = "Full Stack Engineer"
+    target_role: str = Field(default="Full Stack Engineer", min_length=1, max_length=180, pattern=r"\S")
     interview_type: Literal["mixed", "technical", "behavioral", "scenario_based", "problem_solving"] = "mixed"
     difficulty: Literal["easy", "medium", "hard", "adaptive"] = "adaptive"
     duration_minutes: int = Field(default=30, ge=5, le=180)
@@ -79,6 +79,8 @@ def create_interview_blueprint(
 ) -> InterviewBlueprintResponse:
     try:
         require_owned_resume(resume_id, current_user, db)
+        if config:
+            config.github_token = resolve(current_user.id, config.github_token)
         return generate_interview_blueprint(
             resume_id=resume_id,
             job_id=job_id,
@@ -151,7 +153,7 @@ def list_resume_interview_blueprints(
     except BlueprintResumeNotFoundError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
-        raise HTTPException(400, str(error)) from error
+        raise HTTPException(400, "Invalid blueprint request.") from error
     except SQLAlchemyError as error:
         raise HTTPException(
             500,
@@ -195,32 +197,6 @@ def quick_start_resume_interview(
     require_owned_resume(resume_id, current_user, db)
     req = request or ResumeInterviewQuickStartRequest()
 
-    # Resolve job context
-    job = None
-    if req.job_id is not None:
-        job = db.get(Job, req.job_id)
-        if job is None:
-            raise HTTPException(404, "The specified job was not found.")
-    else:
-        # Match by title or fallback to first job
-        job = db.query(Job).filter(Job.title.ilike(f"%{req.target_role}%")).first()
-        if job is None:
-            job = db.query(Job).first()
-
-    if job is None:
-        # Create baseline target role job
-        job = Job(
-            title=req.target_role,
-            company="CareerLens Verified Track",
-            description=f"Core technical competencies and architectural expectations for {req.target_role}.",
-            responsibilities=[f"Deliver robust engineering solutions for {req.target_role}"],
-            required_skills=["Python", "FastAPI", "React", "Problem Solving"],
-            preferred_skills=["System Design", "Cloud Architecture"],
-        )
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-
     # Generate grounded blueprint
     config = InterviewBlueprintConfig(
         interview_type=req.interview_type,
@@ -229,14 +205,15 @@ def quick_start_resume_interview(
         question_count=req.question_count,
         github_repo_urls=req.github_repo_urls,
         github_username=req.github_username,
-        github_token=req.github_token,
+        github_token=resolve(current_user.id, req.github_token),
         fit_threshold_strong=req.fit_threshold_strong,
         fit_threshold_neutral=req.fit_threshold_neutral,
     )
     try:
         blueprint_resp = generate_interview_blueprint(
             resume_id=resume_id,
-            job_id=job.id,
+            job_id=req.job_id,
+            practice_title=req.target_role.strip(),
             session=db,
             config=config,
         )

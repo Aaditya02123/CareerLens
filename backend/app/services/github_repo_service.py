@@ -12,6 +12,7 @@ from urllib import error, parse, request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.outbound import open_provider, read_text
 from app.models.github_dossier import (
     GitHubAuthenticitySignals,
     GitHubCodeSnippet,
@@ -184,24 +185,17 @@ def parse_github_repo_identifier(raw: str) -> tuple[str, str]:
     if not candidate:
         raise GitHubRepoError("GitHub repository URL must not be empty.")
 
-    match = _GITHUB_REPO_RE.search(candidate)
-    if match:
-        owner, repo = match.group(1), match.group(2)
-    elif "/" in candidate and "://" not in candidate and " " not in candidate:
-        parts = [p for p in candidate.strip("/").split("/") if p]
-        if len(parts) < 2:
-            raise GitHubRepoError(f"Invalid GitHub repository reference: {raw}")
-        owner, repo = parts[0], parts[1]
-    else:
-        raise GitHubRepoError(
-            "Only valid github.com repository URLs or 'owner/repo' identifiers are supported."
-        )
-
+    match = re.fullmatch(
+        r"(?:(?:https://)?(?:www\.)?github\.com/)?([a-z0-9][a-z0-9-]{0,38})/([a-z0-9_.-]{1,104})/?",
+        candidate, re.I)
+    if not match:
+        raise GitHubRepoError("Use a GitHub repository URL or owner/repository.")
+    owner, repo = match.groups()
     repo = repo.removesuffix(".git").rstrip(".,;:)")
-    if not _OWNER_OR_REPO_RE.match(owner) or not _OWNER_OR_REPO_RE.match(repo):
+    if not _OWNER_OR_REPO_RE.fullmatch(owner) or not _OWNER_OR_REPO_RE.fullmatch(repo):
         raise GitHubRepoError("GitHub owner or repository name contains unsupported characters.")
-    if owner in {"settings", "topics", "explore", "orgs", "features"}:
-        raise GitHubRepoError(f"Not a valid GitHub repository URL: {raw}")
+    if owner.lower() in {"settings", "topics", "explore", "orgs", "features"}:
+        raise GitHubRepoError("Invalid GitHub repository.")
     return owner, repo
 
 
@@ -252,14 +246,14 @@ def _default_github_get(path: str, token: str | None = None) -> Any:
         "User-Agent": "CareerLens-Static-Inspector/1.0",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    effective_token = (token or os.getenv("GITHUB_TOKEN", "")).strip()
+    effective_token = (token or "").strip()
     if effective_token:
         headers["Authorization"] = f"Bearer {effective_token}"
 
     req = request.Request(url, headers=headers, method="GET")
     try:
-        with request.urlopen(req, timeout=12.0) as response:
-            return json.loads(response.read().decode("utf-8"))
+        with open_provider(req, timeout=12.0) as response:
+            return json.loads(read_text(response))
     except error.HTTPError as exc:
         if exc.code == 404:
             raise GitHubRepoError(
@@ -267,10 +261,10 @@ def _default_github_get(path: str, token: str | None = None) -> Any:
             ) from exc
         if exc.code == 403:
             raise GitHubRepoError(
-                "GitHub API rate limit reached or access denied. Add GITHUB_TOKEN or retry shortly."
+                "GitHub API rate limit reached or access denied. Retry shortly."
             ) from exc
         raise GitHubRepoError(f"GitHub API returned HTTP {exc.code}.") from exc
-    except (error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+    except (error.URLError, TimeoutError, ValueError) as exc:
         raise GitHubRepoError("Could not reach GitHub API right now.") from exc
 
 
@@ -479,16 +473,6 @@ class GitHubRepoService:
         self.db = db
         self._http_get = http_get or _default_github_get
 
-    @staticmethod
-    def oauth_status() -> dict[str, Any]:
-        client_id = os.getenv("GITHUB_CLIENT_ID", "").strip()
-        client_secret = os.getenv("GITHUB_CLIENT_SECRET", "").strip()
-        return {
-            "oauth_configured": bool(client_id and client_secret),
-            "client_id": client_id if client_id else None,
-            "scopes": ["read:user", "repo"],
-        }
-
     def list_public_repos_for_username(
         self,
         username: str,
@@ -497,7 +481,7 @@ class GitHubRepoService:
         limit: int = 8,
     ) -> list[GitHubRepoSummary]:
         clean_user = (username or "").strip().lstrip("@")
-        if not _OWNER_OR_REPO_RE.match(clean_user):
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,38}", clean_user):
             raise GitHubRepoError("Invalid GitHub username.")
         raw_repos = self._http_get(
             f"/users/{parse.quote(clean_user)}/repos?sort=updated&per_page={min(max(limit, 1), 20)}",
@@ -709,6 +693,6 @@ class GitHubRepoService:
             self.db.commit()
         except Exception as exc:
             self.db.rollback()
-            _LOGGER.warning("Could not cache GitHub dossier for %s: %s", repo_full_name, exc)
+            _LOGGER.warning("Could not cache GitHub dossier (%s)", type(exc).__name__)
 
         return dossier_payload

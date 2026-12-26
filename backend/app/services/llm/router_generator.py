@@ -7,6 +7,8 @@ import time
 from typing import Any, Literal
 from urllib import error, request
 
+from app.core.outbound import open_provider, read_text
+from app.services.llm.boundary import evidence_policy
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.observability import (
     remaining_generation_seconds,
@@ -84,7 +86,7 @@ class OpenAICompatibleGenerationProvider:
             "model": self.model,
             "temperature": self.temperature,
             "messages": [
-                {"role": "system", "content": system_prompt},
+                {"role": "system", "content": evidence_policy(system_prompt)},
                 {"role": "user", "content": prompt},
             ],
         }
@@ -107,11 +109,11 @@ class OpenAICompatibleGenerationProvider:
 
         provider_started_at = time.perf_counter()
         try:
-            with request.urlopen(
+            with open_provider(
                 http_request,
                 timeout=remaining_generation_seconds(self.timeout_seconds),
             ) as response:
-                raw_body = response.read().decode("utf-8")
+                raw_body = read_text(response)
         except error.HTTPError as exc:
             status_code = getattr(exc, "code", None)
             if use_json_object and status_code in {400, 422}:

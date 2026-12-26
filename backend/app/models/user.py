@@ -59,14 +59,6 @@ class User(Base):
     )
 
 
-class UserCreate(BaseModel):
-    """Request schema for creating a user."""
-
-    email: str
-    name: str
-    password: str
-
-
 class UserResponse(BaseModel):
     """Response schema for a user."""
 

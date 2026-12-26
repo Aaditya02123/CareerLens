@@ -1,8 +1,12 @@
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models.application import Application
+
+
+class ConcurrentStatusChange(Exception):
+    pass
 
 
 class ApplicationRepository:
@@ -81,11 +85,18 @@ class ApplicationRepository:
         status: str,
     ) -> Application:
         """Update and persist an application's status."""
-        application.status = status
-
         try:
+            result = self.session.execute(
+                update(Application).where(
+                    Application.id == application.id,
+                    Application.user_id == application.user_id,
+                    Application.status == application.status,
+                ).values(status=status).execution_options(synchronize_session=False)
+            )
+            if result.rowcount != 1:
+                raise ConcurrentStatusChange
             self.session.commit()
-        except SQLAlchemyError:
+        except (SQLAlchemyError, ConcurrentStatusChange):
             self.session.rollback()
             raise
 

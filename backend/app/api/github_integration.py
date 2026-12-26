@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import os
-import secrets
-from urllib import parse
+from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +18,7 @@ from app.models.resume import StructuredResume
 from app.models.skills import CategorizedSkillResult
 from app.models.user import User
 from app.repositories.resume_analysis_repository import ResumeAnalysisRepository
+from app.services import github_oauth
 from app.services.github_repo_service import (
     GitHubRepoError,
     GitHubRepoService,
@@ -32,34 +31,32 @@ router = APIRouter(tags=["GitHub Integration"])
 
 @router.get("/github/oauth/status")
 def github_oauth_status() -> dict:
-    """Report whether optional GitHub OAuth is configured for private repos."""
-    return GitHubRepoService.oauth_status()
+    return github_oauth.status()
 
 
 @router.get("/github/oauth/authorize-url")
-def github_oauth_authorize_url(
-    redirect_uri: str = Query(..., min_length=8),
-) -> dict[str, str]:
-    """Build a read-only GitHub OAuth authorization URL when client credentials exist."""
-    client_id = os.getenv("GITHUB_CLIENT_ID", "").strip()
-    if not client_id:
-        raise HTTPException(
-            501,
-            "GitHub OAuth is not configured on this server. Public URLs and transient read-only tokens remain supported.",
-        )
-    state = secrets.token_urlsafe(16)
-    query = parse.urlencode(
-        {
-            "client_id": client_id,
-            "redirect_uri": redirect_uri,
-            "scope": "read:user repo",
-            "state": state,
-        }
-    )
-    return {
-        "authorize_url": f"https://github.com/login/oauth/authorize?{query}",
-        "state": state,
-    }
+def github_oauth_authorize_url(redirect_uri: str = Query(..., max_length=512),
+                               current_user: User = Depends(get_current_user)):
+    return github_oauth.authorize(current_user.id, redirect_uri)
+
+
+class Callback(BaseModel):
+    code: str = Field(min_length=1, max_length=512, repr=False)
+    state: str = Field(min_length=32, max_length=128)
+
+
+@router.post("/github/oauth/callback")
+def complete_oauth(payload: Callback, current_user: User = Depends(get_current_user)):
+    return github_oauth.exchange(current_user.id, payload.state, payload.code)
+
+
+class Connection(BaseModel):
+    connection: str = Field(pattern=r"^oauth:[a-zA-Z0-9_-]{43}$", repr=False)
+
+
+@router.post("/github/oauth/disconnect", status_code=204)
+def disconnect_oauth(payload: Connection, current_user: User = Depends(get_current_user)) -> None:
+    github_oauth.disconnect(current_user.id, payload.connection)
 
 
 @router.get(
@@ -68,7 +65,7 @@ def github_oauth_authorize_url(
 )
 def discover_resume_github_repos(
     resume_id: int,
-    github_username: str | None = Query(default=None),
+    github_username: str | None = Query(default=None, max_length=40),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> GitHubDiscoveryResponse:
@@ -82,7 +79,10 @@ def discover_resume_github_repos(
     if analysis is not None and analysis.structured_resume:
         raw_blob = str(analysis.structured_resume)
         for repo_ref in extract_github_repos_from_text(raw_blob):
-            owner, repo = parse_github_repo_identifier(repo_ref)
+            try:
+                owner, repo = parse_github_repo_identifier(repo_ref)
+            except GitHubRepoError:
+                continue
             full_name = f"{owner}/{repo}"
             if full_name.lower() not in seen:
                 seen.add(full_name.lower())
@@ -109,7 +109,7 @@ def discover_resume_github_repos(
     return GitHubDiscoveryResponse(
         resume_id=resume_id,
         discovered_repos=discovered,
-        oauth_configured=GitHubRepoService.oauth_status()["oauth_configured"],
+        oauth_configured=github_oauth.status()["oauth_configured"],
     )
 
 
@@ -140,13 +140,14 @@ def analyze_resume_github_repos(
         )
 
         service = GitHubRepoService(db)
+        token = github_oauth.resolve(current_user.id, payload.github_token)
         target_refs = list(payload.repo_urls)
 
         if not target_refs and payload.github_username:
             try:
                 top_repos = service.list_public_repos_for_username(
                     payload.github_username,
-                    github_token=payload.github_token,
+                    github_token=token,
                     limit=3,
                 )
                 target_refs = [repo.html_url for repo in top_repos]
@@ -165,20 +166,20 @@ def analyze_resume_github_repos(
                     resume_id=resume_id,
                     structured_resume=structured_resume,
                     categorized_skills=categorized_skills,
-                    github_token=payload.github_token,
+                    github_token=token,
                 )
                 dossiers.append(dossier)
             except GitHubRepoError as error:
-                warnings.append(f"{ref}: {error}")
+                warnings.append(str(error))
 
         return GitHubAnalyzeResponse(
             resume_id=resume_id,
             dossiers=dossiers,
             warnings=warnings,
         )
-    except HTTPException:
+    except (HTTPException, github_oauth.OAuthError):
         raise
     except SQLAlchemyError as error:
         raise HTTPException(500, "Failed to persist or read GitHub repository analysis.") from error
     except Exception as error:
-        raise HTTPException(500, f"GitHub repository inspection failed: {error}") from error
+        raise HTTPException(500, "GitHub repository inspection failed.") from error

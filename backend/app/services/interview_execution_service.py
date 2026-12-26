@@ -172,6 +172,7 @@ class InterviewExecutionService:
             raise InterviewExecutionAnswerError("Answer cannot be empty.")
 
         question = self.repository.get_next_unanswered_question(record)
+        expected_question_id = expected_question_id or answer_data.session_question_id
         if expected_question_id is not None and (not question or question.id != expected_question_id):
             raise InterviewExecutionAnswerError("The active question has changed.")
         if question is None:

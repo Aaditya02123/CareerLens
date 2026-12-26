@@ -28,6 +28,7 @@ from app.repositories.interview_execution_repository import (
     InterviewExecutionRepository,
 )
 from app.repositories.job_repository import JobRepository
+from app.services.practice_role import practice_role
 from app.repositories.resume_analysis_repository import (
     ResumeAnalysisRepository,
 )
@@ -657,7 +658,8 @@ class InterviewEvaluationScorecardService:
             raise InterviewResumeAnalysisNotFoundError(
                 "No persisted resume analysis was found."
             )
-        job = JobRepository(self.session).get_by_id(blueprint.job_id)
+        job = (JobRepository(self.session).get_by_id(blueprint.job_id) if blueprint.job_id is not None
+                   else practice_role(blueprint.target_role))
         if job is None:
             raise InterviewJobNotFoundError("The source job was not found.")
 
@@ -851,7 +853,10 @@ class InterviewEvaluationScorecardService:
             else 0.0
         )
 
-        previous = self.evaluation_repository.list_by_session_id(session_id)
+        previous = self.evaluation_repository.list_by_session_id(session_id, for_update=True)
+        for existing in previous:
+            if existing.answer_id == answer_id:
+                return _response_for_session(existing, session_record)
         existing_data = [
             {
                 "answer_id": evaluation.answer_id,

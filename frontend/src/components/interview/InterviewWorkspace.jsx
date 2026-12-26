@@ -31,6 +31,7 @@ import {
   syncInterviewGapsToRoadmap,
 } from '../../services/api/interviewProctoring'
 import { fetchUserResumes, fetchResumeAnalysis } from '../../services/api/resumes'
+import { connectGitHub, disconnectGitHub } from '../../services/api/githubOAuth'
 import { fetchJob } from '../../services/api/jobs'
 import InterviewScorecard from './scorecard/InterviewScorecard'
 import HardwareCheckScreen from './HardwareCheckScreen'
@@ -81,6 +82,7 @@ export default function InterviewWorkspace({
   // GitHub Code Deep-Dive & Authenticity Configuration
   const [githubUsername, setGithubUsername] = useState('')
   const [githubRepoUrlsText, setGithubRepoUrlsText] = useState('')
+  const [githubConnection, setGithubConnection] = useState('')
   const [githubPrivateToken, setGithubPrivateToken] = useState('')
   const [showPrivateTokenField, setShowPrivateTokenField] = useState(false)
   const [discoveredRepos, setDiscoveredRepos] = useState([])
@@ -272,6 +274,26 @@ export default function InterviewWorkspace({
     }
   }, [loadScorecard])
 
+  async function handleGithubConnection() {
+    setGithubError('')
+    setGithubInspecting(true)
+    try {
+      if (githubConnection) {
+        await disconnectGitHub(githubConnection)
+        setGithubConnection('')
+        return
+      }
+      const { username, connection } = await connectGitHub()
+      setGithubConnection(connection)
+      setGithubUsername(username)
+      setGithubPrivateToken('')
+    } catch (error) {
+      setGithubError(error.message)
+    } finally {
+      setGithubInspecting(false)
+    }
+  }
+
   async function handleInspectGithubRepos() {
     if (!selectedResumeId || typeof analyzeResumeGithubRepos !== 'function') return
     setGithubInspecting(true)
@@ -287,7 +309,7 @@ export default function InterviewWorkspace({
       const result = await analyzeResumeGithubRepos(selectedResumeId, {
         repoUrls,
         githubUsername,
-        githubToken: githubPrivateToken,
+        githubToken: githubPrivateToken.trim() || githubConnection,
       })
       setGithubDossiers(result?.dossiers || [])
       setGithubWarnings(result?.warnings || [])
@@ -336,8 +358,8 @@ export default function InterviewWorkspace({
     if (githubUsername.trim()) {
       payload.github_username = githubUsername.trim()
     }
-    if (githubPrivateToken.trim()) {
-      payload.github_token = githubPrivateToken.trim()
+    if (githubPrivateToken.trim() || githubConnection) {
+      payload.github_token = githubPrivateToken.trim() || githubConnection
     }
 
     try {
@@ -796,10 +818,17 @@ export default function InterviewWorkspace({
                       >
                         {showPrivateTokenField
                           ? 'Hide Private Repo Token'
-                          : githubOauthConfigured
-                          ? 'Inspect Private Repo (Token / OAuth Ready)'
                           : 'Inspect Private Repo (Transient Read-Only Token)'}
                       </button>
+
+                      {githubOauthConfigured && (
+                        <button type="button" disabled={githubInspecting}
+                          onClick={handleGithubConnection}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--cl-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--cl-accent)]/10 disabled:opacity-50">
+                          <GitBranch className="h-3.5 w-3.5" />
+                          {githubConnection ? 'Disconnect GitHub' : 'Connect public GitHub profile'}
+                        </button>
+                      )}
 
                       <button
                         type="button"

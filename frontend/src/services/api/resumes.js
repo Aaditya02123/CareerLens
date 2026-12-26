@@ -1,8 +1,6 @@
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
 
-export const CAREERLENS_DEV_USER_ID = 3
-
 async function readJsonResponse(response) {
   let body = null
 
@@ -27,7 +25,8 @@ export async function fetchUserResumes(
   userId = null,
 ) {
   const storedUser = getStoredUser()
-  const activeUserId = storedUser?.id || userId || CAREERLENS_DEV_USER_ID
+  const activeUserId = storedUser?.id || userId
+  if (!activeUserId) throw new Error('Please sign in to continue.')
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
@@ -77,7 +76,8 @@ export async function uploadResume(
   }
 
   const storedUser = getStoredUser()
-  const activeUserId = storedUser?.id || userId || CAREERLENS_DEV_USER_ID
+  const activeUserId = storedUser?.id || userId
+  if (!activeUserId) throw new Error('Please sign in to continue.')
 
   const formData = new FormData()
   formData.append('file', file)

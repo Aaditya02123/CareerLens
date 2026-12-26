@@ -71,7 +71,7 @@ def upsert_learning_preferences(
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
+            detail="Check your learning preferences and target date.",
         ) from error
     except SQLAlchemyError as error:
         raise HTTPException(

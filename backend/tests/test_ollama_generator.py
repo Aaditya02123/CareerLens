@@ -49,7 +49,7 @@ class _Response:
     def __exit__(self, *args):
         return False
 
-    def read(self):
+    def read(self, limit):
         return json.dumps(self.payload).encode("utf-8")
 
 
@@ -62,7 +62,7 @@ def test_structured_generation_sends_native_json_schema(monkeypatch):
         return _Response({"message": {"content": '{"ok": true}'}})
 
     monkeypatch.setattr(
-        "app.services.llm.ollama_generator.request.urlopen",
+        "app.services.llm.ollama_generator.open_provider",
         fake_urlopen,
     )
     provider = OllamaGenerationProvider(timeout_seconds=17)
@@ -86,7 +86,7 @@ def test_provider_unavailable_error_is_classified(monkeypatch):
         raise URLError("offline")
 
     monkeypatch.setattr(
-        "app.services.llm.ollama_generator.request.urlopen",
+        "app.services.llm.ollama_generator.open_provider",
         raise_unavailable,
     )
 
@@ -99,7 +99,7 @@ def test_provider_timeout_is_classified(monkeypatch):
         raise TimeoutError()
 
     monkeypatch.setattr(
-        "app.services.llm.ollama_generator.request.urlopen",
+        "app.services.llm.ollama_generator.open_provider",
         raise_timeout,
     )
 
@@ -109,7 +109,7 @@ def test_provider_timeout_is_classified(monkeypatch):
 
 def test_provider_invalid_response_envelope_is_rejected(monkeypatch):
     monkeypatch.setattr(
-        "app.services.llm.ollama_generator.request.urlopen",
+        "app.services.llm.ollama_generator.open_provider",
         lambda *args, **kwargs: _Response({"message": {"content": ""}}),
     )
 
@@ -128,7 +128,7 @@ def test_interview_generation_limits(monkeypatch, operation, limit):
         assert payload["keep_alive"] == "30m"
         return _Response({"message": {"content": "ok"}})
 
-    monkeypatch.setattr("app.services.llm.ollama_generator.request.urlopen", respond)
+    monkeypatch.setattr("app.services.llm.ollama_generator.open_provider", respond)
     with generation_context(operation=operation, correlation_id="test", attempt=1):
         from app.services.llm.interview_llama import get_interview_provider
         monkeypatch.delenv("INTERVIEW_OLLAMA_MODEL", raising=False)

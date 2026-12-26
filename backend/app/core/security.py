@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -21,18 +22,25 @@ from app.models.user import User
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 _password_hash = PasswordHash.recommended()
+_development_secret = secrets.token_urlsafe(48)
 _algorithm = os.getenv("JWT_ALGORITHM", "HS256")
+if _algorithm not in {"HS256", "HS384", "HS512"}:
+    raise RuntimeError("Unsupported JWT signing algorithm.")
 _token_minutes = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 
 
 def _jwt_secret() -> str:
     secret = os.getenv("JWT_SECRET")
     environment = os.getenv("CAREERLENS_ENV", "development")
-    if secret:
+    if secret and len(secret.strip()) >= 32 and secret != "replace-with-a-random-32-byte-secret":
         return secret
     if environment == "development":
-        return "development-only-secret-change-before-deployment"
-    raise RuntimeError("JWT_SECRET must be configured outside development.")
+        return _development_secret
+    raise RuntimeError("Configure a strong JWT_SECRET of at least 32 characters.")
+
+
+# Validate before accepting registration writes or processing credentials.
+_jwt_secret()
 
 
 def hash_password(password: str) -> str:
@@ -65,9 +73,12 @@ def get_current_user(
             credentials.credentials,
             _jwt_secret(),
             algorithms=[_algorithm],
+            options={"require": ["sub", "exp"]},
         )
         user_id = int(payload["sub"])
-    except (InvalidTokenError, KeyError, TypeError, ValueError) as error:
+        if not 1 <= user_id <= 2_147_483_647:
+            raise ValueError
+    except (InvalidTokenError, KeyError, TypeError, ValueError, OverflowError) as error:
         raise HTTPException(status_code=401, detail="Invalid authentication token.") from error
 
     user = db.get(User, user_id)
@@ -145,3 +156,10 @@ def require_owned_roadmap_item(
         raise HTTPException(status_code=404, detail="Learning roadmap not found.")
     require_owned_resume(roadmap.resume_id, current_user, db)
     return item
+
+
+def require_job_publisher(current_user: User = Depends(get_current_user)) -> User:
+    allowed = {item.strip() for item in os.getenv("JOB_PUBLISHER_USER_IDS", "").split(",")}
+    if str(current_user.id) not in allowed:
+        raise HTTPException(403, "Job publishing permission required.")
+    return current_user

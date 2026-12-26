@@ -10,7 +10,6 @@ import { useAuth } from '../../context/AuthContext'
 import JobPhases from '../jobs/JobPhases'
 import { fetchJobs, fetchJob } from '../../services/api/jobs'
 import {
-  CAREERLENS_DEV_USER_ID,
   fetchUserResumes,
 } from '../../services/api/resumes'
 import {
@@ -718,7 +717,7 @@ function RecommendedNextSkill({
 
 export default function RoadmapWorkspace({ onPracticeRetry, initialJobId } = {}) {
   const { user } = useAuth()
-  const activeUserId = user?.id || CAREERLENS_DEV_USER_ID
+  const activeUserId = user?.id
   const [editPlanOpen, setEditPlanOpen] = useState(false)
 
   const [resume, setResume] = useState(null)

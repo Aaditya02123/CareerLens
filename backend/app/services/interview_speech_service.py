@@ -49,6 +49,8 @@ def submit_audio(db, session_id, question_id, audio, notes):
     if not transcript or not words:
         raise InterviewExecutionAnswerError("No speech detected. Please try again.")
     text = transcript + ("\n\n[Candidate Scratchpad / Code]:\n" + notes if notes else "")
+    if len(text) > 32000 or "\x00" in text:
+        raise InterviewExecutionAnswerError("Please shorten the answer or notes and retry.")
     return service.submit_answer(
         session_id, InterviewSessionAnswerCreate(answer=text),
         speech_words=words, expected_question_id=question_id,

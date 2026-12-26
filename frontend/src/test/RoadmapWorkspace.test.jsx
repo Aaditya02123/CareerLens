@@ -18,6 +18,8 @@ import {
 } from '../services/api/learningPreferences'
 import { fetchUserResumes } from '../services/api/resumes'
 
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 3 } }) }))
+
 vi.mock('../services/api/jobs', () => ({
   fetchJobs: vi.fn(),
 }))
@@ -35,7 +37,6 @@ vi.mock('../services/api/learningPreferences', () => ({
 }))
 
 vi.mock('../services/api/resumes', () => ({
-  CAREERLENS_DEV_USER_ID: 3,
   fetchUserResumes: vi.fn(),
 }))
 

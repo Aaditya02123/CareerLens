@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.repositories.application_repository import ConcurrentStatusChange
 from app.core.security import get_current_user, require_current_user_id
 from app.models.application import (
     ApplicationCreate,
@@ -50,7 +51,7 @@ def create_application(
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(error),
+            detail="Invalid application status or transition.",
         ) from error
     except IntegrityError as error:
         raise HTTPException(
@@ -147,6 +148,8 @@ def update_application_status(
             application_id=application_id,
             new_status=status_data.status,
         )
+    except ConcurrentStatusChange as error:
+        raise HTTPException(409, "Application status changed. Refresh and retry.") from error
     except ApplicationNotFoundError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -155,7 +158,7 @@ def update_application_status(
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(error),
+            detail="Invalid application status or transition.",
         ) from error
     except SQLAlchemyError as error:
         raise HTTPException(

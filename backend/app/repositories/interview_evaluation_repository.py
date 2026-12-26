@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from psycopg.errors import UniqueViolation
 
+from app.models.interview_execution import InterviewExecutionSession
 from app.models.interview_scorecard import (
     CriterionEvaluation,
     InterviewAnswerEvaluation,
@@ -34,7 +35,14 @@ class InterviewEvaluationRepository:
     def list_by_session_id(
         self,
         session_id: int,
+        *,
+        for_update: bool = False,
     ) -> list[InterviewAnswerEvaluation]:
+        if for_update:
+            # Serialize aggregate updates only after generation, including the first scorecard.
+            self.session.scalar(select(InterviewExecutionSession.id).where(
+                InterviewExecutionSession.id == session_id
+            ).with_for_update())
         statement = (
             select(InterviewAnswerEvaluation)
             .options(selectinload(InterviewAnswerEvaluation.criteria))

@@ -8,6 +8,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
+from app.core.urls import public_link
 from app.models.jobs import JobCreate
 from app.services.skill_extractor import extract_skills
 
@@ -15,7 +16,7 @@ from app.services.skill_extractor import extract_skills
 def listing(source, uid, title, company, location, url, description, posted=None, salary=None, remote=False):
     if not title or not url or not description or not str(url).startswith(("https://", "http://")):
         return
-    if not urlparse(url).hostname or len(url) > 2048:
+    if not public_link(url):
         return
     text = BeautifulSoup(str(description), "html.parser").get_text("\n", strip=True)[:30000]
     if not text.strip() or "\0" in text:

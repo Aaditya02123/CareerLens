@@ -5,6 +5,8 @@ import os
 from typing import Any
 from urllib import error, request
 
+from app.core.outbound import open_provider, read_text
+from app.services.llm.boundary import evidence_policy
 from app.services.llm.base import LLMEvaluationPayload
 
 
@@ -55,7 +57,7 @@ class OpenAICompatibleInterviewProvider:
             "messages": [
                 {
                     "role": "system",
-                    "content": (
+                    "content": evidence_policy(
                         "You are a careful interview-answer evaluator. "
                         "Return only the requested JSON object."
                     ),
@@ -78,12 +80,12 @@ class OpenAICompatibleInterviewProvider:
         )
 
         try:
-            with request.urlopen(
+            with open_provider(
                 http_request,
                 timeout=self.timeout_seconds,
             ) as response:
                 response_data = json.loads(
-                    response.read().decode("utf-8")
+                    read_text(response)
                 )
         except (error.URLError, error.HTTPError, TimeoutError) as exc:
             raise LLMProviderError(

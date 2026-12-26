@@ -2,6 +2,10 @@
 
 Record durable decisions here as the project evolves. Each entry should include the context, decision, consequences, date, and any alternatives considered.
 
+## 2026-12-26 - Phase 2 security boundaries
+
+Keep a single public registration route and an explicit server-side publisher allowlist. Practice without a job stores a nullable job reference to prevent interview inputs from entering shared listings. Require a real job for roadmap sync. Keep GitHub OAuth profile grants on the backend, scoped to the CareerLens user and time limited. Avoid broad repository write scopes. Use a separate fine-grained token for private reads. See [operational constraints](security.md).
+
 ## 2026-12-26 - Baseline and maintenance
 
 Keep the current React/Vite SPA and FastAPI monolith. Use Alembic as the schema upgrade path. Early revisions load live ORM metadata, so CI must exercise an empty PostgreSQL database as well as unit tests. Keep mounted legacy APIs until their consumers and data have a retirement plan. The [current architecture](architecture.md) and [verification ledger](implementation-status.md) take precedence over historical implementation notes, including older scoring strategies.

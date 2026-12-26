@@ -36,7 +36,7 @@ def get_ranked_jobs(
     except ValueError as error:
         raise HTTPException(
             status_code=400,
-            detail=str(error),
+            detail="Unable to rank jobs for this resume.",
         ) from error
     except ResumeAnalysisNotFoundError as error:
         raise HTTPException(

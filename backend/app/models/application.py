@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -75,7 +75,7 @@ class ApplicationCreate(BaseModel):
     user_id: int
     job_id: int
     status: str
-    notes: str | None = None
+    notes: str | None = Field(None, max_length=8000)
 
 
 class ApplicationStatusUpdate(BaseModel):

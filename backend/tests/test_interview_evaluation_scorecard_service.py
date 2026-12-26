@@ -158,7 +158,7 @@ class FakeEvaluationRepository:
             None,
         )
 
-    def list_by_session_id(self, session_id):
+    def list_by_session_id(self, session_id, *, for_update=False):
         return [item for item in self.evaluations if item.session_id == session_id]
 
     def persist_evaluation(self, **kwargs):

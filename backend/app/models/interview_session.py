@@ -185,7 +185,7 @@ class InterviewSessionCreate(BaseModel):
 
 class InterviewAnswerCreate(BaseModel):
     question_id: int
-    answer: str
+    answer: str = Field(min_length=1, max_length=32000, pattern=r"^[^\x00]+$")
 
 
 class InterviewQuestionResponse(BaseModel):

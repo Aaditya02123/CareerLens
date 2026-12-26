@@ -1,14 +1,13 @@
 from pathlib import Path
 from uuid import uuid4
-from zipfile import BadZipFile
+from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
+from xml.etree import ElementTree
 
 from docx import Document
-from docx.opc.exceptions import PackageNotFoundError
 from fastapi import UploadFile
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.models.resume import (
     Resume,
@@ -63,7 +62,8 @@ async def store_resume(
     original_filename = upload_file.filename
     content_type = upload_file.content_type
 
-    if not original_filename:
+    if (not original_filename or len(original_filename) > 255 or not original_filename.isprintable()
+            or any(c in original_filename for c in "/\\:")):
         raise UnsupportedResumeTypeError("A filename is required.")
 
     file_extension = Path(original_filename).suffix.lower()
@@ -83,57 +83,29 @@ async def store_resume(
 
     stored_filename = f"{uuid4().hex}{file_extension}"
     destination = STORAGE_DIRECTORY / stored_filename
-    file_stored = False
     bytes_written = 0
-    first_chunk = b""
-
+    created = False
     try:
-        with destination.open("wb") as output_file:
+        with destination.open("xb") as output_file:
+            created = True
             while chunk := await upload_file.read(1024 * 1024):
-                if not first_chunk:
-                    first_chunk = chunk
                 bytes_written += len(chunk)
                 if bytes_written > MAX_RESUME_BYTES:
-                    raise UnsupportedResumeTypeError(
-                        "Resume files must not exceed 10 MB."
-                    )
+                    raise UnsupportedResumeTypeError("Resume files must not exceed 10 MB.")
                 output_file.write(chunk)
-
-        file_stored = True
-    except Exception:
-        try:
-            destination.unlink()
-        except OSError:
-            pass
-        raise
-    finally:
-        await upload_file.close()
-
-    if not _matches_file_signature(file_extension, first_chunk):
-        try:
-            destination.unlink()
-        except OSError:
-            pass
-        raise UnsupportedResumeTypeError(
-            "The uploaded file contents do not match its declared type."
-        )
-
-    try:
-        resume_repository = ResumeRepository(session)
-        resume = resume_repository.create(
+        await run_in_threadpool(_validate_document, destination)
+        resume = ResumeRepository(session).create(
             user_id=user_id,
             original_filename=original_filename,
             stored_filename=stored_filename,
             content_type=content_type,
         )
-    except SQLAlchemyError:
-        if file_stored:
-            try:
-                destination.unlink()
-            except OSError:
-                pass
-
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
         raise
+    finally:
+        await upload_file.close()
 
     return ResumeUploadResponse(
         id=resume.id,
@@ -147,8 +119,47 @@ def _matches_file_signature(file_extension: str, content: bytes) -> bool:
     if file_extension == ".pdf":
         return content.startswith(b"%PDF-")
     if file_extension == ".docx":
-        return content.startswith(b"PK\\x03\\x04")
+        return content.startswith(b"PK\x03\x04")
     return False
+
+
+def _validate_document(path: Path) -> None:
+    invalid = "The file is not a supported, readable PDF or DOCX resume."
+    try:
+        with path.open("rb") as stream:
+            if path.stat().st_size > MAX_RESUME_BYTES or not _matches_file_signature(path.suffix, stream.read(8)):
+                raise ValueError
+            if path.suffix == ".pdf":
+                reader = PdfReader(path)
+                if reader.is_encrypted or not 1 <= len(reader.pages) <= 50:
+                    raise ValueError
+                return
+        with ZipFile(path) as archive:
+            entries = archive.infolist()
+            names = {item.filename for item in entries}
+            if (len(entries) > 512 or len(names) != len(entries)
+                    or sum(item.file_size for item in entries) > 32 * 1024 * 1024
+                    or not {"[Content_Types].xml", "_rels/.rels", "word/document.xml"} <= names):
+                raise ValueError
+            for item in entries:
+                name = item.filename.lower()
+                if (item.flag_bits & 1 or item.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
+                        or name.startswith("/") or "\\" in name or ":" in name or ".." in name.split("/")
+                        or name.endswith(".bin") or name.startswith(("word/embeddings/", "word/activex/"))):
+                    raise ValueError
+                if name.endswith((".xml", ".rels")):
+                    data = archive.read(item)
+                    if b"\x00" in data or b"<!DOCTYPE" in data.upper():
+                        raise ValueError
+                    if name == "word/document.xml":
+                        root = ElementTree.fromstring(data)
+                        if root.tag != "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}document":
+                            raise ValueError
+            if archive.testzip() is not None:
+                raise ValueError
+        Document(path)  # Verify package relationships and the Word main content type.
+    except Exception as error:
+        raise UnsupportedResumeTypeError(invalid) from error
 
 
 def get_resumes_by_user_id(
@@ -216,17 +227,15 @@ def extract_resume_text(stored_filename: str) -> ResumeTextResponse:
     """Extract raw text from an already-stored PDF or DOCX resume."""
     resume_path = _get_stored_resume_path(stored_filename)
 
+    _validate_document(resume_path)
     try:
         if resume_path.suffix.lower() == ".pdf":
             text = _extract_pdf_text(resume_path)
         else:
             text = _extract_docx_text(resume_path)
-    except (
-        PdfReadError,
-        BadZipFile,
-        PackageNotFoundError,
-        OSError,
-    ) as error:
+        if len(text) > 500_000:
+            raise ValueError
+    except Exception as error:
         raise ResumeExtractionError(
             "The resume text could not be extracted."
         ) from error

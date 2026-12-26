@@ -7,6 +7,7 @@ from app.models.interview_blueprint import InterviewBlueprint
 from app.models.interview_execution import InterviewExecutionSession
 from app.models.interview_scorecard import InterviewScorecard
 from app.models.learning_roadmap_db import LearningRoadmap, LearningRoadmapItem
+from app.repositories.resume_analysis_repository import ResumeAnalysisRepository
 from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
@@ -34,6 +35,11 @@ class InterviewRoadmapSyncService:
 
         resume_id = blueprint.resume_id
         job_id = blueprint.job_id
+        if job_id is None:
+            raise ValueError("Choose a job when starting practice to sync its roadmap.")
+
+        # Serialize concurrent automatic and manual syncs for this resume.
+        ResumeAnalysisRepository(self.db).lock_resume(resume_id)
 
         # 1. Get or create the LearningRoadmap
         stmt = select(LearningRoadmap).where(

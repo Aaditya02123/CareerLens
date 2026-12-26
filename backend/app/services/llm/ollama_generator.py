@@ -7,6 +7,8 @@ from threading import Lock
 from urllib import error, request
 from typing import Any
 
+from app.core.outbound import open_provider, read_text
+from app.services.llm.boundary import evidence_policy
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.observability import (
     current_generation_context,
@@ -115,7 +117,7 @@ class OllamaGenerationProvider:
             "messages": [
                 {
                     "role": "system",
-                    "content": system_prompt,
+                    "content": evidence_policy(system_prompt),
                 },
                 {
                     "role": "user",
@@ -157,8 +159,8 @@ class OllamaGenerationProvider:
                 raise TimeoutError("Local model is busy")
             try:
                 timeout = remaining_generation_seconds(self.timeout_seconds)
-                with request.urlopen(http_request, timeout=timeout) as response:
-                    response_body = response.read().decode("utf-8")
+                with open_provider(http_request, timeout=timeout) as response:
+                    response_body = read_text(response)
             finally:
                 _GENERATION_LOCK.release()
 

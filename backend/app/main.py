@@ -1,7 +1,9 @@
 import os
 
 from fastapi import Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 # Import the database initialization module so that all SQLAlchemy models
 # are registered before the application handles any ORM queries.
@@ -63,10 +65,19 @@ from app.api.semantic_matching import (
 )
 from app.api.skill_gap import router as skill_gap_router
 from app.api.users import router as users_router
+from app.core.http import RequestLimits, internal_error, invalid_request
 from app.core.security import get_current_user
-
+from app.services.github_oauth import OAuthError
 
 app = FastAPI(title="CareerLens API")
+app.add_middleware(RequestLimits)
+app.add_exception_handler(RequestValidationError, invalid_request)
+app.add_exception_handler(Exception, internal_error)
+
+
+@app.exception_handler(OAuthError)
+async def oauth_failure(request, exc):
+    return JSONResponse({"detail": str(exc)}, 400)
 
 
 _cors_origins_env = os.getenv("CORS_ALLOW_ORIGINS", "")

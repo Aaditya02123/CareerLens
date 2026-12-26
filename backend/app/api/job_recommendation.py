@@ -38,7 +38,7 @@ def get_job_recommendations(
     except ValueError as error:
         raise HTTPException(
             status_code=400,
-            detail=str(error),
+            detail="Unable to recommend jobs for this resume.",
         ) from error
     except ResumeAnalysisNotFoundError as error:
         raise HTTPException(

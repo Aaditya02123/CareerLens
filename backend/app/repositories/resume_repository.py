@@ -1,5 +1,4 @@
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.resume import Resume
@@ -29,12 +28,12 @@ class ResumeRepository:
         self.session.add(resume)
 
         try:
+            self.session.flush()
             self.session.commit()
-        except IntegrityError:
+        except Exception:
             self.session.rollback()
             raise
 
-        self.session.refresh(resume)
         return resume
 
     def get_by_id(self, resume_id: int) -> Resume | None:

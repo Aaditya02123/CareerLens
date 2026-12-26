@@ -10,7 +10,7 @@ from app.services.job_service import (
     JobService,
 )
 
-from app.core.security import get_current_user, require_owned_resume
+from app.core.security import get_current_user, require_owned_resume, require_job_publisher
 from app.services.job_ingestion.discovery import Search, discover, infer, profile
 from app.services.job_ingestion.plan import plan
 
@@ -23,7 +23,7 @@ def live_jobs(resume_id: int, search: Search, db: Session = Depends(get_db), use
     try:
         return discover(db, resume_id, search)
     except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+        raise HTTPException(422, "Unable to process this job search.") from exc
 
 
 @router.post("/jobs/roles/resumes/{resume_id}")
@@ -43,12 +43,12 @@ def job_plan(job_id: int, resume_id: int, db: Session = Depends(get_db), user=De
     except JobNotFoundError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(503, str(exc)) from exc
-
+        raise HTTPException(503, "Job planning is temporarily unavailable.") from exc
 
 
 @router.post(
     "/jobs",
+    dependencies=[Depends(require_job_publisher)],
     response_model=JobResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -69,7 +69,7 @@ def create_job(
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(error),
+            detail="Check the job fields and query parameters.",
         ) from error
     except IntegrityError as error:
         raise HTTPException(
@@ -135,7 +135,7 @@ def list_jobs(
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(error),
+            detail="Check the job fields and query parameters.",
         ) from error
 
     return [

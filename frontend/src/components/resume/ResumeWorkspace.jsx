@@ -6,7 +6,6 @@ import {
 } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import {
-  CAREERLENS_DEV_USER_ID,
   fetchResumeAnalysis,
   fetchUserResumes,
   uploadResume,
@@ -340,7 +339,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
   }
 
   const { user } = useAuth()
-  const activeUserId = user?.id || CAREERLENS_DEV_USER_ID
+  const activeUserId = user?.id
 
   const loadResumeWorkspace =
     useCallback(async () => {

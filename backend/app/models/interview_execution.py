@@ -279,7 +279,8 @@ class InterviewAdaptiveDecision(Base):
 
 
 class InterviewSessionAnswerCreate(BaseModel):
-    answer: str = Field(min_length=1)
+    session_question_id: int | None = Field(None, gt=0)
+    answer: str = Field(min_length=1, max_length=32000, pattern=r"^[^\x00]+$")
 
 
 class InterviewSessionQuestionResponse(BaseModel):

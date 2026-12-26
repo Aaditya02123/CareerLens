@@ -34,7 +34,7 @@ class InterviewBlueprintRepository:
         self,
         *,
         resume_id: int,
-        job_id: int,
+        job_id: int | None,
         target_role: str,
         interview_type: str,
         difficulty: str,

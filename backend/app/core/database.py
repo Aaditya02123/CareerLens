@@ -21,6 +21,7 @@ if DATABASE_URL.startswith("sqlite"):
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
+    hide_parameters=True,
     connect_args=connect_args,
 )
 
@@ -41,5 +42,8 @@ def get_db() -> Generator[Session, None, None]:
 
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

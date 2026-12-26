@@ -22,6 +22,7 @@ from app.repositories.interview_execution_repository import (
     InterviewExecutionRepository,
 )
 from app.repositories.job_repository import JobRepository
+from app.services.practice_role import practice_role
 from app.repositories.resume_analysis_repository import (
     ResumeAnalysisRepository,
 )
@@ -342,7 +343,8 @@ class AdaptiveInterviewService:
                 raise AdaptiveQuestionError(
                     "No persisted resume analysis was found."
                 )
-            job = JobRepository(self.session).get_by_id(blueprint.job_id)
+            job = (JobRepository(self.session).get_by_id(blueprint.job_id) if blueprint.job_id is not None
+                   else practice_role(blueprint.target_role))
             if job is None:
                 raise AdaptiveQuestionError("The source job was not found.")
 

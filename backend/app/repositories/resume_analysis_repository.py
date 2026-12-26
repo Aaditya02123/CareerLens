@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.resume_analysis import ResumeAnalysis
+from app.models.resume import Resume
 
 
 class ResumeAnalysisRepository:
@@ -10,6 +11,16 @@ class ResumeAnalysisRepository:
 
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def latest_for_user(self, user_id: int) -> ResumeAnalysis | None:
+        return self.session.scalar(
+            select(ResumeAnalysis).join(Resume, Resume.id == ResumeAnalysis.resume_id)
+            .where(Resume.user_id == user_id).order_by(Resume.id.desc()).limit(1)
+        )
+
+    def lock_resume(self, resume_id: int) -> None:
+        # Serialize first analysis and refreshes even when no analysis row exists yet.
+        self.session.scalar(select(Resume.id).where(Resume.id == resume_id).with_for_update())
 
     def create(
         self,

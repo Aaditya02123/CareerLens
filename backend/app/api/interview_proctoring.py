@@ -126,7 +126,7 @@ def sync_interview_gaps_to_roadmap(
     except InterviewExecutionSessionNotFoundError as error:
         raise HTTPException(404, str(error)) from error
     except ValueError as error:
-        raise HTTPException(400, str(error)) from error
+        raise HTTPException(400, "Select a job-linked interview with a valid roadmap.") from error
     except SQLAlchemyError as error:
         raise HTTPException(
             500, "Failed to sync interview gaps to learning roadmap."

@@ -1,8 +1,6 @@
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
 
-export const CAREERLENS_DEV_USER_ID = 3
-
 async function readJsonResponse(response, fallbackMessage) {
   let body = null
 
@@ -21,7 +19,8 @@ async function readJsonResponse(response, fallbackMessage) {
 
 export async function fetchLearningPreferences(userId = null) {
   const storedUser = getStoredUser()
-  const activeUserId = storedUser?.id || userId || CAREERLENS_DEV_USER_ID
+  const activeUserId = storedUser?.id || userId
+  if (!activeUserId) throw new Error('Please sign in to continue.')
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
@@ -43,7 +42,8 @@ export async function fetchLearningPreferences(userId = null) {
 
 export async function saveLearningPreferences(userId = null, payload = {}) {
   const storedUser = getStoredUser()
-  const activeUserId = storedUser?.id || userId || CAREERLENS_DEV_USER_ID
+  const activeUserId = storedUser?.id || userId
+  if (!activeUserId) throw new Error('Please sign in to continue.')
 
   const authHeaders = getAuthHeaders()
   const headers = {

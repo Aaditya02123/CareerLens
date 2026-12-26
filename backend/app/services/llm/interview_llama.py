@@ -43,7 +43,7 @@ def _validate_fields(value, fields):
         item = value[key]
         if schema["type"] == "object":
             _validate_fields(item, schema["properties"])
-        elif not isinstance(item, str) or len(item.strip()) < schema.get("minLength", 0):
+        elif not isinstance(item, str) or not schema.get("minLength", 0) <= len(item.strip()) <= schema.get("maxLength", 4096):
             raise ValueError
         elif "enum" in schema and item not in schema["enum"]:
             raise ValueError
@@ -102,7 +102,7 @@ def generate_questions(provider, plan, job, config, retry=False, missing=()):
             data["project"] = (item["supporting_resume_evidence"] or "")[:420]
             instruction = "Name a concrete project feature and ask how the candidate implemented it."
         else:
-            instruction = f"Explicitly mention {focus}. Keep the exact facts and numbers. Do not invent extra conditions or assume a solution."
+            instruction = "Explicitly mention the supplied skill. Keep the exact facts and numbers. Do not invent extra conditions or assume a solution."
             if focus in missing:
                 instruction += " Use a hypothetical scenario without assuming experience."
         if item["category"] == "behavioral":

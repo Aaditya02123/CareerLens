@@ -62,8 +62,8 @@ class GitHubRepoDossierPayload(BaseModel):
 
 class GitHubAnalyzeRequest(BaseModel):
     repo_urls: list[str] = Field(default_factory=list, max_length=5)
-    github_username: str | None = None
-    github_token: str | None = Field(default=None, description="Optional transient read-only PAT/OAuth token (never stored).")
+    github_username: str | None = Field(None, max_length=40)
+    github_token: str | None = Field(default=None, max_length=512, pattern=r"^[!-~]+$", repr=False, exclude=True)
 
 
 class GitHubAnalyzeResponse(BaseModel):

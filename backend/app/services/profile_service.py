@@ -1,13 +1,12 @@
+from sqlalchemy.orm import Session
+
 from app.models.profile import CareerProfile
+from app.models.user import User
+from app.repositories.resume_analysis_repository import ResumeAnalysisRepository
 
 
-_profile = CareerProfile(
-    name="CareerLens User",
-    target_role="Software Developer",
-    skills=["Python", "FastAPI", "React"],
-)
-
-
-def get_profile() -> CareerProfile:
-    """Return the current in-memory career profile."""
-    return _profile
+def get_profile(user: User, db: Session) -> CareerProfile:
+    analysis = ResumeAnalysisRepository(db).latest_for_user(user.id)
+    skills = analysis.categorized_skills.get("skills", []) if analysis else []
+    names = [item["name"] for item in skills if isinstance(item, dict) and item.get("name")]
+    return CareerProfile(name=user.name, target_role="", skills=list(dict.fromkeys(names)))

@@ -1,5 +1,5 @@
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -23,7 +23,7 @@ class UserRepository:
 
         try:
             self.session.commit()
-        except IntegrityError:
+        except SQLAlchemyError:
             self.session.rollback()
             raise
 

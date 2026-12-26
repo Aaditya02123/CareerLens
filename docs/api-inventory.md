@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 73 operations. 42 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 74 operations. 45 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
 
 Only health, registration and login are public in this table. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -10,19 +10,18 @@ Only health, registration and login are public in this table. The API also serve
 | `POST /auth/register` | Register |
 | `POST /auth/login` | Sign in |
 | `GET /auth/me` | Restore account |
-| `GET /profile` | Static profile, API only |
+| `GET /profile` | Current account and latest analyzed resume, API only |
 | `POST /resume` | Upload file |
 | `GET /users/{user_id}/resumes` | Select resume |
 | `GET /resume/{stored_filename}/text` | API only |
 | `GET /resume/{stored_filename}/parsed` | API only |
 | `GET /resume/{stored_filename}/skills` | API only |
 | `GET /resume/{stored_filename}/analysis` | Review extracted evidence |
-| `POST /users` | API only |
 | `GET /users/{user_id}` | API only |
 | `POST /jobs/discover/resumes/{resume_id}` | Discover openings |
 | `POST /jobs/roles/resumes/{resume_id}` | Suggest roles |
 | `POST /jobs/{job_id}/plan/resumes/{resume_id}` | Create job plan |
-| `POST /jobs` | API only |
+| `POST /jobs` | Configured publisher only |
 | `GET /jobs` | Browse openings |
 | `GET /jobs/{job_id}` | Job details |
 | `GET /users/{user_id}/learning-preferences` | Load preferences |
@@ -76,6 +75,8 @@ Only health, registration and login are public in this table. The API also serve
 | `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/model-answer` | Request exemplar |
 | `POST /interview-preparation/sessions/{session_id}/sync-roadmap` | Sync gaps |
 | `GET /github/oauth/status` | OAuth setup only |
-| `GET /github/oauth/authorize-url` | OAuth setup only |
+| `GET /github/oauth/authorize-url` | Start GitHub consent |
+| `POST /github/oauth/callback` | Complete GitHub consent |
+| `POST /github/oauth/disconnect` | Release local connection |
 | `GET /interview-preparation/resumes/{resume_id}/github/discover` | Find repositories |
 | `POST /interview-preparation/resumes/{resume_id}/github/analyze` | Analyze repositories |

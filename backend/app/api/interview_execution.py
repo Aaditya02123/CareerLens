@@ -135,7 +135,7 @@ def execute_answer_code(session_id: int, answer_id: int, body: CodeRunRequest,
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(409, str(exc)) from exc
+        raise HTTPException(409, "Code cannot be run for this answer. Check test configuration and evaluation status.") from exc
     except ProviderUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
 

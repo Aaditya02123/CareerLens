@@ -144,7 +144,7 @@ def test_scorecard_normalizes_criterion_subsets_to_five_point_scale(monkeypatch)
         def get_by_answer_id(self, sid, aid):
             return None
 
-        def list_by_session_id(self, sid):
+        def list_by_session_id(self, sid, *, for_update=False):
             return []
 
         def persist_evaluation(self, **kwargs):

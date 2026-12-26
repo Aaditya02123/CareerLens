@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import (
     DateTime,
     Integer,
@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+from app.core.urls import public_link
 
 
 class Job(Base):
@@ -122,17 +123,24 @@ class JobMetadata(BaseModel):
 class JobCreate(JobMetadata):
     """Request schema for creating a job posting."""
 
-    title: str
-    company: str | None = None
-    description: str
+    title: str = Field(max_length=255)
+    company: str | None = Field(None, max_length=255)
+    description: str = Field(max_length=100_000)
     responsibilities: list[str] = Field(default_factory=list)
     required_skills: list[str] = Field(default_factory=list)
     preferred_skills: list[str] = Field(default_factory=list)
-    experience_level: str | None = None
-    location: str | None = None
-    source: str
-    source_job_id: str | None = None
+    experience_level: str | None = Field(None, max_length=100)
+    location: str | None = Field(None, max_length=255)
+    source: str = Field(max_length=100)
+    source_job_id: str | None = Field(None, max_length=255)
     source_url: str | None = None
+
+    @field_validator("source_url")
+    @classmethod
+    def validate_link(cls, value):
+        if value and not public_link(value):
+            raise ValueError("Invalid job link")
+        return value or None
 
 
 class JobResponse(JobMetadata):

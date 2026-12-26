@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,14 +12,29 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 class RegisterRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=320)
+    model_config = ConfigDict(extra="forbid")
+    email: EmailStr
     name: str = Field(min_length=1, max_length=255)
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=12, max_length=128, repr=False)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def reject_display_address(cls, value):
+        if not isinstance(value, str) or "<" in value or ">" in value:
+            raise ValueError("Enter a single email address")
+        return value.strip().lower()
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_name(cls, value):
+        if not isinstance(value, str) or not value.isprintable():
+            raise ValueError("Invalid name")
+        return value.strip()
 
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1, max_length=128, repr=False)
 
 
 class AccessTokenResponse(BaseModel):

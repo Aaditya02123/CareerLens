@@ -57,6 +57,7 @@ def analyze_resume(
 
     analysis_repository = ResumeAnalysisRepository(session)
 
+    analysis_repository.lock_resume(resume.id)
     existing_analysis = analysis_repository.get_by_resume_id(
         resume.id
     )
