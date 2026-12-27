@@ -5,7 +5,8 @@ import os
 from typing import Any
 from urllib import error, request
 
-from app.core.outbound import open_provider, read_text
+from app.core.outbound import read_text
+from app.services.privacy_service import open_model as open_provider
 from app.services.llm.boundary import evidence_policy
 from app.services.llm.base import LLMEvaluationPayload
 

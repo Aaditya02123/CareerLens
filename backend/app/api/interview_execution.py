@@ -12,6 +12,7 @@ from app.models.interview_execution import (
 from app.models.user import User
 from app.services.code_execution_service import run_code
 from app.services.interview_speech_service import submit_audio
+from app.services.privacy_service import permitted
 from app.services.interview_provider import ProviderUnavailable
 from app.services.interview_execution_service import (
     EmptyInterviewBlueprintError,
@@ -146,6 +147,8 @@ def submit_audio_answer(session_id: int, audio: UploadFile, question_id: int = F
                         notes: str = Form("", max_length=32000), db: Session = Depends(get_db),
                         current_user: User = Depends(get_current_user)):
     require_owned_execution_session(session_id, current_user, db)
+    if not permitted(db, current_user.id, "audio"):
+        raise HTTPException(403, "Enable transcription in account privacy settings first.")
     try:
         return submit_audio(db, session_id, question_id, audio, notes)
     except ProviderUnavailable as exc:

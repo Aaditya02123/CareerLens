@@ -36,3 +36,18 @@
 }
 .account-action:hover { background: #8de8fa; color: #08131b; }
 .account-link { text-decoration: underline; text-underline-offset: .24em; }
+
+.account-panel .file-control {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .55rem .85rem;
+  border: 1px solid var(--cl-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.account-panel .file-control:hover { background: var(--cl-surface-soft); }
+.account-panel .file-control:focus-within { outline: 2px solid currentColor; }
+.account-panel .file-control input { position: absolute; inset: 0; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.account-panel .privacy-choice { display: flex; align-items: flex-start; gap: .85rem; cursor: pointer; }
+.account-panel input[type=checkbox] { width: 1.15rem; height: 1.15rem; margin-top: .15rem; flex: none; accent-color: var(--cl-text); }

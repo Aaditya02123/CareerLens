@@ -94,7 +94,7 @@ class GitHubRepoDossier(Base):
 
     __tablename__ = "github_repo_dossiers"
     __table_args__ = (
-        UniqueConstraint("repo_full_name", "commit_sha", name="uq_github_dossier_repo_commit"),
+        UniqueConstraint("resume_id", "repo_full_name", "commit_sha", name="uq_dossier_resume_repo_commit"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)

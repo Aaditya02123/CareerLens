@@ -139,6 +139,13 @@ def test_evidence_requires_authentication(client):
 
 def test_evidence_routes(client, monkeypatch):
     root = "/interview-preparation/sessions/1/answers"
+    from types import SimpleNamespace
+    client.app.dependency_overrides[api_module.get_current_user] = lambda: SimpleNamespace(id=3)
+    monkeypatch.setattr(api_module, "permitted", lambda *args: False)
+    denied = client.post(root + "/audio", data={"question_id": "2"},
+                         files={"audio": ("answer", b"sample", "audio/webm")})
+    assert denied.status_code == 403
+    monkeypatch.setattr(api_module, "permitted", lambda *args: True)
     monkeypatch.setattr(api_module, "submit_audio", lambda *args: _response())
     response = client.post(root + "/audio", data={"question_id": "2"},
                            files={"audio": ("answer", b"sample", "audio/webm")})

@@ -66,14 +66,23 @@ from app.api.semantic_matching import (
 from app.api.skill_gap import router as skill_gap_router
 from app.api.users import router as users_router
 from app.core.http import RequestLimits, internal_error, invalid_request
-from app.core.security import get_current_user
 from app.services.github_oauth import OAuthError
 from app.services.auth_service import AuthError
+from app.services.document_storage import MissingDocument, StorageError
+from app.api.personal import router as personal_router, consent_context
+from app.services.personal_service import maintenance_lifespan
 
-app = FastAPI(title="CareerLens API")
+app = FastAPI(title="CareerLens API", lifespan=maintenance_lifespan)
 app.add_middleware(RequestLimits)
 app.add_exception_handler(RequestValidationError, invalid_request)
 app.add_exception_handler(Exception, internal_error)
+
+
+@app.exception_handler(StorageError)
+async def storage_failure(request, exc):
+    if isinstance(exc, MissingDocument):
+        return JSONResponse({"detail": "The original file is missing. Upload a replacement."}, 404)
+    return JSONResponse({"detail": "Private document storage unavailable. Please retry."}, 503)
 
 
 @app.exception_handler(AuthError)
@@ -111,7 +120,8 @@ app.add_middleware(
 
 app.include_router(health_router)
 app.include_router(auth_router)
-_authenticated = [Depends(get_current_user)]
+_authenticated = [Depends(consent_context)]
+app.include_router(personal_router, dependencies=_authenticated)
 app.include_router(profile_router, dependencies=_authenticated)
 app.include_router(resume_router, dependencies=_authenticated)
 app.include_router(users_router, dependencies=_authenticated)

@@ -26,6 +26,8 @@ from app.services.github_repo_service import parse_github_repo_identifier, GitHu
 
 def request_fixture(method, route):
     path = re.sub(r"{[^}]+}", "9", route)
+    if path.endswith("/versions"):
+        return path, dict(files={"file": ("resume.pdf", b"x", "application/pdf")})
     if path.endswith("/answers/audio"):
         return path, dict(data={"question_id": "1"}, files={"audio": ("x.webm", b"x", "audio/webm")})
     payload = {

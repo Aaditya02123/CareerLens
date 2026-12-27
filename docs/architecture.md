@@ -21,12 +21,13 @@ User ID checks and resource lookups guard private data. Follow execution session
 
 ## Storage map
 
-PostgreSQL is the operational database. The 30 application tables below exclude alembic_version. Names identify separate persistence boundaries even when screens combine their results.
+PostgreSQL is the operational database. The 32 application tables below exclude alembic_version. Names identify separate persistence boundaries even when screens combine their results.
 
 | Domain | Tables and relationships |
 | --- | --- |
 | Authentication | login_sessions links users to refresh_tokens. email_actions stores one-time link digests. auth_limits holds shared attempt counters. Revision 0009 adds these tables and account timestamps. |
-| Identity and files | users owns resumes and user_learning_preferences. resume_analysis holds extracted data. Uploaded bytes live separately under backend/storage/resumes. |
+| Identity and files | users owns resumes and user_learning_preferences. resume_analysis holds extracted data. Each version selects an immutable object in local or authenticated Cloudinary storage. |
+| Privacy and cleanup | privacy_preferences holds expiring consent and retention settings. pending_removals tracks recovery and erasure work. See [private storage](private-storage.md). |
 | Search and tracking | jobs stores normalized postings. job_search_cache stores query results by ID. applications associates a user with a job and its tracked status. |
 | Study | learning_roadmaps ties a resume to a role and stores phases. learning_roadmap_items stores skill progress. Resource links and effort ranges are source catalogs under app/data. |
 | Preparation | github_repo_dossiers caches repository context. interview_blueprints stores configuration and context. interview_blueprint_competencies, interview_blueprint_questions and interview_blueprint_rubric_criteria describe assessment targets. |

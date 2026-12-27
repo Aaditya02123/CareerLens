@@ -1,5 +1,7 @@
 # Security and deployment
 
+See [private storage and consent](private-storage.md) for authenticated Cloudinary delivery, retention and deployment checks.
+
 Reviewed 2026-12-26. Use the [route inventory](api-inventory.md) to identify API consumers and the [architecture map](architecture.md) to trace ownership.
 
 ## Access and data integrity
@@ -29,6 +31,6 @@ Only the read:user scope is requested. The flow does not request broad repo scop
 
 Run the commands in the README. Set `TEST_POSTGRES_URL` to a disposable PostgreSQL instance to include the migration and two-user integration test. It creates a temporary schema inside a rolled-back transaction. CI supplies this variable. Opt-in model tests use separate flags. Run `npm audit` against the frontend lockfile and use pip-audit against the resolved backend environment after dependency updates. Advisory results are specific to the versions and database at scan time.
 
-The staged backend suite passed 662 tests with the PostgreSQL integration enabled. Two optional provider tests were skipped. The web client passed 91 tests, lint and production build. npm audit and pip-audit reported no known advisories after updates. The main JavaScript bundle still exceeds the Vite warning threshold.
+The historical Phase 2 staged backend suite passed 662 tests with the PostgreSQL integration enabled. Two optional provider tests were skipped. The web client passed 91 tests, lint and production build. npm audit and pip-audit reported no known advisories after updates. The main JavaScript bundle still exceeds the Vite warning threshold.
 
 This review included a real local PostgreSQL and Ollama workflow using a generated test DOCX, role-only interview, answer, evaluation and scorecard. A second account was denied private reads, regrading and blueprint deletion. OAuth tests substitute the provider. No live consent, cloud model, job-board, Piston, Deepgram or real-device proctoring run was performed. Before public exposure, rotate credentials from the historical archive, enforce ingress rate limits, verify production cookie settings, exercise concurrent load and test live providers in an approved environment.

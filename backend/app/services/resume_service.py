@@ -1,4 +1,5 @@
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 from xml.etree import ElementTree
@@ -14,6 +15,8 @@ from app.models.resume import (
     ResumeTextResponse,
     ResumeUploadResponse,
 )
+from app.services import document_storage as storage
+from app.repositories.auth_repository import locked_user
 from app.repositories.resume_repository import ResumeRepository
 from app.repositories.user_repository import UserRepository
 
@@ -21,7 +24,7 @@ from app.repositories.user_repository import UserRepository
 STORAGE_DIRECTORY = (
     Path(__file__).resolve().parents[2] / "storage" / "resumes"
 )
-MAX_RESUME_BYTES = 10 * 1024 * 1024
+MAX_RESUME_BYTES = storage.MAX_BYTES
 
 ALLOWED_CONTENT_TYPES = {
     ".pdf": "application/pdf",
@@ -52,6 +55,7 @@ async def store_resume(
     upload_file: UploadFile,
     user_id: int,
     session: Session,
+    replace_id: int | None = None,
 ) -> ResumeUploadResponse:
     """Store a resume file and create its database record."""
     user_repository = UserRepository(session)
@@ -79,40 +83,46 @@ async def store_resume(
             f"Expected content type {expected_content_type}."
         )
 
-    STORAGE_DIRECTORY.mkdir(parents=True, exist_ok=True)
-
     stored_filename = f"{uuid4().hex}{file_extension}"
-    destination = STORAGE_DIRECTORY / stored_filename
-    bytes_written = 0
-    created = False
+    provider = storage.selected()
     try:
-        with destination.open("xb") as output_file:
-            created = True
-            while chunk := await upload_file.read(1024 * 1024):
-                bytes_written += len(chunk)
-                if bytes_written > MAX_RESUME_BYTES:
-                    raise UnsupportedResumeTypeError("Resume files must not exceed 10 MB.")
-                output_file.write(chunk)
-        await run_in_threadpool(_validate_document, destination)
-        resume = ResumeRepository(session).create(
-            user_id=user_id,
-            original_filename=original_filename,
-            stored_filename=stored_filename,
-            content_type=content_type,
-        )
-    except BaseException:
-        if created:
-            destination.unlink(missing_ok=True)
-        raise
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / stored_filename
+            with path.open("xb") as output:
+                while chunk := await upload_file.read(1024 * 1024):
+                    if output.tell() + len(chunk) > MAX_RESUME_BYTES:
+                        raise UnsupportedResumeTypeError("Resume files must not exceed 10 MB.")
+                    output.write(chunk)
+            await run_in_threadpool(_validate_document, path)
+            return await run_in_threadpool(_publish, session, user_id, original_filename,
+                                           content_type, provider, path, replace_id)
     finally:
         await upload_file.close()
 
-    return ResumeUploadResponse(
-        id=resume.id,
-        original_filename=original_filename,
-        content_type=content_type,
-        stored_filename=stored_filename,
-    )
+
+def _publish(db, uid, filename, mime, provider, path, replace_id):
+    key = path.name
+    try:
+        ticket = storage.reserve(db, provider, key)
+    except Exception:
+        db.rollback()
+        raise
+    try:
+        storage.transfer(provider, "put", key, path)
+        if not locked_user(db, uid=uid):
+            raise UserNotFoundError
+        db.refresh(ticket, with_for_update=True)
+        repo = ResumeRepository(db)
+        series, version = repo.next_version(uid, replace_id)
+        resume = repo.create(uid, filename, key, mime, provider, series, version)
+        response = ResumeUploadResponse(id=resume.id, original_filename=filename,
+                                        content_type=mime, stored_filename=key)
+        db.delete(ticket)
+        db.commit()
+        return response
+    except BaseException:
+        storage.compensate(db, key, provider)
+        raise
 
 
 def _matches_file_signature(file_extension: str, content: bytes) -> bool:
@@ -176,37 +186,6 @@ def get_resumes_by_user_id(
     return resume_repository.get_by_user_id(user_id)
 
 
-def _get_stored_resume_path(stored_filename: str) -> Path:
-    """Resolve a stored filename safely inside the resume storage directory."""
-    if not stored_filename:
-        raise ResumeNotFoundError("A stored filename is required.")
-
-    if Path(stored_filename).name != stored_filename:
-        raise UnsupportedResumeTypeError("Invalid stored filename.")
-
-    file_extension = Path(stored_filename).suffix.lower()
-
-    if file_extension not in ALLOWED_CONTENT_TYPES:
-        raise UnsupportedResumeTypeError(
-            "Only stored PDF and DOCX resumes are supported."
-        )
-
-    storage_directory = STORAGE_DIRECTORY.resolve()
-    resume_path = (storage_directory / stored_filename).resolve()
-
-    try:
-        resume_path.relative_to(storage_directory)
-    except ValueError as error:
-        raise UnsupportedResumeTypeError(
-            "Invalid stored filename."
-        ) from error
-
-    if not resume_path.is_file():
-        raise ResumeNotFoundError("The requested resume was not found.")
-
-    return resume_path
-
-
 def _extract_pdf_text(resume_path: Path) -> str:
     reader = PdfReader(resume_path)
     return "\n".join(
@@ -223,10 +202,16 @@ def _extract_docx_text(resume_path: Path) -> str:
     ).strip()
 
 
-def extract_resume_text(stored_filename: str) -> ResumeTextResponse:
+def extract_resume_text(stored_filename: str, provider: str = "local") -> ResumeTextResponse:
     """Extract raw text from an already-stored PDF or DOCX resume."""
-    resume_path = _get_stored_resume_path(stored_filename)
+    data = storage.transfer(provider, "read", stored_filename)
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / stored_filename
+        path.write_bytes(data)
+        return _extract_validated(path, stored_filename)
 
+
+def _extract_validated(resume_path, stored_filename):
     _validate_document(resume_path)
     try:
         if resume_path.suffix.lower() == ".pdf":

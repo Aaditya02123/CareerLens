@@ -282,7 +282,7 @@ function Topbar({
                           onNavigate?.('Account')
                         }}
                         className="flex w-full rounded-xl px-3 py-3 text-sm hover:bg-[var(--cl-surface-soft)]"
-                      >Account security</button>
+                      >Account &amp; privacy</button>
                       {logoutError && <p role="alert" className="px-3 text-xs">Sign out failed. Please retry.</p>}
                       <button
                         type="button"

@@ -13,7 +13,7 @@ export function useSpeechSynthesis() {
       setIsSupported(true)
 
       const updateVoices = () => {
-        const available = window.speechSynthesis.getVoices()
+        const available = window.speechSynthesis.getVoices().filter(voice => voice.localService)
         setVoices(available)
 
         // Select a natural English voice if available
@@ -39,7 +39,10 @@ export function useSpeechSynthesis() {
 
   const speak = useCallback(
     (text, onStart = null, onEnd = null, onBoundary = null) => {
-      if (!isSupported || !window.speechSynthesis) return
+      if (!isSupported || !window.speechSynthesis || !selectedVoice?.localService) {
+        onEnd?.()
+        return
+      }
 
       try {
         window.speechSynthesis.cancel()

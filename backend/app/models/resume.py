@@ -42,6 +42,10 @@ class Resume(Base):
         nullable=False,
     )
 
+    storage_backend: Mapped[str] = mapped_column(String(24), server_default="local")
+    series: Mapped[str | None] = mapped_column(String(32), index=True)
+    version: Mapped[int] = mapped_column(server_default="1")
+
     content_type: Mapped[str] = mapped_column(
         String(100),
         nullable=False,

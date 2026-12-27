@@ -5,7 +5,6 @@ from sqlalchemy import case, delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from app.core.database import Base
 from app.models.auth import AuthLimit, EmailAction, LoginSession, RefreshToken
 from app.models.user import User
 
@@ -80,40 +79,6 @@ def rotation_pair(db, key):
 
 
 def remove_account(db, uid):
-    """Delete owned graphs child-first. Never remove shared postings or other users."""
-    tables = Base.metadata.tables
-    def ids(name, key, parents):
-        table = tables[name]
-        return select(table.c.id).where(table.c[key].in_(parents))
-
-    users = [uid]
-    resumes = ids("resumes", "user_id", users)
-    files = list(db.scalars(select(tables["resumes"].c.stored_filename).where(
-        tables["resumes"].c.user_id == uid)))
-    plans = ids("interview_blueprints", "resume_id", resumes)
-    runs = ids("interview_execution_sessions", "blueprint_id", plans)
-    answers = ids("interview_execution_answers", "session_id", runs)
-    evaluations = ids("interview_answer_evaluations", "session_id", runs)
-    legacy = ids("interview_sessions", "user_id", users)
-    maps = ids("learning_roadmaps", "resume_id", resumes)
-    logins = ids("login_sessions", "user_id", users)
-    for names, key, parents in [
-        ("refresh_tokens", "session_id", logins),
-        ("email_actions login_sessions", "user_id", users),
-        ("interview_criterion_evaluations", "evaluation_id", evaluations),
-        ("interview_code_submissions", "answer_id", answers),
-        ("interview_answer_evaluations interview_scorecards interview_adaptive_decisions "
-         "interview_proctoring_events interview_execution_answers interview_session_questions", "session_id", runs),
-        ("interview_execution_sessions interview_blueprint_questions interview_blueprint_competencies "
-         "interview_blueprint_rubric_criteria", "blueprint_id", plans),
-        ("interview_answers interview_questions", "session_id", legacy),
-        ("learning_roadmap_items", "roadmap_id", maps),
-        ("interview_sessions", "user_id", users),
-        ("learning_roadmaps interview_blueprints github_repo_dossiers resume_analysis", "resume_id", resumes),
-        ("resumes applications user_learning_preferences", "user_id", users),
-        ("users", "id", users),
-    ]:
-        for name in names.split():
-            table = tables[name]
-            db.execute(delete(table).where(table.c[key].in_(parents)))
-    return files
+    from app.repositories.personal_repository import erase_documents
+    erase_documents(db, uid)
+    db.execute(delete(User).where(User.id == uid))

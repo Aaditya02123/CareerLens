@@ -1,3 +1,4 @@
+import { readPrivacy } from '../../services/api/personal'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Video,
@@ -334,6 +335,13 @@ export default function InterviewWorkspace({
     const launch = ++launchId.current
     setGeneratingSession(true)
     if (responseFormat !== 'text') {
+      const choices = await readPrivacy().catch(() => null)
+      if (launchId.current !== launch) return
+      if (!choices?.audio) {
+        setGenerateError('Enable voice transcription in Account > Files & privacy or choose typing.')
+        setGeneratingSession(false)
+        return
+      }
       setSession(null)
       setInterviewStage('check')
     }

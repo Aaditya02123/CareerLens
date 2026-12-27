@@ -542,6 +542,7 @@ class GitHubRepoService:
             stmt = select(GitHubRepoDossier).where(
                 GitHubRepoDossier.repo_full_name == repo_full_name,
                 GitHubRepoDossier.commit_sha == commit_sha,
+                GitHubRepoDossier.resume_id == resume_id,
             )
             cached_row = self.db.scalar(stmt)
         except Exception as exc:

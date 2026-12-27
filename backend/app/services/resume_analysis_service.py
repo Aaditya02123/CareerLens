@@ -40,7 +40,7 @@ def analyze_resume(
         )
 
     extracted_resume = extract_resume_text(
-        stored_filename
+        stored_filename, resume.storage_backend
     )
 
     structured_resume = parse_resume_text(

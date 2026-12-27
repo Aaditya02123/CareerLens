@@ -1,6 +1,5 @@
 import logging
 import secrets
-from pathlib import Path
 
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
@@ -9,7 +8,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.models.auth import LoginSession, RefreshToken, EmailAction
 from app.models.user import User, UserResponse
 from app.repositories import auth_repository as repo
-from app.services import email_service, github_oauth, resume_service
+from app.services import email_service, github_oauth, document_storage
 
 logger = logging.getLogger(__name__)
 DUMMY = hash_password(secrets.token_urlsafe(36))
@@ -176,9 +175,8 @@ def manage(db, uid, sid, action, current, new=None):
         raise AuthError(401, "Session expired.")
     if not verify_password(current, user.password_hash):
         raise AuthError(400, "Current password is incorrect.")
-    files = []
     if action == "delete":
-        files = repo.remove_account(db, uid)
+        repo.remove_account(db, uid)
     else:
         if action == "change":
             if new == current:
@@ -190,10 +188,5 @@ def manage(db, uid, sid, action, current, new=None):
         repo.revoke(db, uid)
     db.commit()
     github_oauth.disconnect_all(uid)
-    for filename in files:
-        try:
-            if filename and Path(filename).name == filename:
-                (resume_service.STORAGE_DIRECTORY / filename).unlink(missing_ok=True)
-        except OSError:
-            logger.error("Resume cleanup failed after account deletion.")
-            raise AuthError(500, "Account deleted. Contact support for file cleanup.") from None
+    if action == "delete":
+        document_storage.drain(db)

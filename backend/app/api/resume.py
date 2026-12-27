@@ -107,8 +107,8 @@ def read_resume_text(
 ) -> ResumeTextResponse:
     """Extract raw text from an already-stored resume."""
     try:
-        require_owned_resume_filename(stored_filename, current_user, db)
-        return extract_resume_text(stored_filename)
+        resume = require_owned_resume_filename(stored_filename, current_user, db)
+        return extract_resume_text(stored_filename, resume.storage_backend)
     except ResumeNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except UnsupportedResumeTypeError as error:
@@ -128,8 +128,8 @@ def read_parsed_resume(
 ) -> StructuredResume:
     """Parse an already-stored resume into structured fields."""
     try:
-        require_owned_resume_filename(stored_filename, current_user, db)
-        extracted_resume = extract_resume_text(stored_filename)
+        resume = require_owned_resume_filename(stored_filename, current_user, db)
+        extracted_resume = extract_resume_text(stored_filename, resume.storage_backend)
         return parse_resume_text(extracted_resume.text)
     except ResumeNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
@@ -150,8 +150,8 @@ def read_resume_skills(
 ) -> SkillExtractionResult:
     """Extract canonical skills from an already-stored resume."""
     try:
-        require_owned_resume_filename(stored_filename, current_user, db)
-        extracted_resume = extract_resume_text(stored_filename)
+        resume = require_owned_resume_filename(stored_filename, current_user, db)
+        extracted_resume = extract_resume_text(stored_filename, resume.storage_backend)
         return extract_skills(extracted_resume.text)
     except ResumeNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error

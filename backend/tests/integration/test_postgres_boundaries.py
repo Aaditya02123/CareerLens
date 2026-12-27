@@ -71,7 +71,60 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                         upload = client.post("/resume", files={"file": file})
                         assert upload.status_code == 200
                         filename = upload.json()["stored_filename"]
+                        rid = upload.json()["id"]
+                        assert client.get("/me/privacy").json()["audio"] is False
+                        choices = dict(audio=True, repository_ai=False, external_ai=False, retention_days=30)
+                        assert client.put("/me/privacy", json=choices).json()["audio"] is True
+                        assert client.put("/me/privacy", json={**choices, "retention_days": 1}).status_code == 422
+                        document = f"/me/documents/{rid}"
+                        original = client.get(document)
+                        assert original.content == data.getvalue() and "attachment" in original.headers["content-disposition"]
+                        second = client.post(document + "/versions", files={"file": file})
+                        assert second.status_code == 201, second.text
+                        assert client.post(document + "/versions", files={"file": file}).status_code == 409
+                        versions = client.get("/me/documents").json()
+                        assert [(v["version"], v["current"]) for v in versions] == [(2, True), (1, False)]
+                        assert len(client.get(f"/users/{uid}/resumes").json()) == 1
+                        assert client.delete("/me/documents/" + str(second.json()["id"])).status_code == 204
+                        assert client.get("/me/documents").json()[0]["current"]
+                        assert len(list(tmp_path.iterdir())) == 1
+                        # Exercise retention on another document without affecting the first one.
+                        stale = client.post("/resume", files={"file": file}).json()
+                        conn.execute(text("UPDATE resumes SET created_at = now() - interval '31 days' WHERE id = :id"),
+                                     {"id": stale["id"]})
+                        from app.services.personal_service import maintain
+                        with Session(conn, join_transaction_mode="create_savepoint") as worker:
+                            maintain(worker)
+                        assert client.get("/me/documents/" + str(stale["id"])).status_code == 404
+                        assert client.get(document).content == data.getvalue()
+                        assert not (tmp_path / stale["stored_filename"]).exists()
+                        # Verify an existing local file switches provider only after a byte-for-byte read.
+                        from app.services import document_storage as storage
+                        from app.services.personal_service import migrate
+                        blobs = {}
+
+                        class TestBucket:
+                            def put(self, key, source):
+                                blobs[key] = source.read_bytes()
+
+                            def read(self, key):
+                                return blobs[key]
+
+                            def remove(self, key):
+                                blobs.pop(key, None)
+
+                        monkeypatch.setitem(storage.PROVIDERS, "cloudinary", TestBucket())
+                        with Session(conn, join_transaction_mode="create_savepoint") as worker:
+                            migrate(worker, rid)
+                            maintain(worker)
+                        filename = client.get(f"/users/{uid}/resumes").json()[0]["stored_filename"]
+                        assert client.get(document).content == data.getvalue()
+                        assert filename in blobs and not list(tmp_path.iterdir())
                     else:
+                        assert client.get(document).status_code == 403
+                        assert client.delete(document).status_code == 403
+                        assert client.get("/me/documents").json() == []
+                        assert client.get("/me/privacy").json()["audio"] is False
                         assert client.delete("/auth/sessions/" + owner_session).status_code == 404
                         devices = client.get("/auth/sessions").json()
                         assert [s["id"] for s in devices] == [response.json()["session_id"]]
@@ -81,6 +134,10 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                     if first:
                         assert client.get(path).status_code == 200
                         assert conn.scalar(text("SELECT count(*) FROM resume_analysis")) == 1
+                    export = client.get("/me/export")
+                    assert export.status_code == 200, export.text
+                    assert bool(export.json()["resume_analysis"]) == first
+                    assert "password_hash" not in export.text and "refresh_tokens" not in export.text
                     job = {"title": "Developer", "source": "manual", "description": "Python"}
                     assert client.post("/jobs", json=job).status_code == (201 if first else 403)
                     for resource in ["applications", "learning-preferences", "resumes"]:
@@ -90,7 +147,7 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                 client.headers["Authorization"] = "Bearer " + owner_token
                 assert client.request("DELETE", "/auth/account", json={"current_password": owner_password}).status_code == 204
                 assert client.get("/auth/me").status_code == 401
-                assert not (tmp_path / filename).exists()
+                assert not (tmp_path / filename).exists() and not blobs
                 assert conn.scalar(text("SELECT count(*) FROM resume_analysis")) == 0
                 assert conn.scalar(text("SELECT count(*) FROM jobs")) == 1
                 client.headers["Authorization"] = "Bearer " + other_token

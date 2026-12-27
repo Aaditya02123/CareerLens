@@ -1,3 +1,4 @@
+import { readPrivacy } from '../../services/api/personal'
 import { cleanDictation } from '../../hooks/cleanDictation'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import {
@@ -116,7 +117,9 @@ export default function LiveInterviewRoom({
   const [scratchpadText, setScratchpadText] = useState('')
   const [proctorFlagsCount, setProctorFlagsCount] = useState(0)
   const [isCameraOn, setIsCameraOn] = useState(true)
-  const [isMicOn, setIsMicOn] = useState(true)
+  const [micEnabled, setIsMicOn] = useState(responseFormat === 'voice')
+  const [consent, setConsent] = useState(false)
+  const isMicOn = micEnabled && consent
   const [interviewComplete, setInterviewComplete] = useState(false)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [questionElapsedSeconds, setQuestionElapsedSeconds] = useState(0)
@@ -178,10 +181,46 @@ export default function LiveInterviewRoom({
   const {
     isListening,
     interimTranscript,
-    startListening,
+    startListening: beginSpeech,
     stopListening,
     resetTranscript,
   } = useSpeechRecognition({ onFinalChunk: handleFinalChunk })
+
+  const startListening = useCallback(() => {
+    if (consent) beginSpeech()
+  }, [beginSpeech, consent])
+
+  useEffect(() => {
+    let active = true
+    let revision = 0
+    let expiry
+    function disable() {
+      setConsent(false)
+      stopListening()
+    }
+    async function refresh() {
+      const check = ++revision
+      const policy = await readPrivacy().catch(() => null)
+      if (!active || check !== revision) return
+      clearTimeout(expiry)
+      const remaining = policy?.expires * 1000 - Date.now()
+      if (!policy?.audio || !(remaining > 0)) return disable()
+      setConsent(true)
+      expiry = setTimeout(disable, Math.min(remaining, 90000))
+    }
+    refresh()
+    const timer = setInterval(refresh, 60000)
+    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('careerlens-privacy') : null
+    if (channel) channel.onmessage = refresh
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      clearInterval(timer)
+      clearTimeout(expiry)
+      channel?.close()
+      window.removeEventListener('focus', refresh)
+    }
+  }, [stopListening])
 
   const { isSpeaking: isAiSpeaking, speak, cancel: cancelAiSpeech } =
     useSpeechSynthesis()
@@ -731,7 +770,7 @@ export default function LiveInterviewRoom({
   const audio = useAnswerAudio(
     activeStream,
     currentQuestion?.id,
-    import.meta.env.VITE_INTERVIEW_ASR === 'deepgram' && responseFormat === 'voice'
+    consent && import.meta.env.VITE_INTERVIEW_ASR === 'deepgram' && responseFormat === 'voice'
       && !isDisqualified && !interviewComplete && editedQuestion !== currentQuestion?.id,
     isMicOn && !isAiSpeaking && !submitting
   )
@@ -1343,6 +1382,8 @@ export default function LiveInterviewRoom({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={!consent}
+                  title={consent ? 'Dictation' : 'Enable voice in Account > Files & privacy'}
                   onClick={isListening ? stopListening : startListening}
                   className={`flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium transition ${
                     isListening
@@ -1358,7 +1399,7 @@ export default function LiveInterviewRoom({
                   ) : (
                     <>
                       <Mic className="h-3 w-3 text-[var(--cl-success)]" aria-hidden="true" />
-                      Start Mic
+                      {consent ? 'Start Mic' : 'Voice off in privacy'}
                     </>
                   )}
                 </button>
@@ -1579,6 +1620,7 @@ export default function LiveInterviewRoom({
             <button
               type="button"
               onClick={toggleMic}
+              disabled={!consent}
               aria-label={isMicOn ? 'Mute Microphone' : 'Unmute Microphone'}
               className={`rounded-full border p-1.5 transition ${
                 isMicOn

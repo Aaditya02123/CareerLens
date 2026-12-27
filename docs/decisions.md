@@ -415,3 +415,7 @@ Use the existing official documentation catalog and bounded background retrieval
 ## 2026-12-26 - Revocable JWT sessions and verified email
 
 Keep signed access JWTs for the existing API. Bind them to a server-side session and require a verified active account. Store the access token in memory and rotate a random HttpOnly refresh cookie under row locks. This adds a database lookup per authorized request and allows immediate server revocation. A reused refresh token invalidates that device. Email actions use short-lived single-use digests. Use SMTP with TLS and a development-only local mailbox. See [authentication operations](authentication.md) for the upgrade path and deployment trade-offs.
+
+## 2026-12-27 - Private storage, retention and consent
+
+A resume row identifies a single immutable document version. Preserve existing resume IDs for downstream history. Select the storage adapter per record. Use authenticated Cloudinary raw assets and proxy authorized downloads through FastAPI. Record durable compensating work before uploads and remove expired or deleted documents through a retry queue. Keep generated reports and personal exports on demand. Require expiring opt-in for remote model processing, mixed repository prompts and speech. Scope repository caches to each resume. See [private document operations](private-storage.md).

@@ -1,6 +1,6 @@
 # CareerLens
 
-CareerLens is a career practice application. Sign in, upload a PDF or DOCX, compare extracted evidence with openings, track applications, plan learning and practice interviews. The frontend is a React 19 JavaScript SPA built by Vite. A FastAPI application uses PostgreSQL, local file storage and optional model and job providers.
+CareerLens is a career practice application. Sign in, upload a PDF or DOCX, compare extracted evidence with openings, track applications, plan learning and practice interviews. The frontend is a React 19 JavaScript SPA built by Vite. A FastAPI application uses PostgreSQL, private Cloudinary or local document storage and optional model and job providers.
 
 [Architecture](docs/architecture.md) | [Implementation and verification](docs/implementation-status.md) | [API coverage](docs/api-inventory.md) | [Decisions](docs/decisions.md) | [Contributor guide](AGENTS.md)
 
@@ -31,9 +31,13 @@ npm run dev
 
 Open [the app](http://127.0.0.1:5173) and register with a password of at least 12 characters. [API docs](http://127.0.0.1:8000/docs) describe request bodies. [Health](http://127.0.0.1:8000/health) checks the process only. For another origin, set `CORS_ALLOW_ORIGINS` on the API and `VITE_API_BASE_URL` in `frontend/.env.local`. Vite exposes client settings publicly.
 
+## Private documents
+
+Use **Account & privacy > Files & privacy** for version history, replacement, downloads, erasure, exports and consent. External AI and voice processing start disabled. See [private storage and retention](docs/private-storage.md) for Cloudinary setup, migration of existing files and verification. Configure Cloudinary on the API before redeploying. Local development can keep files on disk.
+
 ## Security and compatibility
 
-Run migrations through `0009_auth_sessions` before starting the API. Existing accounts need **Resend verification** or password recovery. Older JWTs expire on upgrade. Registration requires email confirmation before login. In development without SMTP, open the latest message in `backend/storage/mail` in an email reader. Use the link within 15 minutes. Keep the same hostname for the API and SPA. See [account setup and production mail](docs/authentication.md).
+Run migrations through `0010_private_documents` before starting the API. Existing accounts need **Resend verification** or password recovery. Older JWTs expire on upgrade. Registration requires email confirmation before login. In development without SMTP, open the latest message in `backend/storage/mail` in an email reader. Use the link within 15 minutes. Keep the same hostname for the API and SPA. See [account setup and production mail](docs/authentication.md).
 
  Use `POST /auth/register` for account creation. The duplicate `POST /users` route was retired. Set `JOB_PUBLISHER_USER_IDS` to a comma-separated list of trusted existing account IDs if manual catalog publication is required. The empty default denies everyone. External job discovery is a separate provider-backed flow.
 
@@ -52,4 +56,4 @@ Role-only practice uses the resume and entered role without creating a job. Star
 
 From backend with the virtual environment active, run `python -m pip check` and `python -m pytest -q -rs`. Use an isolated test environment. From frontend run `npm run lint`, `npm test` and `npm run build`. Serve `frontend/dist` with SPA history fallback. CI runs a fresh PostgreSQL migration and both test suites. See the [baseline](docs/implementation-status.md) for test boundaries and unresolved issues.
 
-Keep credentials, database dumps, uploaded resumes and project archives out of Git. A historical archive included environment files. Rotate affected credentials before sharing or deploying. Use a non-development `CAREERLENS_ENV`, a unique signing key, TLS, restricted origins and persistent private storage for both PostgreSQL and `backend/storage/resumes`.
+Keep credentials, database dumps, uploaded resumes and project archives out of Git. A historical archive included environment files. Rotate affected credentials before sharing or deploying. Use a non-development `CAREERLENS_ENV`, a unique signing key, TLS, restricted origins and persistent private storage for PostgreSQL and any remaining local files.

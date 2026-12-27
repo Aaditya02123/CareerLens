@@ -1,6 +1,10 @@
 # Implementation and verification ledger
 
-Phase 3 implementation prepared for review on 2026-12-26. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 88 operations with 59 client paths. The baseline results below are historical.
+Phase 4 implementation prepared for review on 2026-12-27. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 95 operations with 66 client paths. The baseline results below are historical.
+
+## Phase 4 verification
+
+689 backend tests passed, including PostgreSQL versioning, ownership, retention, export and deletion. Offline tests covered authenticated Cloudinary SDK options and URL signing, failed publication and cleanup retry. Migration and read-back used an isolated test adapter. The live Cloudinary, Ollama and remote LLM checks were skipped. All 102 frontend tests passed on rerun after a dashboard timing failure. Lint and production build passed with the existing bundle-size warning. A real Cloudinary deployment and live browser walkthrough remain release checks. See [private storage](private-storage.md).
 
 ## Phase 3 verification
 
