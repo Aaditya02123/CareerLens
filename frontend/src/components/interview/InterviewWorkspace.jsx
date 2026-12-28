@@ -1,3 +1,4 @@
+import { backgroundEnabled, submitAssessments, submitTask, waitForTask } from '../../services/api/tasks'
 import { readPrivacy } from '../../services/api/personal'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -455,7 +456,7 @@ export default function InterviewWorkspace({
     }
     const queue = grading.current
     if (!queue.jobs.has(answerId)) {
-      const job = queue.tail.then(() => evaluateInterviewAnswer(sessionId, answerId))
+      const job = (backgroundEnabled ? Promise.resolve() : queue.tail).then(() => evaluateInterviewAnswer(sessionId, answerId))
       queue.jobs.set(answerId, job)
       queue.tail = job.catch(() => queue.jobs.delete(answerId))
     }
@@ -496,10 +497,18 @@ export default function InterviewWorkspace({
 
       if (pendingIds.length > 0) {
         setCompileProgress({ done: 0, total: pendingIds.length })
+        const unqueued = pendingIds.filter(id => grading.current.sessionId !== finishedSessionId || !grading.current.jobs.has(id))
+        const batch = new Map()
+        if (backgroundEnabled && unqueued.length > 1) {
+          const jobs = await submitAssessments(finishedSessionId, unqueued)
+          jobs.forEach((task, index) => batch.set(unqueued[index], task))
+        }
         for (let i = 0; i < pendingIds.length; i++) {
           if (requestId !== requestIdRef.current) return
           try {
-            await queueEvaluation(finishedSessionId, pendingIds[i])
+            const task = batch.get(pendingIds[i])
+            if (task) await waitForTask(task)
+            else await queueEvaluation(finishedSessionId, pendingIds[i])
           } catch (error) {
             if (requestId === requestIdRef.current) {
               setEvaluationErrors(current => ({
@@ -519,7 +528,9 @@ export default function InterviewWorkspace({
       }
 
       if (requestId === requestIdRef.current) {
-        const refreshed = await fetchInterviewScorecard(finishedSessionId)
+        const refreshed = backgroundEnabled
+          ? await waitForTask(await submitTask({ kind: 'scorecard', resource: finishedSessionId }))
+          : await fetchInterviewScorecard(finishedSessionId)
         if (requestId === requestIdRef.current) {
           setScorecard(refreshed)
         }

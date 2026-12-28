@@ -1,3 +1,4 @@
+import { taskFetch } from './tasks'
 import { apiFetch } from './session'
 import { getAuthHeaders } from './auth'
 import { API_BASE_URL } from './config'
@@ -233,7 +234,7 @@ export async function analyzeResumeGithubRepos(
   if (!resumeId) {
     throw new Error('Resume ID is required.')
   }
-  const response = await apiFetch(
+  const response = await taskFetch({ kind: 'github', resource: resumeId },
     `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
       resumeId
     )}/github/analyze`,

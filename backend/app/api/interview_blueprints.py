@@ -1,8 +1,7 @@
 from datetime import datetime
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -13,6 +12,7 @@ from app.core.security import get_current_user, require_owned_blueprint, require
 from app.models.interview_blueprint import (
     InterviewBlueprint,
     InterviewBlueprintConfig,
+    ResumeInterviewQuickStartRequest,
     InterviewBlueprintResponse,
 )
 from app.models.interview_execution import (
@@ -42,15 +42,6 @@ from app.services.llm.errors import (
 
 
 router = APIRouter(tags=["Interview Blueprints"])
-
-
-class ResumeInterviewQuickStartRequest(InterviewBlueprintConfig):
-    target_role: str = Field(default="Full Stack Engineer", min_length=1, max_length=180, pattern=r"\S")
-    interview_type: Literal["mixed", "technical", "behavioral", "scenario_based", "problem_solving"] = "mixed"
-    difficulty: Literal["easy", "medium", "hard", "adaptive"] = "adaptive"
-    duration_minutes: int = Field(default=30, ge=5, le=180)
-    question_count: int = Field(default=5, ge=1, le=15)
-    job_id: int | None = None
 
 
 class ResumeInterviewSessionSummary(BaseModel):

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { API_BASE_URL } from './services/api/config'
+import TaskActivity from './components/layout/TaskActivity'
+import { backgroundEnabled } from './services/api/tasks'
 import AppShell from './components/layout/AppShell'
 import AuthPage from './components/auth/AuthPage'
 import Dashboard from './components/dashboard/Dashboard'
@@ -223,6 +225,7 @@ function AppContent() {
       onToggleTheme={toggleTheme}
       onNavigate={navigateTo}
     >
+      {user && backgroundEnabled && <TaskActivity key={user.id} />}
       {activeSection === 'Overview' ? (
         <Dashboard key={user?.id} onNavigate={navigateTo} />
       ) : isLoading ? (

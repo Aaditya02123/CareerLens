@@ -1,3 +1,4 @@
+import { backgroundEnabled, submitTask, waitForTask } from './tasks'
 import { apiFetch } from './session'
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
@@ -176,6 +177,12 @@ export async function fetchAiJobExplanation(
 }
 
 export async function jobRequest(path, data, method = 'POST') {
+  if (backgroundEnabled && method === 'POST') {
+    const plan = path.match(/^\/jobs\/(\d+)\/plan\/resumes\/(\d+)$/)
+    const search = path.match(/^\/jobs\/discover\/resumes\/(\d+)$/)
+    if (plan) return waitForTask(await submitTask({ kind: 'roadmap', resource: +plan[2], item: +plan[1] }))
+    if (search) return waitForTask(await submitTask({ kind: 'discovery', resource: +search[1], options: data }))
+  }
   const response = await apiFetch(API_BASE_URL + path, {
     method,
     headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -21,9 +22,7 @@ from app.repositories.resume_repository import ResumeRepository
 from app.repositories.user_repository import UserRepository
 
 
-STORAGE_DIRECTORY = (
-    Path(__file__).resolve().parents[2] / "storage" / "resumes"
-)
+STORAGE_DIRECTORY = Path(os.getenv("RESUME_DIRECTORY") or Path(__file__).resolve().parents[2] / "storage" / "resumes")
 MAX_RESUME_BYTES = storage.MAX_BYTES
 
 ALLOWED_CONTENT_TYPES = {

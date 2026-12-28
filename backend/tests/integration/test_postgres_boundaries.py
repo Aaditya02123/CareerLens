@@ -39,7 +39,11 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
             command.upgrade(config, "0007_job_phases")
             # Early revisions use current metadata. Reproduce the old constraint explicitly.
             conn.exec_driver_sql("ALTER TABLE interview_blueprints ALTER COLUMN job_id SET NOT NULL")
+            # Exercise an upgrade from a database created before the task model existed.
+            command.upgrade(config, "0010_private_documents")
+            conn.exec_driver_sql("DROP TABLE background_tasks")
             command.upgrade(config, "head")
+            assert inspect(conn).has_table("background_tasks")
             fields = inspect(conn).get_columns("interview_blueprints")
             assert next(c for c in fields if c["name"] == "job_id")["nullable"]
 

@@ -298,3 +298,12 @@ class BlueprintRubricCriterion(Base):
     blueprint: Mapped[InterviewBlueprint] = relationship(
         "InterviewBlueprint", back_populates="rubric"
     )
+
+
+class ResumeInterviewQuickStartRequest(InterviewBlueprintConfig):
+    target_role: str = Field(default="Full Stack Engineer", min_length=1, max_length=180, pattern=r"\S")
+    interview_type: Literal["mixed", "technical", "behavioral", "scenario_based", "problem_solving"] = "mixed"
+    difficulty: Literal["easy", "medium", "hard", "adaptive"] = "adaptive"
+    duration_minutes: int = Field(default=30, ge=5, le=180)
+    question_count: int = Field(default=5, ge=1, le=15)
+    job_id: int | None = None

@@ -1,4 +1,5 @@
 import logging
+import os
 import secrets
 
 from sqlalchemy import delete
@@ -48,6 +49,12 @@ def issue_link(db, user, purpose, enqueue):
     db.execute(delete(EmailAction).where(EmailAction.expires <= now))
     db.add(EmailAction(digest=repo.digest(token), user_id=user.id, purpose=purpose, expires=now + 900))
     address = user.email
+    if os.getenv("TASK_QUEUE_KEY"):
+        from app.repositories.tasks import add
+        from app.services.task_queue import seal
+        add(db, user.id, "email", seal(dict(purpose=purpose, token=token)))
+        db.commit()
+        return
     db.commit()
     # SMTP latency and failures must not disclose which addresses have accounts.
     enqueue(send_link, address, purpose, token)

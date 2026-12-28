@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { applications, fetchJob, jobRequest, trackJob } from '../../services/api/jobs'
+import { backgroundEnabled, submitTask } from '../../services/api/tasks'
 import JobCard from './JobCard'
 
 const field = 'rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface)] px-3 py-2 text-sm text-[var(--cl-text)]'
@@ -27,13 +28,20 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
   const [tracking, setTracking] = useState(false)
   const [notice, setNotice] = useState('')
 
-  async function search(suggest = false, refresh = false) {
+  async function search(suggest = false, refresh = false, schedule = false) {
     setError('')
     setBusy(true)
     try {
       const query = [...roles, term.trim()].filter(Boolean).join(',')
       if (!suggest && query.split(',').filter(q => q.trim()).length > 5) {
         throw new Error('Choose up to five titles. Remove a suggestion to add another.')
+      }
+      if (schedule) {
+        await submitTask({ kind: 'discovery', resource: resume.id, delay: 3600, options: {
+          custom_query: query, location, work_mode: mode, sources: platform ? [platform] : [], force_refresh: true,
+        } })
+        setNotice('Search scheduled in one hour. Stay signed in and open Tasks for the results.')
+        return
       }
       const result = await jobRequest('/jobs/' + (suggest ? 'roles' : 'discover') + '/resumes/' + resume.id,
         suggest ? {} : {
@@ -121,6 +129,8 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
             </select>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {backgroundEnabled && <button type="button" disabled={busy} className="file-control"
+              onClick={() => search(false, false, true)}>Run in one hour</button>}
             <button className={action}>{busy ? 'Working…' : 'Find live jobs'}</button>
             {data && <button type="button" onClick={() => search(false, true)}>Refresh live results</button>}
             {data && <button type="button" onClick={() => { setData(null); onActive(false) }}>Back to catalog</button>}

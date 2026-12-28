@@ -423,3 +423,7 @@ A resume row identifies a single immutable document version. Preserve existing r
 ## 2026-12-27 - Operation-based AI routing
 
 Use the existing generation protocol with request-scoped routes, versioned prompts and schema validation before accepting output. Keep resume parsing, matching scores, skill gaps, scheduling and score aggregation independent of model uptime. Restrict fallback to configured adapters and check consent on every external call. Use observed availability instead of sending billable probes. Operational limits and configuration are documented in [AI routing](ai-routing.md).
+
+## 2026-12-28 - PostgreSQL-backed background workers
+
+Use the existing PostgreSQL cluster for durable work instead of adding a broker and a second result store. The queue supports transactional email submission, atomic domain writes with results, and horizontal consumers using SKIP LOCKED. A partial unique index bounds active work per account. This choice adds polling and database traffic. Monitor queue age, lock contention, connection count and retention before expanding concurrency. Keep SMTP at-least-once and protect retryable action links with encryption and expiry. See [operations](background-tasks.md).

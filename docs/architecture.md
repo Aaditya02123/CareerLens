@@ -21,10 +21,11 @@ User ID checks and resource lookups guard private data. Follow execution session
 
 ## Storage map
 
-PostgreSQL is the operational database. The 32 application tables below exclude alembic_version. Names identify separate persistence boundaries even when screens combine their results.
+PostgreSQL is the operational database. The application tables below exclude alembic_version. Names identify separate persistence boundaries even when screens combine their results.
 
 | Domain | Tables and relationships |
 | --- | --- |
+| Background processing | background_tasks owns encrypted task inputs and transient results. User and resume deletion cascade. See [worker operations](background-tasks.md). |
 | Authentication | login_sessions links users to refresh_tokens. email_actions stores one-time link digests. auth_limits holds shared attempt counters. Revision 0009 adds these tables and account timestamps. |
 | Identity and files | users owns resumes and user_learning_preferences. resume_analysis holds extracted data. Each version selects an immutable object in local or authenticated Cloudinary storage. |
 | Privacy and cleanup | privacy_preferences holds expiring consent and retention settings. pending_removals tracks recovery and erasure work. See [private storage](private-storage.md). |
@@ -45,6 +46,8 @@ Run Alembic from backend. Revisions 0001 and 0002 use current model metadata and
 4. The live client starts via quick-start. A blueprint captures role, resume and optional repository evidence, rubric and fit thresholds. The execution flow submits answers, requests adaptive decisions and grades answers separately. Stored answers support scorecard refresh and gap sync. Without an explicit job, practice uses the entered role with no employer requirements. Job-specific roadmap sync requires a linked job.
 5. `services/llm/interview_llama.py` builds provider-independent prompts and response contracts. Python selects topics and checks structured outputs. Project claims, code excerpts and available public documentation inform generation. Background preparation is optional. The model can still make factual errors. A refusal check handles explicit non-answers. Python aggregates rubric scores on 0-5 and derives a 0-100 fit score with default strong/neutral boundaries of 70/50. Proctor events are separate evidence.
 6. [AI routing](ai-routing.md) selects configured Gemini, Groq, OpenAI-compatible or Ollama adapters per operation. Policy versions, deadlines and output limits live in `services/llm/policies.py`. The router validates responses and tracks observed failures in each process. Requests to non-loopback models pass through the consent boundary. Local inference is serialized per backend process.
+
+7. The optional task client submits heavy operations to /tasks. PostgreSQL holds the queue and results. Dedicated Python processes claim eligible work with row locking and commit domain changes and completion together. Immediate answer submission, authentication decisions, progress updates and existing result reads remain synchronous.
 
 ## Operational boundaries
 

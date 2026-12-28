@@ -31,6 +31,10 @@ npm run dev
 
 Open [the app](http://127.0.0.1:5173) and register with a password of at least 12 characters. [API docs](http://127.0.0.1:8000/docs) describe request bodies. [Health](http://127.0.0.1:8000/health) checks the process only. For another origin, set `CORS_ALLOW_ORIGINS` on the API and `VITE_API_BASE_URL` in `frontend/.env.local`. Vite exposes client settings publicly.
 
+## Background processing
+
+For multi-user deployments follow the [worker setup and recovery guide](docs/background-tasks.md). Apply Alembic revision 0011, provision the same private TASK_QUEUE_KEY on the API and worker, start `python -m app.worker` from backend, then build the frontend with VITE_BACKGROUND_TASKS=true. A configured key also queues authentication email. Keep workers online before enabling it. Without either setting development retains the existing direct flows.
+
 ## Private documents
 
 Use **Account & privacy > Files & privacy** for version history, replacement, downloads, erasure, exports and consent. External AI and voice processing start disabled. See [private storage and retention](docs/private-storage.md) for Cloudinary setup, migration of existing files and verification. Configure Cloudinary on the API before redeploying. Local development can keep files on disk.

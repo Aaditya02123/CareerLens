@@ -1,3 +1,4 @@
+import { taskFetch } from './tasks'
 import { apiFetch } from './session'
 import { getAuthHeaders } from './auth'
 import { API_BASE_URL } from './config'
@@ -101,7 +102,7 @@ export async function evaluateInterviewAnswer(sessionId, answerId) {
     ...(authHeaders ? { headers: authHeaders } : {}),
   }
 
-  const response = await apiFetch(
+  const response = await taskFetch({ kind: 'assessment', resource: sessionId, item: answerId },
     `${API_BASE_URL}/interview-preparation/sessions/${encodeURIComponent(
       sessionId,
     )}/answers/${encodeURIComponent(answerId)}/evaluate`,
@@ -139,7 +140,7 @@ export async function quickStartResumeInterview(resumeId, config = {}) {
     }),
   }
 
-  const response = await apiFetch(
+  const response = await taskFetch({ kind: 'interview', resource: resumeId },
     `${API_BASE_URL}/interview-preparation/resumes/${encodeURIComponent(
       resumeId,
     )}/quick-start`,

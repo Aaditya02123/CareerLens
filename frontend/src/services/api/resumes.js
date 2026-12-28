@@ -1,3 +1,4 @@
+import { taskFetch } from './tasks'
 import { apiFetch } from './session'
 import { getAuthHeaders, getStoredUser } from './auth'
 import { API_BASE_URL } from './config'
@@ -51,7 +52,7 @@ export async function fetchResumeAnalysis(storedFilename) {
 
   const authHeaders = getAuthHeaders()
   const response = authHeaders
-    ? await apiFetch(
+    ? await taskFetch({ kind: 'analysis', filename: storedFilename },
         `${API_BASE_URL}/resume/${encodeURIComponent(
           storedFilename,
         )}/analysis`,

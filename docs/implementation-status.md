@@ -1,6 +1,12 @@
 # Implementation and verification ledger
 
-Phase 5 implementation prepared for review on 2026-12-28. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 96 operations with 67 client paths. The baseline results below are historical.
+Phase 6 implementation prepared for review on 2026-12-28. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 101 operations with 72 client paths. The baseline results below are historical.
+
+## Phase 6 verification
+
+[Background processing](background-tasks.md) is opt-in. Apply revision 0011 and provision a shared private key and supervised workers before enabling the frontend build flag. Existing direct callers remain supported. Scheduled discovery is a single delayed search. Batch grading covers the signed-in student's answers. Staff administration is outside the current authorization model.
+
+709 backend tests passed with PostgreSQL, including a separate worker interpreter processing a real DOCX and a migration from the pre-queue schema. Eight concurrent consumers initially claimed 205 jobs for 200 owners. After adding an owner recheck and a partial unique index, they claimed exactly one job per owner from 400 entries. This measures claim safety only. Tests cover retrying email using an isolated transport, private task access, cancellation, revoked sessions and stale attempts. Live remote LLM, Ollama and Cloudinary tests were skipped. SMTP, live third-party job boards, GitHub, production AI throughput, watchdog termination and a browser walkthrough remain unverified. All 106 frontend tests passed. Lint and a queue-enabled build passed with the existing bundle-size warning.
 
 ## Phase 5 verification
 
