@@ -500,8 +500,13 @@ export default function InterviewWorkspace({
           if (requestId !== requestIdRef.current) return
           try {
             await queueEvaluation(finishedSessionId, pendingIds[i])
-          } catch {
-            // Continue evaluating remaining answers
+          } catch (error) {
+            if (requestId === requestIdRef.current) {
+              setEvaluationErrors(current => ({
+                ...current,
+                [pendingIds[i]]: 'Your answer was saved. ' + (error?.message || 'AI evaluation failed. Retry below.'),
+              }))
+            }
           }
           if (requestId === requestIdRef.current) {
             setCompileProgress({ done: i + 1, total: pendingIds.length })

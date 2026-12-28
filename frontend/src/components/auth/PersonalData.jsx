@@ -1,3 +1,4 @@
+import AiStatus from './AiStatus'
 import { useEffect, useState } from 'react'
 import { Download, FileText, ShieldCheck, Upload, Trash2 } from 'lucide-react'
 import { downloadPersonal, listDocuments, readPrivacy, removeDocument, replaceDocument, savePrivacy } from '../../services/api/personal'
@@ -115,5 +116,6 @@ export default function PersonalData() {
         <button className="account-action w-full" disabled={busy}>{busy ? 'Please wait...' : 'Save preferences'}</button>
       </form>
     </div>
+    <AiStatus/>
   </div>
 }

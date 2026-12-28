@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_owned_resume
 from app.models.user import User
 from app.repositories.personal_repository import export_data
+from app.services.llm.router_generator import describe_configured_providers
 from app.repositories.resume_repository import StaleVersion
 from app.services import document_storage, personal_service, privacy_service, resume_service
 
@@ -33,6 +34,11 @@ class Choices(BaseModel):
     repository_ai: StrictBool
     audio: StrictBool
     retention_days: Literal[0, 30, 90, 365]
+
+
+@router.get("/ai-status")
+def ai_status():
+    return describe_configured_providers()
 
 
 @router.get("/privacy")

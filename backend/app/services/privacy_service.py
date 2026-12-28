@@ -34,11 +34,15 @@ def permitted(db, uid, *categories):
     return all(policy[category] for category in categories)
 
 
+class ConsentDenied(URLError):
+    """Do not count missing consent as a provider outage."""
+
+
 def open_model(req, timeout):
     parsed = urlsplit(req.full_url)
     if parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
         principal = identity.get()
-        denied = URLError("External model processing requires privacy consent.")
+        denied = ConsentDenied("External model processing requires privacy consent.")
         if not principal or principal[2] is None or parsed.scheme != "https":
             raise denied
         uid, sid, engine, mixed = principal

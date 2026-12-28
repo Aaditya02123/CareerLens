@@ -49,6 +49,7 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
 
             monkeypatch.setitem(app.dependency_overrides, get_db, isolated_session)
             with TestClient(app) as client:
+                assert client.get("/me/ai-status").status_code == 401
                 for first in (True, False):
                     account = dict(name="Owner" if first else "Other",
                                    email=uuid4().hex + "@example.org", password=uuid4().hex)
@@ -58,6 +59,12 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                     response = client.post("/auth/login", json=account)
                     assert response.status_code == 200
                     client.headers["Authorization"] = "Bearer " + response.json()["access_token"]
+                    status = client.get("/me/ai-status")
+                    assert status.status_code == 200
+                    assert "evaluation" in status.json()
+                    assert all(set(provider) == {"provider", "status", "last_success", "last_failure",
+                                                 "latency_ms", "retry_after"}
+                               for task in status.json().values() for provider in task["providers"])
                     if first:
                         owner_session = response.json()["session_id"]
                         uid = response.json()["user"]["id"]

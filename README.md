@@ -47,7 +47,7 @@ Role-only practice uses the resume and entered role without creating a job. Star
 
 ## Feature prerequisites
 
-- For live interview generation and grading, start Ollama on localhost port 11434 and run `ollama pull llama3.2:1b` and `ollama pull llama3.2:3b`. Select models with `INTERVIEW_OLLAMA_MODEL` and `INTERVIEW_ASSESSMENT_MODEL`. Check available memory before running concurrent builds or models. General provider routing is separate.
+- See [AI routing and offline behavior](docs/ai-routing.md). For hosted inference set `LLM_PROVIDER=gemini,groq`, `OLLAMA_ENABLED=false` and configure the required API keys on the server. Enable the relevant permissions under **Account & privacy > Files & privacy**. For local inference set `LLM_PROVIDER=ollama` and install `llama3.2:1b` and `llama3.2:3b` in Ollama. Check observed availability under **AI service status**.
 - Semantic comparison can require a sentence-transformers download. Discovery needs network access. JobSpy and Unstop depend on upstream availability. Adzuna needs an app ID and key. GitHub repository analysis is optional.
 - Camera and microphone need permission and a secure browser context or localhost. For audio uploads set `VITE_INTERVIEW_ASR=deepgram` on the client and `DEEPGRAM_API_KEY` on the server. Review provider data handling before enabling cloud features.
 - Code execution is API-only. The privileged Piston compose example requires a separate isolated runner with runtimes installed. Never give it access to the application host or credentials. Set `PISTON_URL` and `INTERVIEW_CODE_TESTS` on the API only.

@@ -47,3 +47,20 @@ it('blocks private downloads without an active account', async () => {
   await expect(downloadPersonal()).rejects.toThrow('Sign in')
   expect(fetch).not.toHaveBeenCalled()
 })
+
+it('shows observed availability without making a generation request', async () => {
+  acceptLogin({ user: { id: 4 }, access_token: 'session', session_id: 'sid' })
+  vi.stubGlobal('fetch', vi.fn(async url => {
+    if (url.endsWith('/privacy')) return Response.json({ external_ai: false, repository_ai: false, audio: false, retention_days: 0 })
+    if (url.endsWith('/ai-status')) return Response.json({
+      evaluation: { providers: [{ provider: 'gemini', status: 'ready', latency_ms: 210 }] },
+    })
+    return Response.json([])
+  }))
+  const user = userEvent.setup()
+  render(<PersonalData/>)
+  await user.click(await screen.findByText('AI service status'))
+  await screen.findByText('ready / 210 ms')
+  expect(screen.getByText('Gemini')).toBeInTheDocument()
+  expect(fetch.mock.calls.at(-1)[0]).toMatch(/me\/ai-status$/)
+})

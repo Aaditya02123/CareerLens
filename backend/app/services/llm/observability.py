@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Iterator
 
+from app.services.llm.policies import POLICIES, setting
+
 
 class GenerationFailureCategory(str, Enum):
     """Safe, stable categories for failures in structured generation."""
@@ -74,7 +76,8 @@ def generation_context(
     """Make safe operation metadata available to provider-level logging."""
 
     # A fallback chain shares one time budget for this attempt.
-    budget = {"skill_proof": 20, "job_fit": 15, "blueprint": 90, "adaptive_decision": 25, "evaluation": 75}.get(operation)
+    task = {"blueprint": "questions", "adaptive_decision": "follow_up"}.get(operation, operation)
+    budget = setting(f"AI_{task.upper()}_TIMEOUT", POLICIES[task].seconds, 180) if task in POLICIES else None
     token = _generation_context.set(
         GenerationContext(
             operation=operation,
@@ -152,7 +155,7 @@ def classify_generation_error(error: BaseException) -> GenerationFailureCategory
         return GenerationFailureCategory.PROVIDER_UNAVAILABLE
     if name == "OllamaTimeoutError":
         return GenerationFailureCategory.PROVIDER_TIMEOUT
-    if name == "OllamaProviderError":
+    if name in {"OllamaProviderError", "AIProviderError", "OpenAICompatibleProviderError"}:
         return GenerationFailureCategory.PROVIDER_HTTP_ERROR
     if name == "StructuredOutputError":
         return GenerationFailureCategory.MALFORMED_JSON
@@ -182,7 +185,7 @@ def log_generation_event(
     payload: dict[str, Any] = {
         "event": event,
         "success": success,
-        "operation": operation or (context.operation if context else "unknown"),
+        "operation": operation or getattr(active_provider, "operation", None) or (context.operation if context else "unknown"),
         "correlation_id": correlation_id
         or (context.correlation_id if context else "unknown"),
         "attempt": attempt if attempt is not None else (context.attempt if context else None),

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from app.services.llm.observability import generation_context, new_correlation_id
 
 from pydantic import BaseModel
@@ -14,10 +13,7 @@ from app.repositories.job_repository import JobRepository
 from app.services.hybrid_matching_service import JobNotFoundError
 from app.services.job_explanation_generator import JobExplanationGenerator
 from app.services.llm.generator import LLMGenerationProvider
-from app.services.llm.ollama_generator import (
-    OllamaGenerationProvider,
-
-)
+from app.services.llm.router_generator import get_generation_provider
 from app.services.match_explaination_service import explain_match
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,6 +57,7 @@ def build_job_explanation_prompt(
     missing_required_skills: list[str],
     matched_preferred_skills: list[str],
     evidence: list[MatchEvidence],
+    job_description: str = "",
 ) -> str:
     evidence_payload = [
         {
@@ -77,11 +74,13 @@ def build_job_explanation_prompt(
         "role": {
             "title": job_title,
             "company": company,
+            "requirements": job_description[:1800],
         },
         "matched_skills": {
             "required": matched_required_skills,
             "preferred": matched_preferred_skills,
         },
+        "unmatched_requirements": missing_required_skills,
         "resume_evidence": evidence_payload,
     }
 
@@ -334,14 +333,12 @@ def generate_job_explanation(
     origin = "ai"
     try:
         if provider is None:
-            provider = OllamaGenerationProvider(
-                model=os.getenv("JOB_FIT_MODEL", "llama3.2:3b"), timeout_seconds=15
-            )
-            provider.max_tokens = 128
+            provider = get_generation_provider("job_fit")
         with generation_context(operation="job_fit", correlation_id=new_correlation_id(),
                                 attempt=1, provider=provider):
             raw_why_it_fits = JobExplanationGenerator(provider=provider).generate(
                 explanation=deterministic, job_title=job.title, company=job.company,
+                job_description=getattr(job, "description", "") or "",
             )
         if not raw_why_it_fits.strip():
             raise ValueError("Empty job fit summary")
@@ -353,7 +350,7 @@ def generate_job_explanation(
             "(resume_id=%s, job_id=%s): %s. Falling back to deterministic explanation.",
             resume_id,
             job_id,
-            error,
+            type(error).__name__,
         )
         why_it_fits = build_deterministic_why_it_fits(
             explanation=deterministic,

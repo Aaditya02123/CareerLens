@@ -1,11 +1,10 @@
 """Summarize résumé evidence by skill without counting bullets as projects."""
 import json
-import os
 import re
 
 from app.services.job_ingestion.discovery import profile
 from app.services.llm.observability import generation_context, new_correlation_id
-from app.services.llm.ollama_generator import OllamaGenerationProvider
+from app.services.llm.router_generator import get_generation_provider
 from app.services.match_explaination_service import _skill_occurs_in_text, explain_match
 
 
@@ -92,8 +91,7 @@ def skill_proof(db, resume_id, job_id):
     supported = {k: v for k, v in facts.items() if v["projects"] or v["experience"]}
     if not supported:
         return {}
-    provider = OllamaGenerationProvider(model=os.getenv("JOB_FIT_MODEL", "llama3.2:3b"), timeout_seconds=20)
-    provider.max_tokens = 640
+    provider = get_generation_provider("skill_proof")
     summaries = {}
     with generation_context(operation="skill_proof", correlation_id=new_correlation_id(),
                             attempt=1, provider=provider):

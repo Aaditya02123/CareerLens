@@ -12,11 +12,13 @@ describe('Dashboard (Overview Page)', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.restoreAllMocks()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
   })
 
   afterEach(() => {
     clearSession(false)
     cleanup()
+    vi.unstubAllGlobals()
   })
 
   it('shows honest new-user CTAs with no fabricated scores when no resume is loaded', async () => {
@@ -93,9 +95,9 @@ describe('Dashboard (Overview Page)', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Aaditya_Backend_CV\.pdf/i)).toBeInTheDocument()
+      expect(screen.getAllByText(/Backend Engineer Intern/i).length).toBeGreaterThan(0)
     })
 
-    expect(screen.getAllByText(/Backend Engineer Intern/i).length).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: /Resume practice/i }))
     expect(onNavigate).toHaveBeenCalledWith('Interviews', { jobId: 42 })
   })

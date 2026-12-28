@@ -20,8 +20,9 @@ from app.services.interview_execution_service import (
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.interview_project_evidence import project_evidence
 from app.repositories.interview_evaluation_repository import InterviewEvaluationRepository
-from app.services.llm.interview_llama import get_assessment_provider, is_non_answer, prepared_or_generate, reference_context
-from app.services.llm.ollama_generator import OllamaProviderError
+from app.services.llm.router_generator import get_generation_provider
+from app.services.llm.interview_llama import is_non_answer, prepared_or_generate, reference_context
+from app.services.llm.errors import AIProviderError
 from app.services.llm.structured import (
     generate_structured_text,
     parse_and_validate_model,
@@ -126,7 +127,7 @@ class InterviewModelAnswerService:
             )
 
         try:
-            active_provider = self.provider or get_assessment_provider()
+            active_provider = self.provider or get_generation_provider("exemplar")
             context = reference_context(question, project_evidence(question), getattr(question, "parent_question", None))
             model_answer = prepared_or_generate(active_provider, question, context)
             prompt_context = {
@@ -157,7 +158,7 @@ class InterviewModelAnswerService:
             if is_non_answer(answer.answer):
                 strengths = []
         except (ValueError, TypeError) as exc:
-            raise OllamaProviderError("Invalid AI exemplar. Please retry.") from exc
+            raise AIProviderError("Invalid AI exemplar. Please retry.") from exc
 
         return ModelAnswerResponse(
             question_id=question.id,

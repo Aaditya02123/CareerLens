@@ -35,9 +35,9 @@ from app.services.interview_blueprint_service import (
 from app.services.interview_execution_service import (
     InterviewExecutionService,
 )
-from app.services.llm.ollama_generator import (
-    OllamaConfigurationError,
-    OllamaProviderError,
+from app.services.llm.errors import (
+    AIConfigurationError,
+    AIProviderError,
 )
 
 
@@ -96,7 +96,7 @@ def create_interview_blueprint(
         raise HTTPException(404, str(error)) from error
     except BlueprintJobDescriptionError as error:
         raise HTTPException(400, str(error)) from error
-    except (InterviewBlueprintProviderError, OllamaConfigurationError, OllamaProviderError) as error:
+    except (InterviewBlueprintProviderError, AIConfigurationError, AIProviderError) as error:
         raise HTTPException(
             503,
             "Interview blueprint generation is temporarily unavailable.",
@@ -225,8 +225,8 @@ def quick_start_resume_interview(
         raise HTTPException(404, str(error)) from error
     except BlueprintJobDescriptionError as error:
         raise HTTPException(400, str(error)) from error
-    except (InterviewBlueprintProviderError, OllamaConfigurationError, OllamaProviderError) as error:
-        raise HTTPException(503, "AI question generation failed. Check Ollama and retry.") from error
+    except (InterviewBlueprintProviderError, AIConfigurationError, AIProviderError) as error:
+        raise HTTPException(503, "AI question generation failed. Check AI permissions in Files & privacy and retry.") from error
     except Exception as error:
         raise HTTPException(
             500,

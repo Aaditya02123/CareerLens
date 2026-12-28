@@ -17,9 +17,9 @@ from app.services.adaptive_interview_service import (
 from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
-from app.services.llm.ollama_generator import (
-    OllamaConfigurationError,
-    OllamaProviderError,
+from app.services.llm.errors import (
+    AIConfigurationError,
+    AIProviderError,
 )
 
 
@@ -46,7 +46,7 @@ def request_adaptive_decision(
         raise HTTPException(404, str(error)) from error
     except AdaptiveQuestionError as error:
         raise HTTPException(422, str(error)) from error
-    except (AdaptiveProviderError, OllamaConfigurationError, OllamaProviderError) as error:
+    except (AdaptiveProviderError, AIConfigurationError, AIProviderError) as error:
         raise HTTPException(
             503,
             "Adaptive interview generation is temporarily unavailable.",

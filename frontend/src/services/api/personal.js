@@ -14,6 +14,7 @@ async function personal(path, options = {}) {
   return response
 }
 
+export const readAiStatus = async () => (await personal('ai-status')).json()
 export const listDocuments = async () => (await personal('documents')).json()
 export const readPrivacy = async () => (await personal('privacy')).json()
 export const savePrivacy = async choices => (await personal('privacy', {

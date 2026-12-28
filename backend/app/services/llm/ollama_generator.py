@@ -12,7 +12,6 @@ from app.services.privacy_service import open_model as open_provider
 from app.services.llm.boundary import evidence_policy
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.observability import (
-    current_generation_context,
     remaining_generation_seconds,
     GenerationFailureCategory,
     classify_generation_error,
@@ -21,28 +20,12 @@ from app.services.llm.observability import (
 )
 
 
-class OllamaConfigurationError(RuntimeError):
-    """Raised when Ollama configuration is invalid."""
-
-
-class OllamaProviderError(RuntimeError):
-    """Raised when Ollama returns an unusable response."""
-
-    def __init__(self, message: str, *, status_code: int | None = None) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-
-
-class OllamaProviderUnavailableError(OllamaProviderError):
-    """Raised when the Ollama service cannot be reached."""
-
-    failure_category = GenerationFailureCategory.PROVIDER_UNAVAILABLE
-
-
-class OllamaTimeoutError(OllamaProviderError):
-    """Raised when an Ollama request exceeds its timeout."""
-
-    failure_category = GenerationFailureCategory.PROVIDER_TIMEOUT
+from app.services.llm.errors import (
+    AIConfigurationError as OllamaConfigurationError,
+    AIProviderError as OllamaProviderError,
+    AIProviderUnavailableError as OllamaProviderUnavailableError,
+    AITimeoutError as OllamaTimeoutError,
+)
 
 
 _GENERATION_LOCK = Lock()
@@ -83,7 +66,7 @@ class OllamaGenerationProvider:
         self.model = (
             model
             or os.getenv("OLLAMA_MODEL")
-            or "qwen3.5:9b"
+            or "llama3.2:3b"
         )
 
         self.timeout_seconds = timeout_seconds
@@ -134,8 +117,6 @@ class OllamaGenerationProvider:
         if response_format is not None:
             payload["format"] = response_format
 
-        context = current_generation_context()
-        interactive = context is not None and context.deadline is not None
         if self.max_tokens:
             payload["options"]["num_predict"] = self.max_tokens
         if self.keep_alive:
@@ -156,10 +137,14 @@ class OllamaGenerationProvider:
             # Ollama's OLLAMA_NUM_PARALLEL is a server setting. This lock also
             # keeps one backend process from issuing concurrent generations.
             # Bound time spent waiting behind other generations as well as inference.
-            if not _GENERATION_LOCK.acquire(timeout=remaining_generation_seconds(self.timeout_seconds) if interactive else -1):
+            if not _GENERATION_LOCK.acquire(timeout=remaining_generation_seconds(self.timeout_seconds)):
                 raise TimeoutError("Local model is busy")
             try:
                 timeout = remaining_generation_seconds(self.timeout_seconds)
+                if getattr(self, "operation", None):
+                    timeout -= time.perf_counter() - provider_started_at
+                    if timeout <= 0:
+                        raise TimeoutError("Model queue timed out")
                 with open_provider(http_request, timeout=timeout) as response:
                     response_body = read_text(response)
             finally:
@@ -275,19 +260,5 @@ class OllamaGenerationProvider:
 
 def get_ollama_generation_provider(task: str = "reasoning") -> LLMGenerationProvider:
     """Create the configured generation provider (multi-provider router or local Ollama)."""
-    has_cloud_or_custom = any(
-        os.getenv(var, "").strip()
-        for var in (
-            "LLM_API_URL",
-            "LLM_API_KEY",
-            "GEMINI_API_KEY",
-            "GROQ_API_KEY",
-            "LLM_PROVIDER",
-        )
-    )
-    if has_cloud_or_custom:
-        from app.services.llm.router_generator import get_generation_provider
-
-        normalized_task = "fast" if task == "fast" else "reasoning"
-        return get_generation_provider(task=normalized_task)
-    return OllamaGenerationProvider()
+    from app.services.llm.router_generator import get_generation_provider
+    return get_generation_provider(task="fast" if task == "fast" else "reasoning")

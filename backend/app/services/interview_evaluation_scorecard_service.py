@@ -688,7 +688,6 @@ class InterviewEvaluationScorecardService:
         payload = None
         criterion_map = None
         active_provider = provider or get_assessment_provider()
-        provider_name = type(active_provider).__name__ if provider is not None else f"ollama:{active_provider.model}"
         correlation_id = new_correlation_id()
         operation_started_at = time.perf_counter()
         for attempt_index in range(2):
@@ -890,7 +889,7 @@ class InterviewEvaluationScorecardService:
             strengths=_unique_strings(payload.strengths),
             improvement_areas=_unique_strings(payload.improvement_areas),
             actionable_feedback=_unique_strings(payload.actionable_feedback),
-            provider_name=provider_name,
+            provider_name=getattr(active_provider, "attribution", type(active_provider).__name__),
             better_answer=payload.better_answer,
             criterion_rows=criterion_rows,
             scorecard=scorecard_data,

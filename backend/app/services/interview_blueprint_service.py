@@ -628,7 +628,7 @@ def _llama_blueprint(provider, config, job, resume, dossiers, retry, categorized
             or any(len(text) < 12 or "?" not in text or re.search(
                 r"primary goal of the system architecture|key technical challenges|how does the developer|in the given project",
                 text, re.I) for text in texts)):
-        raise InterviewBlueprintProviderError("Llama returned repeated or incomplete questions.")
+        raise InterviewBlueprintProviderError("AI returned repeated or incomplete questions.")
     return InterviewBlueprintGenerationPayload(
         target_role=job.title, interview_type=config.interview_type, difficulty=config.difficulty,
         duration_minutes=config.duration_minutes, question_count=config.question_count,

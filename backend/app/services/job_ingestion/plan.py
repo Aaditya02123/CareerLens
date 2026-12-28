@@ -30,9 +30,14 @@ def plan(db, uid, rid, jid, save=False):
                 partial=[i.skill for i in gap.partial], ordered_skills=skills,
                 preferences=get_learning_preferences(uid, db).model_dump(exclude={"user_id"}))
     try:
+        fields = Practice.model_json_schema()["properties"]
+        fields["questions"].update(minItems=3, maxItems=3, uniqueItems=True,
+                                   items=dict(type="string", minLength=10, maxLength=400))
+        fields["topics"].update(minItems=len(skills), maxItems=len(skills),
+                                items=dict(type="string", minLength=3, maxLength=240))
         result = structured("Write one mini-project with a measurable deliverable based on the job, "
                             "three interview questions and one concrete study topic per ordered skill in order. "
-                            "Do not add skills.", data, Practice.model_json_schema()["properties"])
+                            "Do not add skills.", data, fields, operation="roadmap")
         practice = Practice.model_validate(result)
     except Exception as exc:
         raise ValueError("The roadmap generator is unavailable. Retry to generate the project and questions.") from exc

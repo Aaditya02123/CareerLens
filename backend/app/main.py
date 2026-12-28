@@ -68,6 +68,7 @@ from app.api.users import router as users_router
 from app.core.http import RequestLimits, internal_error, invalid_request
 from app.services.github_oauth import OAuthError
 from app.services.auth_service import AuthError
+from app.services.llm.errors import AIConfigurationError, AIProviderError
 from app.services.document_storage import MissingDocument, StorageError
 from app.api.personal import router as personal_router, consent_context
 from app.services.personal_service import maintenance_lifespan
@@ -76,6 +77,12 @@ app = FastAPI(title="CareerLens API", lifespan=maintenance_lifespan)
 app.add_middleware(RequestLimits)
 app.add_exception_handler(RequestValidationError, invalid_request)
 app.add_exception_handler(Exception, internal_error)
+
+
+@app.exception_handler(AIConfigurationError)
+@app.exception_handler(AIProviderError)
+async def ai_failure(request, exc):
+    return JSONResponse({"detail": "AI is unavailable. Check Files & privacy or retry later."}, 503)
 
 
 @app.exception_handler(StorageError)

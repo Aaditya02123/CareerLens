@@ -100,7 +100,8 @@ def test_mixed_interview_isolates_project_and_rotates_skills():
     def generate(**kwargs):
         prompts.append(json.loads(kwargs["prompt"]))
         key = next(iter(kwargs["response_schema"]["properties"]))
-        return json.dumps({key: f"How would you test {prompts[-1]['skill']} for invalid input?"})
+        subject = prompts[-1].get("identifier", prompts[-1]["skill"])
+        return json.dumps({key: f"How would you test {subject} for invalid input?"})
 
     snippet = Obj(model_dump=lambda **kwargs: dict(file_path="orders.py", code="def save_order(): pass"))
     repo = Obj(repo_full_name="demo/orders", code_snippets=[snippet] * 4)
@@ -111,6 +112,7 @@ def test_mixed_interview_isolates_project_and_rotates_skills():
     first, *rest = result["questions"]
     assert first["code_context"]["file_path"] == "orders.py"
     assert prompts[0]["identifier"] == "save_order"
+    assert len(prompts) == 5
     assert all("excerpt" not in p for p in prompts[1:])
     assert {q["target_competency"] for q in rest} == {"Redis", "SQL", "React", "Python"}
     assert rest[0]["supporting_resume_evidence"] is None

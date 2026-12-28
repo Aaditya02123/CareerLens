@@ -1,6 +1,12 @@
 # Implementation and verification ledger
 
-Phase 4 implementation prepared for review on 2026-12-27. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 95 operations with 66 client paths. The baseline results below are historical.
+Phase 5 implementation prepared for review on 2026-12-28. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 96 operations with 67 client paths. The baseline results below are historical.
+
+## Phase 5 verification
+
+[AI routing](ai-routing.md) covers provider selection, grounding inputs, privacy and deployment. The backend suite passed 699 tests including PostgreSQL anonymous and authenticated status requests. Three opt-in tests were skipped (remote LLM, Ollama and Cloudinary). All 103 frontend tests passed, along with lint and production build. Vite still warns about the 690 kB main chunk. No schema changes.
+
+In a separate live local check with synthetic Python, FastAPI and PostgreSQL evidence, an intentionally unavailable OpenAI-compatible model returned HTTP 404. Ollama llama3.2:1b returned API Developer in 5.7 seconds including failover. Status recorded degraded and ready respectively. Hosted provider tests used controlled responses. Live hosted credentials, cross-provider production latency, grading quality and a deployed browser walkthrough remain unverified.
 
 ## Phase 4 verification
 

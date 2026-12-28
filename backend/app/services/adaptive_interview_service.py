@@ -30,7 +30,8 @@ from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
 from app.services.llm.generator import LLMGenerationProvider
-from app.services.llm.interview_llama import get_interview_provider, decide_follow_up
+from app.services.llm.interview_llama import decide_follow_up
+from app.services.llm.router_generator import get_generation_provider
 from app.services.llm.observability import (
     GenerationFailureCategory,
     classify_generation_error,
@@ -371,7 +372,7 @@ class AdaptiveInterviewService:
             if callable(rollback):
                 rollback()
 
-            active_provider = provider or get_interview_provider()
+            active_provider = provider or get_generation_provider("follow_up")
             correlation_id = new_correlation_id()
             operation_started_at = time.perf_counter()
             provider_wait_ms = None

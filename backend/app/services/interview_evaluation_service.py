@@ -16,7 +16,7 @@ from app.repositories.resume_analysis_repository import (
 from app.repositories.resume_repository import ResumeRepository
 from app.services.llm.interview_evaluator import InterviewEvaluator
 from app.services.llm.providers import (
-    OpenAICompatibleInterviewProvider,
+    RoutedInterviewProvider,
 )
 
 
@@ -376,7 +376,7 @@ def evaluate_answer_with_llm(
     }
 
     active_evaluator = evaluator or InterviewEvaluator(
-        provider=OpenAICompatibleInterviewProvider()
+        provider=RoutedInterviewProvider()
     )
     result = active_evaluator.evaluate(context)
 

@@ -230,8 +230,8 @@ def test_fallback_chain_router_and_task_model_selection(monkeypatch):
 
     fast_providers = build_configured_providers(task="fast")
     reasoning_providers = build_configured_providers(task="reasoning")
-    assert fast_providers[0].model == "gemini-2.5-flash-lite"
-    assert reasoning_providers[0].model == "gemini-2.5-flash"
+    assert fast_providers[0].model == "gemini-3.5-flash-lite"
+    assert reasoning_providers[0].model == "gemini-3.6-flash"
 
     class FailingProvider:
         model = "primary"

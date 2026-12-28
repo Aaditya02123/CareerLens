@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
-import logging
 import os
 import time
-from typing import Any, Literal
+from typing import Any
+from urllib.parse import urlsplit
 from urllib import error, request
 
 from app.core.outbound import read_text
@@ -18,32 +18,29 @@ from app.services.llm.observability import (
     elapsed_ms,
     log_generation_event,
 )
-from app.services.llm.ollama_generator import (
-    OllamaConfigurationError,
-    OllamaGenerationProvider,
-    OllamaProviderError,
-    OllamaProviderUnavailableError,
-    OllamaTimeoutError,
+from app.services.llm.ollama_generator import OllamaGenerationProvider
+from app.services.llm.errors import (
+    AIConfigurationError, AIProviderError, AIProviderUnavailableError, AITimeoutError,
 )
-
-_LOGGER = logging.getLogger("app.llm")
+from app.services.llm.routing import FallbackChainGenerationProvider, availability
+from app.services.llm.policies import POLICIES, setting
 
 GEMINI_OPENAI_CHAT_URL = (
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 )
 GROQ_OPENAI_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 
-DEFAULT_GEMINI_REASONING_MODEL = "gemini-2.5-flash"
-DEFAULT_GEMINI_FAST_MODEL = "gemini-2.5-flash-lite"
-DEFAULT_GROQ_REASONING_MODEL = "llama-3.3-70b-versatile"
-DEFAULT_GROQ_FAST_MODEL = "llama-3.1-8b-instant"
+DEFAULT_GEMINI_REASONING_MODEL = "gemini-3.6-flash"
+DEFAULT_GEMINI_FAST_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GROQ_REASONING_MODEL = "openai/gpt-oss-120b"
+DEFAULT_GROQ_FAST_MODEL = "openai/gpt-oss-20b"
 
 
-class OpenAICompatibleConfigurationError(OllamaConfigurationError):
+class OpenAICompatibleConfigurationError(AIConfigurationError):
     """Raised when an OpenAI-compatible provider configuration is invalid."""
 
 
-class OpenAICompatibleProviderError(OllamaProviderError):
+class OpenAICompatibleProviderError(AIProviderError):
     """Raised when an OpenAI-compatible LLM provider returns an error."""
 
 
@@ -91,7 +88,9 @@ class OpenAICompatibleGenerationProvider:
                 {"role": "user", "content": prompt},
             ],
         }
-        if use_json_object:
+        if getattr(self, "max_tokens", None):
+            payload["max_tokens"] = self.max_tokens
+        if use_json_object and getattr(self, "json_mode", True):
             payload["response_format"] = {"type": "json_object"}
 
         headers: dict[str, str] = {
@@ -117,12 +116,6 @@ class OpenAICompatibleGenerationProvider:
                 raw_body = read_text(response)
         except error.HTTPError as exc:
             status_code = getattr(exc, "code", None)
-            if use_json_object and status_code in {400, 422}:
-                return self._send_completion(
-                    system_prompt=system_prompt,
-                    prompt=prompt,
-                    use_json_object=False,
-                )
             log_generation_event(
                 event="llm_provider_request",
                 success=False,
@@ -138,7 +131,7 @@ class OpenAICompatibleGenerationProvider:
         except error.URLError as exc:
             reason = getattr(exc, "reason", None)
             if isinstance(reason, TimeoutError):
-                timeout_err = OllamaTimeoutError(
+                timeout_err = AITimeoutError(
                     f"{self.provider_label} request timed out."
                 )
                 log_generation_event(
@@ -156,7 +149,7 @@ class OpenAICompatibleGenerationProvider:
                 failure_category=GenerationFailureCategory.PROVIDER_UNAVAILABLE,
                 provider_wait_ms=elapsed_ms(provider_started_at),
             )
-            raise OllamaProviderUnavailableError(
+            raise AIProviderUnavailableError(
                 f"{self.provider_label} could not be reached."
             ) from exc
         except TimeoutError as exc:
@@ -167,7 +160,7 @@ class OpenAICompatibleGenerationProvider:
                 failure_category=GenerationFailureCategory.PROVIDER_TIMEOUT,
                 provider_wait_ms=elapsed_ms(provider_started_at),
             )
-            raise OllamaTimeoutError(
+            raise AITimeoutError(
                 f"{self.provider_label} request timed out."
             ) from exc
 
@@ -241,206 +234,109 @@ class OpenAICompatibleGenerationProvider:
         )
 
 
-class FallbackChainGenerationProvider:
-    """Try an ordered chain of LLM providers before raising."""
-
-    def __init__(self, providers: list[LLMGenerationProvider]) -> None:
-        if not providers:
-            raise OllamaConfigurationError(
-                "FallbackChainGenerationProvider requires at least one provider."
-            )
-        self.providers = providers
-        self.model = getattr(providers[0], "model", "multi-provider")
-
-    def _run_chain(self, method_name: str, **kwargs: Any) -> str:
-        last_error: Exception | None = None
-        for index, provider in enumerate(self.providers):
-            try:
-                if method_name == "generate_structured":
-                    structured_fn = getattr(provider, "generate_structured", None)
-                    if callable(structured_fn):
-                        return structured_fn(**kwargs)
-                    return provider.generate(
-                        system_prompt=kwargs["system_prompt"],
-                        prompt=kwargs["prompt"],
-                    )
-                return provider.generate(
-                    system_prompt=kwargs["system_prompt"],
-                    prompt=kwargs["prompt"],
-                )
-            except Exception as exc:
-                last_error = exc
-                category = classify_generation_error(exc)
-                _LOGGER.warning(
-                    "LLM provider %s failed (%s); %s",
-                    type(provider).__name__,
-                    category.value,
-                    "trying next configured fallback provider."
-                    if index + 1 < len(self.providers)
-                    else "no remaining LLM providers.",
-                )
-        assert last_error is not None
-        raise last_error
-
-    def generate(self, system_prompt: str, prompt: str) -> str:
-        return self._run_chain(
-            "generate",
-            system_prompt=system_prompt,
-            prompt=prompt,
-        )
-
-    def generate_structured(
-        self,
-        *,
-        system_prompt: str,
-        prompt: str,
-        response_schema: dict[str, Any],
-    ) -> str:
-        return self._run_chain(
-            "generate_structured",
-            system_prompt=system_prompt,
-            prompt=prompt,
-            response_schema=response_schema,
-        )
+def env(name):
+    return os.getenv(name, "").strip()
 
 
-def _pick_model(
-    *,
-    task: Literal["reasoning", "fast"],
-    explicit_reasoning: str,
-    explicit_fast: str,
-    default_reasoning: str,
-    default_fast: str,
-) -> str:
-    if task == "fast":
-        return explicit_fast or explicit_reasoning or default_fast
-    return explicit_reasoning or default_reasoning
+def enabled(name):
+    return env(name).lower() not in {"0", "false", "off", "no"}
 
 
-def build_configured_providers(
-    task: Literal["reasoning", "fast"] = "reasoning",
-) -> list[LLMGenerationProvider]:
-    """Build ordered LLM providers from environment variables (zero-cost friendly)."""
-    provider_mode = os.getenv("LLM_PROVIDER", "auto").strip().lower()
-    if provider_mode == "ollama":
-        return [OllamaGenerationProvider()]
-
-    candidates: list[LLMGenerationProvider] = []
-
-    llm_api_url = os.getenv("LLM_API_URL", "").strip()
-    llm_api_key = os.getenv("LLM_API_KEY", "").strip()
-    llm_model = os.getenv("LLM_MODEL", "").strip()
-    llm_fast_model = os.getenv("LLM_FAST_MODEL", "").strip()
-
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
-
-    # 1. Explicit OpenAI-compatible primary (supports AI Studio, Groq, OpenRouter, local proxy)
-    if llm_api_url or (llm_api_key and provider_mode in {"auto", "openai_compatible"}):
-        resolved_url = llm_api_url or GEMINI_OPENAI_CHAT_URL
-        resolved_model = _pick_model(
-            task=task,
-            explicit_reasoning=llm_model,
-            explicit_fast=llm_fast_model,
-            default_reasoning=DEFAULT_GEMINI_REASONING_MODEL,
-            default_fast=DEFAULT_GEMINI_FAST_MODEL,
-        )
-        candidates.append(
-            OpenAICompatibleGenerationProvider(
-                api_url=resolved_url,
-                api_key=llm_api_key,
-                model=resolved_model,
-                provider_label="primary_openai_compatible",
-            )
-        )
-
-    # 2. Dedicated Google AI Studio Free Tier (GEMINI_API_KEY)
-    if gemini_key and (
-        provider_mode in {"auto", "gemini"} or not llm_api_url
-    ):
-        already_same = any(
-            isinstance(p, OpenAICompatibleGenerationProvider)
-            and p.api_url == GEMINI_OPENAI_CHAT_URL
-            and p.api_key == gemini_key
-            for p in candidates
-        )
-        if not already_same:
-            candidates.append(
-                OpenAICompatibleGenerationProvider(
-                    api_url=GEMINI_OPENAI_CHAT_URL,
-                    api_key=gemini_key,
-                    model=_pick_model(
-                        task=task,
-                        explicit_reasoning=os.getenv("GEMINI_MODEL", "").strip(),
-                        explicit_fast=os.getenv("GEMINI_FAST_MODEL", "").strip(),
-                        default_reasoning=DEFAULT_GEMINI_REASONING_MODEL,
-                        default_fast=DEFAULT_GEMINI_FAST_MODEL,
-                    ),
-                    provider_label="gemini_ai_studio_free",
-                )
-            )
-
-    # 3. Dedicated Groq Free Tier (GROQ_API_KEY)
-    if groq_key and provider_mode in {"auto", "groq", "gemini"}:
-        candidates.append(
-            OpenAICompatibleGenerationProvider(
-                api_url=GROQ_OPENAI_CHAT_URL,
-                api_key=groq_key,
-                model=_pick_model(
-                    task=task,
-                    explicit_reasoning=os.getenv("GROQ_MODEL", "").strip(),
-                    explicit_fast=os.getenv("GROQ_FAST_MODEL", "").strip(),
-                    default_reasoning=DEFAULT_GROQ_REASONING_MODEL,
-                    default_fast=DEFAULT_GROQ_FAST_MODEL,
-                ),
-                provider_label="groq_free_tier",
-            )
-        )
-
-    # 4. Secondary explicit fallback endpoint
-    fallback_url = os.getenv("LLM_FALLBACK_API_URL", "").strip()
-    fallback_key = os.getenv("LLM_FALLBACK_API_KEY", "").strip()
-    fallback_model = os.getenv("LLM_FALLBACK_MODEL", "").strip()
-    if fallback_url and fallback_model:
-        candidates.append(
-            OpenAICompatibleGenerationProvider(
-                api_url=fallback_url,
-                api_key=fallback_key,
-                model=fallback_model,
-                provider_label="secondary_openai_compatible",
-            )
-        )
-
-    # 5. Local Ollama as free private fallback (unless strictly disabled)
-    if os.getenv("OLLAMA_ENABLED", "true").strip().lower() != "false":
-        candidates.append(OllamaGenerationProvider())
-
-    if not candidates:
-        candidates.append(OllamaGenerationProvider())
-
-    return candidates
+def _order(operation):
+    configured = env(f"AI_{operation.upper()}_PROVIDERS") or env("LLM_PROVIDER") or "auto"
+    aliases = {"openai": "openai_compatible", "local": "ollama"}
+    if configured.lower() == "auto":
+        return ["openai_compatible", "gemini", "groq", "secondary", "ollama"]
+    result = []
+    for raw in configured.lower().split(","):
+        name = aliases.get(raw.strip(), raw.strip())
+        if name not in {"openai_compatible", "gemini", "groq", "secondary", "ollama"}:
+            raise AIConfigurationError("Unknown AI provider selection.")
+        if name not in result:
+            result.append(name)
+    return result
 
 
-def get_generation_provider(
-    task: Literal["reasoning", "fast"] = "reasoning",
-) -> LLMGenerationProvider:
-    """Return the single provider or FallbackChainGenerationProvider for the task."""
-    providers = build_configured_providers(task=task)
-    if len(providers) == 1:
-        return providers[0]
-    return FallbackChainGenerationProvider(providers)
+def _adapter(name, operation):
+    policy = POLICIES[operation]
+    prefix = f"AI_{operation.upper()}_"
+    override = env(prefix + name.upper() + "_MODEL")
+    fast = policy.tier == "fast"
+    if name == "ollama":
+        if not enabled("OLLAMA_ENABLED"):
+            return None
+        legacy = env(policy.local_env) if policy.local_env else ""
+        if legacy == "router":
+            legacy = ""
+        local = "llama3.2:1b" if policy.local_env == "INTERVIEW_OLLAMA_MODEL" else "llama3.2:3b"
+        model = override or legacy or (env("OLLAMA_FAST_MODEL") if fast else "") or (
+            env("OLLAMA_MODEL") if not policy.local_env else "") or local
+        adapter = OllamaGenerationProvider(model=model)
+        # Short prompts need less KV cache than long-form grading and coaching.
+        if operation in {"questions", "roles", "follow_up", "project_defence"}:
+            adapter.num_ctx = min(adapter.num_ctx, 4096)
+        adapter.num_ctx = max(1024, setting(prefix + "OLLAMA_CONTEXT", adapter.num_ctx, 131072))
+        adapter.provider_label = name
+        adapter.keep_alive = "30m"
+    else:
+        if name in {"gemini", "groq"}:
+            key = env(name.upper() + "_API_KEY")
+            if not key:
+                return None
+            if name == "gemini":
+                url = GEMINI_OPENAI_CHAT_URL
+                default = DEFAULT_GEMINI_FAST_MODEL if fast else DEFAULT_GEMINI_REASONING_MODEL
+            else:
+                url = GROQ_OPENAI_CHAT_URL
+                default = DEFAULT_GROQ_FAST_MODEL if fast else DEFAULT_GROQ_REASONING_MODEL
+            group = name.upper()
+        else:
+            group = "LLM" if name == "openai_compatible" else "LLM_FALLBACK"
+            url, key, default = env(group + "_API_URL"), env(group + "_API_KEY"), ""
+            if not url:
+                return None
+        parsed = urlsplit(url)
+        if not parsed.hostname or parsed.username or parsed.password or (
+            parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"})
+        ):
+            raise AIConfigurationError("Invalid provider endpoint.")
+        model = override or (env(group + "_FAST_MODEL") if fast else "") or env(group + "_MODEL") or default
+        if not model:
+            return None
+        adapter = OpenAICompatibleGenerationProvider(api_url=url, api_key=key, model=model, provider_label=name)
+        adapter.json_mode = enabled(group + "_JSON_MODE")
+    adapter.operation = operation
+    adapter.max_tokens = setting(prefix + "MAX_TOKENS", policy.tokens, 8192)
+    adapter.request_timeout = setting(prefix + "REQUEST_TIMEOUT", policy.seconds, 180)
+    return adapter
 
 
-def describe_configured_providers() -> list[dict[str, str]]:
-    """Return safe, non-secret metadata for active LLM providers."""
-    providers = build_configured_providers(task="reasoning")
-    summary: list[dict[str, str]] = []
-    for provider in providers:
-        summary.append(
-            {
-                "type": type(provider).__name__,
-                "label": getattr(provider, "provider_label", "ollama_local"),
-                "model": getattr(provider, "model", "unknown"),
-            }
-        )
-    return summary
+def build_configured_providers(task="reasoning"):
+    if task not in POLICIES:
+        raise AIConfigurationError("Unknown AI operation.")
+    providers = []
+    for name in _order(task):
+        try:
+            candidate = _adapter(name, task)
+        except (AIConfigurationError, ValueError):
+            continue
+        if candidate is not None:
+            providers.append(candidate)
+    return providers
+
+
+def get_generation_provider(task="reasoning") -> LLMGenerationProvider:
+    return FallbackChainGenerationProvider(build_configured_providers(task), task)
+
+
+def describe_configured_providers():
+    """Actual observations only. No prompts, model paths, keys, endpoints or account IDs."""
+    result = {}
+    for task, policy in POLICIES.items():
+        try:
+            providers = build_configured_providers(task)
+        except AIConfigurationError:
+            providers = []
+        result[task] = dict(prompt=policy.version, tier=policy.tier,
+                            providers=[availability(p) for p in providers])
+    return result

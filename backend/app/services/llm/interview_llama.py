@@ -1,4 +1,4 @@
-"""Small, constrained Ollama outputs for the live interview workflow."""
+"""Constrained provider-independent outputs for the live interview workflow."""
 import hashlib
 import json
 import logging
@@ -8,24 +8,25 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event, Lock
 from types import SimpleNamespace
-from urllib.parse import urlsplit
 
 from app.services.interview_documentation import documentation
-from app.services.llm.ollama_generator import OllamaGenerationProvider, OllamaProviderError
+from app.services.llm.errors import AIConfigurationError, AIProviderError
+from app.services.llm.router_generator import get_generation_provider
+from app.services.llm.routing import FallbackChainGenerationProvider
 
 
 def get_interview_provider():
-    model = os.getenv("INTERVIEW_OLLAMA_MODEL", "").strip() or "llama3.2:1b"
-    provider = OllamaGenerationProvider(model=model, timeout_seconds=90)
-    provider.keep_alive = "30m"
-    provider.max_tokens = 960
-    return provider
+    return get_generation_provider("questions")
 
 
 def get_assessment_provider():
-    provider = get_interview_provider()
-    provider.model = os.getenv("INTERVIEW_ASSESSMENT_MODEL", "").strip() or "llama3.2:3b"
-    return provider
+    return get_generation_provider("evaluation")
+
+
+def _route(provider, operation):
+    if not isinstance(provider, FallbackChainGenerationProvider) or provider.operation == operation:
+        return provider
+    return get_generation_provider(operation)
 
 
 TEXT = {"type": "string", "minLength": 1, "maxLength": 200}
@@ -61,7 +62,7 @@ def _ask(provider, instruction, data, fields):
         _validate_fields(result, fields)
         return result
     except ValueError as exc:
-        raise OllamaProviderError("Llama returned incomplete interview data. Please retry.") from exc
+        raise AIProviderError("AI returned incomplete interview data. Please retry.") from exc
 
 
 def _question_text(value):
@@ -84,12 +85,15 @@ def _changes_scenario(text, task):
 
 def generate_questions(provider, plan, job, config, retry=False, missing=()):
     questions = []
+    defence = None
     for item in plan:
         key = item["question_id"]
         code = item["code_context"]
         focus = item["expected_answer_topics"][0]
         data = {"role": job.title, "difficulty": config.difficulty, "skill": focus,
                 "task": item["assessment_objective"]}
+        if getattr(job, "required_skills", None):
+            data["role_requirements"] = job.required_skills[:12]
         if config.focus_competencies:
             data["competency"] = item["target_competency"]
         if code:
@@ -112,14 +116,22 @@ def generate_questions(provider, plan, job, config, retry=False, missing=()):
             " Avoid generic goals, architecture or challenges. Start with How or What. One sentence only. No answers. End with a question mark. Under 30 words."
             + (" Include specific names and details." if retry else "")
         )
+        active = provider
+        if code or item["category"] == "project_based":
+            defence = defence or _route(provider, "project_defence")
+            active = defence
         for attempt in range(2):
-            result = _ask(provider, prompt, data, {key: {"type": "string", "minLength": 12, "maxLength": 400}})
+            result = _ask(active, prompt, data, {key: {"type": "string", "minLength": 12, "maxLength": 400}})
             text = _question_text(result[key])
-            if item["category"] == "project_based" or not _changes_scenario(text, data["task"]):
+            symbol = data.get("identifier")
+            if symbol and symbol.casefold() not in text.casefold():
+                prompt = "Ask one question about the exact identifier in the supplied code. Name it verbatim."
+                continue
+            if not _changes_scenario(text, data["task"]):
                 break
             prompt = "Restate the supplied task as one direct question. Keep all facts. No additional metrics or assumptions."
         else:
-            raise OllamaProviderError("Llama changed the supplied interview scenario. Please retry.")
+            raise AIProviderError("AI changed the supplied interview scenario. Please retry.")
         questions.append(text)
     return questions
 
@@ -199,7 +211,7 @@ def generate_example(provider, question, reference):
         if all(name in evidence or name in question.question for name in identifiers):
             break
     else:
-        raise OllamaProviderError("The example introduced an undocumented API. Please retry.")
+        raise AIProviderError("The example introduced an undocumented API. Please retry.")
     return {"implementation_summary": " ".join(parts[:2]),
             "suggested_improvement": " ".join(parts[2:])}
 
@@ -224,15 +236,19 @@ _writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="interview-exampl
 
 
 def _key(provider, question, reference):
-    payload = [provider.model, question.session_id, question.id, question.question, reference]
+    payload = [getattr(getattr(provider, "policy", None), "version", None), provider.model,
+               question.session_id, question.id, question.question, reference]
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).digest()
 
 
 def prepare_exemplar(question, project):
     if os.getenv("INTERVIEW_PREPARE_EXAMPLES", "1").lower() in {"0", "off", "false"}:
         return
-    provider = get_assessment_provider()
-    if urlsplit(provider.base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
+    try:
+        provider = get_generation_provider("exemplar")
+    except AIConfigurationError:
+        return
+    if not provider.local_only:
         return
     snapshot = SimpleNamespace(**{key: getattr(question, key) for key in
                                  ("id", "session_id", "question", "target_competency", "assessment_objective")})
@@ -288,7 +304,8 @@ def _claim_verdict(provider, question, answer, reference):
 
 def grade_answer(provider, *, answer, question, competency, criteria, job, parent_question, parent_answer, project=None):
     reference = reference_context(question, project, parent_question)
-    better_answer = prepared_or_generate(provider, question, reference)
+    example_provider = _route(provider, "exemplar")
+    better_answer = prepared_or_generate(example_provider, question, reference)
     data = {}
     if parent_question:
         data["parent"] = [parent_question.question, parent_answer.answer if parent_answer else ""]
@@ -307,6 +324,8 @@ def grade_answer(provider, *, answer, question, competency, criteria, job, paren
         re.split(r"(?<=[.!?])\s+|\n+", answer.answer.strip())) if sentence}
     context = {
         "question": question.question,
+        "role": getattr(job, "title", ""),
+        "job_requirements": (getattr(job, "required_skills", None) or [])[:20],
         "model_solution": better_answer.partition("\nProposed improvement:")[0][:500],
         "criteria": {c.criterion_id: c.description for c in criteria},
     }

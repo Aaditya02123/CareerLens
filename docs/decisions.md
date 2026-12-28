@@ -419,3 +419,7 @@ Keep signed access JWTs for the existing API. Bind them to a server-side session
 ## 2026-12-27 - Private storage, retention and consent
 
 A resume row identifies a single immutable document version. Preserve existing resume IDs for downstream history. Select the storage adapter per record. Use authenticated Cloudinary raw assets and proxy authorized downloads through FastAPI. Record durable compensating work before uploads and remove expired or deleted documents through a retry queue. Keep generated reports and personal exports on demand. Require expiring opt-in for remote model processing, mixed repository prompts and speech. Scope repository caches to each resume. See [private document operations](private-storage.md).
+
+## 2026-12-27 - Operation-based AI routing
+
+Use the existing generation protocol with request-scoped routes, versioned prompts and schema validation before accepting output. Keep resume parsing, matching scores, skill gaps, scheduling and score aggregation independent of model uptime. Restrict fallback to configured adapters and check consent on every external call. Use observed availability instead of sending billable probes. Operational limits and configuration are documented in [AI routing](ai-routing.md).

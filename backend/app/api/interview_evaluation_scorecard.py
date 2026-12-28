@@ -20,9 +20,9 @@ from app.services.interview_evaluation_scorecard_service import (
 from app.services.interview_execution_service import (
     InterviewExecutionSessionNotFoundError,
 )
-from app.services.llm.ollama_generator import (
-    OllamaConfigurationError,
-    OllamaProviderError,
+from app.services.llm.errors import (
+    AIConfigurationError,
+    AIProviderError,
 )
 
 
@@ -61,8 +61,8 @@ def evaluate_interview_answer(
         raise HTTPException(status_code=409, detail=str(error)) from error
     except (
         InterviewEvaluationProviderError,
-        OllamaConfigurationError,
-        OllamaProviderError,
+        AIConfigurationError,
+        AIProviderError,
     ) as error:
         raise HTTPException(
             status_code=503,
