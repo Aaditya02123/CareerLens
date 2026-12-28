@@ -11,7 +11,20 @@ from app.models.user import User
 from app.repositories.personal_repository import export_data
 from app.services.llm.router_generator import describe_configured_providers
 from app.repositories.resume_repository import StaleVersion
-from app.services import document_storage, personal_service, privacy_service, resume_service
+from app.services import document_storage, personal_service, privacy_service, resume_service, usage
+from starlette.concurrency import run_in_threadpool
+
+
+EXPENSIVE = {
+    "upload_resume", "replace", "read_resume_analysis", "read_resume_text", "read_parsed_resume",
+    "read_resume_skills", "create_interview_blueprint", "quick_start_resume_interview",
+    "analyze_resume_github_repos", "discover_resume_github_repos", "execute_answer_code",
+    "submit_audio_answer", "evaluate_interview_answer", "evaluate_interview_answer_with_llm",
+    "request_adaptive_decision", "get_model_answer_comparison", "get_interview_session_report",
+    "live_jobs", "job_plan", "suggest_roles", "get_ai_job_explanation", "get_skill_proof",
+    "get_ranked_jobs", "get_job_recommendations", "semantic_match_resume_to_job",
+    "hybrid_match_resume_to_job", "get_learning_roadmap", "submit", "assess",
+}
 
 router = APIRouter(prefix="/me", tags=["Personal data"])
 
@@ -20,6 +33,8 @@ async def consent_context(request: Request, user: User = Depends(get_current_use
     if not hasattr(request.state, "session_id"):
         yield
         return
+    if request.scope["endpoint"].__name__ in EXPENSIVE:
+        await run_in_threadpool(usage.rate_limit, user.id, db.bind)
     mixed = any(word in request.url.path for word in ("interview", "github", "roadmap"))
     token = privacy_service.identity.set((user.id, request.state.session_id, getattr(db, "bind", None), mixed))
     try:

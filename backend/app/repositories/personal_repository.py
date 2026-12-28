@@ -2,6 +2,8 @@ from sqlalchemy import delete, select
 
 from app.core.database import Base
 from app.models.privacy import PendingRemoval
+from app.models.task import Task
+from app.repositories.usage import finish_task
 from app.repositories.auth_repository import active, current_time, sessions
 
 
@@ -45,6 +47,11 @@ def personal_graph(uid, resume_id=None):
 
 
 def erase_documents(db, uid, resume_id=None):
+    if resume_id is not None:
+        pending = select(Task.id).where(Task.owner == uid, Task.resume_id == resume_id,
+                                        Task.finished.is_(None)).with_for_update()
+        for task_id in db.scalars(pending):
+            finish_task(db, task_id, "cancelled")
     for table, condition in personal_graph(uid, resume_id):
         if table.name == "resumes":
             for key, provider in db.execute(select(table.c.stored_filename,

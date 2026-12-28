@@ -427,3 +427,7 @@ Use the existing generation protocol with request-scoped routes, versioned promp
 ## 2026-12-28 - PostgreSQL-backed background workers
 
 Use the existing PostgreSQL cluster for durable work instead of adding a broker and a second result store. The queue supports transactional email submission, atomic domain writes with results, and horizontal consumers using SKIP LOCKED. A partial unique index bounds active work per account. This choice adds polling and database traffic. Monitor queue age, lock contention, connection count and retention before expanding concurrency. Keep SMTP at-least-once and protect retryable action links with encryption and expiry. See [operations](background-tasks.md).
+
+## 2026-12-28 - Usage reservations and provider accounting
+
+Use PostgreSQL transaction-scoped advisory locks per account, shared by API processes and workers. Logical service credits settle once for completed queue tasks. Keep physical AI attempts separate so a retry remains visible in capacity and provider costs. Use finite configurable limits independent of billing. Leave costs unknown without explicit rates. Measure retained document versions from stored bytes and decode browser audio locally with PyAV before authorizing transcription. See [usage controls](usage.md).

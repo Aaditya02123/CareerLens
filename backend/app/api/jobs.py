@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.services.usage import Limited
 from app.core.database import get_db
 from app.models.jobs import JobCreate, JobResponse
 from app.services.job_service import (
@@ -31,6 +32,8 @@ def suggest_roles(resume_id: int, db: Session = Depends(get_db), user=Depends(ge
     require_owned_resume(resume_id, user, db)
     try:
         return infer(profile(db, resume_id))
+    except Limited:
+        raise
     except Exception as exc:
         raise HTTPException(503, "Could not infer roles. Enter your own keywords.") from exc
 

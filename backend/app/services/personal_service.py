@@ -77,6 +77,7 @@ def migrate(db, rid):
         db.refresh(row, with_for_update=True)
         if row.storage_backend != "local" or row.stored_filename != original:
             raise storage.StorageError("Document changed during migration.")
+        row.size_bytes = len(data)
         row.storage_backend = "cloudinary"
         row.stored_filename = key
         db.add(PendingRemoval(key=original, provider="local", due=current_time()))
@@ -118,10 +119,25 @@ if __name__ == "__main__":
     from app.core.database import SessionLocal
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=["maintain", "migrate"])
+    parser.add_argument("operation", choices=["maintain", "migrate", "measure"])
     with SessionLocal() as session:
         missing = 0
-        if parser.parse_args().operation == "migrate":
+        operation = parser.parse_args().operation
+        if operation == "measure":
+            ids = session.scalars(select(Resume.id).where(Resume.size_bytes.is_(None))).all()
+            for rid in ids:
+                row = session.get(Resume, rid)
+                if row:
+                    try:
+                        row.size_bytes = len(storage.transfer(row.storage_backend, "read", row.stored_filename))
+                        session.commit()
+                    except storage.MissingDocument:
+                        session.rollback()
+                        missing += 1
+            if missing:
+                raise SystemExit(f"{missing} originals missing. Check private storage.")
+            raise SystemExit(0)
+        if operation == "migrate":
             for item in session.scalars(select(Resume.id).where(Resume.storage_backend == "local")).all():
                 try:
                     migrate(session, item)

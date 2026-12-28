@@ -17,7 +17,7 @@ from app.models.github_dossier import GitHubAnalyzeRequest
 from app.models.interview_blueprint import ResumeInterviewQuickStartRequest
 from app.models.user import User
 from app.repositories import auth_repository as auth, tasks
-from app.services import email_service, privacy_service
+from app.services import email_service, privacy_service, usage
 from app.services.job_ingestion.discovery import Search, discover
 from app.services.job_ingestion.plan import plan
 from app.services.task_queue import Submission, authorize, open_data, seal
@@ -86,10 +86,12 @@ def execute(task_id, attempt, bind=engine):
                 return
             mixed = task.kind in {"interview", "github", "assessment", "roadmap"}
             token = privacy_service.identity.set((task.owner, task.sid, bind, mixed))
+            job_token = usage.job.set(task_id)
             try:
                 value = dispatch(db, task)
                 result = seal(jsonable_encoder(value)) if task.kind != "email" else None
             finally:
+                usage.job.reset(job_token)
                 privacy_service.identity.reset(token)
             task = tasks.current(db, task_id, attempt, lock=True)
             if not task or task.due <= tasks.now():
@@ -107,7 +109,10 @@ def execute(task_id, attempt, bind=engine):
         with Session(bind) as db, db.begin():
             task = tasks.current(db, task_id, attempt, lock=True)
             if task:
-                tasks.fail(task, message, retry=code >= 500 or code == 429)
+                if isinstance(exc, usage.Limited):
+                    tasks.fail(task, exc.detail, retry=False)
+                else:
+                    tasks.fail(task, message, retry=code >= 500 or code == 429)
 
 
 def run(once=False):
@@ -143,6 +148,7 @@ def run(once=False):
 
 
 def main():
+    usage.validate_settings()
     Fernet(os.environ["TASK_QUEUE_KEY"])
     if engine.dialect.name != "postgresql":
         raise RuntimeError("The worker requires PostgreSQL.")

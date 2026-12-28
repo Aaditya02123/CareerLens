@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator
 from referencing import Registry
 
+from app.services.usage import Limited, meter
 from app.services.llm.errors import AIConfigurationError, AIProviderError, AIProviderUnavailableError, AITimeoutError
 from app.services.llm.observability import remaining_generation_seconds
 from app.services.llm.policies import POLICIES, setting
@@ -131,13 +132,21 @@ class FallbackChainGenerationProvider:
             provider.timeout_seconds = min(getattr(provider, "request_timeout", self.budget),
                                            remaining / (2 if candidates and attempted + 1 < self.attempts else 1))
             try:
-                if schema is None:
-                    raw = provider.generate(system_prompt=system, prompt=prompt)
-                else:
-                    raw = generate_structured_text(provider, system_prompt=system, prompt=prompt, response_schema=schema)
-                result = validated(raw, schema)
-                if time.monotonic() > self.deadline:
-                    raise TimeoutError
+                # UTF-8 size plus output cap is a conservative admission estimate.
+                estimate = len((system + prompt + json.dumps(schema)).encode()) + 128 + (
+                    getattr(provider, "max_tokens", None) or self.policy.tokens)
+                with meter("tokens", estimate, operation=self.operation, provider=label(provider),
+                           model=getattr(provider, "model", "unknown")[:200]) as counts:
+                    provider.usage_counts = counts
+                    if schema is None:
+                        raw = provider.generate(system_prompt=system, prompt=prompt)
+                    else:
+                        raw = generate_structured_text(provider, system_prompt=system, prompt=prompt, response_schema=schema)
+                    result = validated(raw, schema)
+                    if time.monotonic() > self.deadline:
+                        raise TimeoutError
+            except Limited:
+                raise
             except Exception as exc:
                 if isinstance(exc, ConsentDenied) or isinstance(exc.__cause__, ConsentDenied):
                     denied = True

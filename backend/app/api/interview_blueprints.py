@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.services.usage import Limited
 from app.services.github_oauth import resolve
 from app.core.database import get_db
 from app.core.security import get_current_user, require_owned_blueprint, require_owned_resume
@@ -218,6 +219,8 @@ def quick_start_resume_interview(
         raise HTTPException(400, str(error)) from error
     except (InterviewBlueprintProviderError, AIConfigurationError, AIProviderError) as error:
         raise HTTPException(503, "AI question generation failed. Check AI permissions in Files & privacy and retry.") from error
+    except Limited:
+        raise
     except Exception as error:
         raise HTTPException(
             500,

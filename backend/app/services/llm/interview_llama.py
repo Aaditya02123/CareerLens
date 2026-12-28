@@ -1,3 +1,4 @@
+from contextvars import copy_context
 """Constrained provider-independent outputs for the live interview workflow."""
 import hashlib
 import json
@@ -275,7 +276,7 @@ def prepare_exemplar(question, project):
             if now - created > 1800:
                 del _examples[old]
         if identity not in _examples and len(_examples) < 32:
-            _examples[identity] = (now, _writer.submit(prepare), submitted)
+            _examples[identity] = (now, _writer.submit(copy_context().run, prepare), submitted)
 
 
 def prepared_or_generate(provider, question, context):

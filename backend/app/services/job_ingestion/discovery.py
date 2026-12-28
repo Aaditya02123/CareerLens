@@ -9,6 +9,7 @@ from time import monotonic
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from app.services.usage import Limited, counted
 from app.models.jobs import JobResponse
 from app.models.resume import StructuredResume
 from app.repositories.discovery_repository import cached, remember, batch
@@ -126,6 +127,7 @@ def impact(matches):
     return dict(skills=skills, additional_ready=moved)
 
 
+@counted("discoveries")
 def discover(db, resume_id, search):
     resume = profile(db, resume_id)
     queries = list(dict.fromkeys(q.strip()[:80] for q in search.custom_query.split(",") if q.strip()))[:5]
@@ -134,6 +136,8 @@ def discover(db, resume_id, search):
         try:
             inferred = infer(resume)
             queries, level = inferred.roles, inferred.experience_level
+        except Limited:
+            raise
         except Exception as exc:
             raise ValueError("Role suggestions unavailable. Enter a job title to search.") from exc
     warnings = set()

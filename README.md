@@ -31,6 +31,10 @@ npm run dev
 
 Open [the app](http://127.0.0.1:5173) and register with a password of at least 12 characters. [API docs](http://127.0.0.1:8000/docs) describe request bodies. [Health](http://127.0.0.1:8000/health) checks the process only. For another origin, set `CORS_ALLOW_ORIGINS` on the API and `VITE_API_BASE_URL` in `frontend/.env.local`. Vite exposes client settings publicly.
 
+## Usage controls
+
+Run Alembic through 0012 and install the updated backend requirements. Run `python -m app.services.personal_service measure` from backend to measure existing private files. Review **Account & privacy > Files & privacy > Usage and limits**. Configure USAGE_ADMIN_IDS, USAGE_PLANS and actual rates on the server. No account receives administrative access by default. See [usage controls and cost reporting](docs/usage.md).
+
 ## Background processing
 
 For multi-user deployments follow the [worker setup and recovery guide](docs/background-tasks.md). Apply Alembic revision 0011, provision the same private TASK_QUEUE_KEY on the API and worker, start `python -m app.worker` from backend, then build the frontend with VITE_BACKGROUND_TASKS=true. A configured key also queues authentication email. Keep workers online before enabling it. Without either setting development retains the existing direct flows.

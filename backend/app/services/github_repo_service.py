@@ -12,6 +12,7 @@ from urllib import error, parse, request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.usage import counted
 from app.core.outbound import open_provider, read_text
 from app.models.github_dossier import (
     GitHubAuthenticitySignals,
@@ -504,6 +505,7 @@ class GitHubRepoService:
             if isinstance(item, dict) and item.get("full_name") and item.get("html_url")
         ]
 
+    @counted("repositories")
     def inspect_repository(
         self,
         repo_ref: str,

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.services.usage import Limited
 from app.core.database import get_db
 from app.core.security import get_current_user, require_owned_resume
 from app.models.job_explanation import AIJobExplanationResponse
@@ -97,6 +98,8 @@ def get_ai_job_explanation(
             status_code=500,
             detail="The AI job explanation could not be generated.",
         ) from error
+    except Limited:
+        raise
     except Exception as error:
         raise HTTPException(
             status_code=503,

@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlsplit
 from urllib import error, request
 
+from app.services.usage import provider_counts
 from app.core.outbound import read_text
 from app.services.privacy_service import open_model as open_provider
 from app.services.llm.boundary import evidence_policy
@@ -166,6 +167,10 @@ class OpenAICompatibleGenerationProvider:
 
         try:
             parsed = json.loads(raw_body)
+            counts = parsed.get("usage") if isinstance(parsed, dict) else None
+            if isinstance(counts, dict):
+                getattr(self, "usage_counts", {}).update(provider_counts(
+                    counts.get("prompt_tokens"), counts.get("completion_tokens")))
             content = parsed["choices"][0]["message"]["content"]
             if isinstance(content, list):
                 content = "".join(

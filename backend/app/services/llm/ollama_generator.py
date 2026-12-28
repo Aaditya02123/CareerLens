@@ -7,6 +7,7 @@ from threading import Lock
 from urllib import error, request
 from typing import Any
 
+from app.services.usage import provider_counts
 from app.core.outbound import read_text
 from app.services.privacy_service import open_model as open_provider
 from app.services.llm.boundary import evidence_policy
@@ -197,6 +198,9 @@ class OllamaGenerationProvider:
 
         try:
             result = json.loads(response_body)
+            if isinstance(result, dict):
+                getattr(self, "usage_counts", {}).update(provider_counts(
+                    result.get("prompt_eval_count"), result.get("eval_count")))
         except json.JSONDecodeError as exc:
             provider_error = OllamaProviderError("Ollama returned invalid JSON.")
             log_generation_event(

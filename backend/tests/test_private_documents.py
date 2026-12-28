@@ -13,6 +13,7 @@ from app.models.auth import LoginSession
 from app.models.privacy import Privacy, PendingRemoval
 from app.models.resume import Resume
 from app.models.user import User
+from app.models.usage import Entitlement
 from app.repositories.auth_repository import current_time
 from app.services import document_storage as storage, privacy_service as privacy, resume_service
 
@@ -20,7 +21,7 @@ from app.services import document_storage as storage, privacy_service as privacy
 @pytest.fixture
 def database():
     engine = create_engine("sqlite://")
-    for model in (User, LoginSession, Privacy, PendingRemoval, Resume):
+    for model in (User, LoginSession, Privacy, PendingRemoval, Resume, Entitlement):
         model.__table__.create(engine)
     with Session(engine) as db:
         now = current_time()

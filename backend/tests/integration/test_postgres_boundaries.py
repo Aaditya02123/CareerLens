@@ -42,7 +42,11 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
             # Exercise an upgrade from a database created before the task model existed.
             command.upgrade(config, "0010_private_documents")
             conn.exec_driver_sql("DROP TABLE background_tasks")
+            conn.exec_driver_sql("DROP TABLE usage_events, usage_entitlements")
+            conn.exec_driver_sql("ALTER TABLE resumes DROP COLUMN size_bytes")
             command.upgrade(config, "head")
+            assert inspect(conn).has_table("usage_events")
+            assert "size_bytes" in {c["name"] for c in inspect(conn).get_columns("resumes")}
             assert inspect(conn).has_table("background_tasks")
             fields = inspect(conn).get_columns("interview_blueprints")
             assert next(c for c in fields if c["name"] == "job_id")["nullable"]

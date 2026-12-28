@@ -1,6 +1,6 @@
 # CareerLens architecture
 
-Last reviewed 2026-12-26. See [security and deployment](security.md). [Implementation evidence](implementation-status.md) separates verified behavior from design intent. [API inventory](api-inventory.md) lists the actual routes.
+Last reviewed 2026-12-28. See [security and deployment](security.md). [Implementation evidence](implementation-status.md) separates verified behavior from design intent. [API inventory](api-inventory.md) lists the actual routes.
 
 ## Request and trust boundaries
 
@@ -25,6 +25,7 @@ PostgreSQL is the operational database. The application tables below exclude ale
 
 | Domain | Tables and relationships |
 | --- | --- |
+| Usage | usage_entitlements selects the plan and tracks the current request window. usage_events records reservations, outcomes, provider counts and cost estimates. resumes.size_bytes records actual bytes for every retained version. |
 | Background processing | background_tasks owns encrypted task inputs and transient results. User and resume deletion cascade. See [worker operations](background-tasks.md). |
 | Authentication | login_sessions links users to refresh_tokens. email_actions stores one-time link digests. auth_limits holds shared attempt counters. Revision 0009 adds these tables and account timestamps. |
 | Identity and files | users owns resumes and user_learning_preferences. resume_analysis holds extracted data. Each version selects an immutable object in local or authenticated Cloudinary storage. |
@@ -48,6 +49,8 @@ Run Alembic from backend. Revisions 0001 and 0002 use current model metadata and
 6. [AI routing](ai-routing.md) selects configured Gemini, Groq, OpenAI-compatible or Ollama adapters per operation. Policy versions, deadlines and output limits live in `services/llm/policies.py`. The router validates responses and tracks observed failures in each process. Requests to non-loopback models pass through the consent boundary. Local inference is serialized per backend process.
 
 7. The optional task client submits heavy operations to /tasks. PostgreSQL holds the queue and results. Dedicated Python processes claim eligible work with row locking and commit domain changes and completion together. Immediate answer submission, authentication decisions, progress updates and existing result reads remain synchronous.
+
+8. [Usage controls](usage.md) apply at authenticated admission, service operations and each provider attempt. Worker IDs preserve logical credits across retries. PostgreSQL per-account advisory locks serialize admission. Separate database transactions keep failed provider attempts observable.
 
 ## Operational boundaries
 

@@ -3,7 +3,8 @@ import time
 from uuid import uuid4
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, object_session
+from app.repositories.usage import finish_task
 
 from app.models.task import Task
 from app.models.user import User
@@ -45,6 +46,7 @@ def outstanding(db, uid):
 
 
 def finish(task, state, error=None):
+    finish_task(object_session(task), task.id, state)
     task.state, task.error, task.finished = state, error, now()
     task.payload = task.fingerprint = task.sid = None
 

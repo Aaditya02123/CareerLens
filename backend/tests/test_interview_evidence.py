@@ -29,6 +29,26 @@ def test_thresholds():
         CodeRunRequest(language="python", source_code="pass", passed_tests=10)
 
 
+def webm_recording():
+    import av
+    out = BytesIO()
+    with av.open(out, mode="w", format="webm") as media:
+        stream = media.add_stream("libopus", rate=48000)
+        stream.codec_context.layout = "mono"
+        frame = av.AudioFrame(format="s16", layout="mono", samples=72000)
+        frame.sample_rate = 48000
+        frame.planes[0].update(bytes(frame.planes[0].buffer_size))
+        for packet in stream.encode(frame) + stream.encode(None):
+            media.mux(packet)
+    return out.getvalue()
+
+
+def test_recording_duration():
+    assert speech.recording_seconds(webm_recording(), "audio/webm") == 2
+    with pytest.raises(speech.InterviewExecutionAnswerError):
+        speech.recording_seconds(b"not audio", "audio/webm")
+
+
 def test_answer_evidence(monkeypatch):
     engine = create_engine("sqlite://")
     monkeypatch.setattr(engine.dialect.type_compiler_instance, "visit_JSONB",
@@ -59,7 +79,7 @@ def test_answer_evidence(monkeypatch):
         )
         db.add(session)
         db.commit()
-        audio = SimpleNamespace(content_type="audio/webm", file=BytesIO(b"sample"))
+        audio = SimpleNamespace(content_type="audio/webm", file=BytesIO(webm_recording()))
         answer = speech.submit_audio(db, 1, 2, audio, "notes").answers[0]
         assert answer.speech_words == [{"word": "hello", "start_ms": 123, "end_ms": 850, "speaker": 0}]
         assert answer.answer.startswith("Hello") and answer.answer.endswith("notes")

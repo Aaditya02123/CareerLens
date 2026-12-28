@@ -10,6 +10,7 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.services.usage import Limited, counted
 from app.models.interview_blueprint import (
     BlueprintCompetencyDraft,
     BlueprintQuestionDraft,
@@ -198,6 +199,8 @@ def _resolve_repo_dossiers(
                 except GitHubRepoError:
                     continue
             return resolved
+        except Limited:
+            raise
         except Exception:
             return []
 
@@ -219,6 +222,8 @@ def _resolve_repo_dossiers(
             for row in rows
             if isinstance(row.dossier_json, dict) and row.dossier_json
         ]
+    except Limited:
+        raise
     except Exception:
         return []
 
@@ -855,6 +860,7 @@ def build_deterministic_interview_blueprint_payload(
     )
 
 
+@counted("interviews")
 def generate_interview_blueprint(
     *,
     resume_id: int,
@@ -1025,6 +1031,8 @@ def generate_interview_blueprint(
                 grounding_validation_ms=grounding_validation_ms,
                 total_attempt_ms=elapsed_ms(attempt_started_at),
             )
+        except Limited:
+            raise
         except Exception as error:
             log_generation_event(
                 event="llm_generation",

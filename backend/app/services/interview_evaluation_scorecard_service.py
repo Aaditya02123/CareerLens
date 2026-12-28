@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.services.usage import Limited
 from app.models.interview_scorecard import (
     AnswerEvaluationResponse,
     CompetencyScoreResponse,
@@ -803,6 +804,8 @@ class InterviewEvaluationScorecardService:
                     grounding_validation_ms=grounding_validation_ms,
                     total_attempt_ms=elapsed_ms(attempt_started_at),
                 )
+            except Limited:
+                raise
             except Exception as error:
                 log_generation_event(
                     event="llm_generation",

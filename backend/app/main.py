@@ -70,10 +70,14 @@ from app.services.github_oauth import OAuthError
 from app.services.auth_service import AuthError
 from app.services.llm.errors import AIConfigurationError, AIProviderError
 from app.services.document_storage import MissingDocument, StorageError
+from app.api.usage import router as usage_router
 from app.api.tasks import router as tasks_router
 from app.api.personal import router as personal_router, consent_context
 from app.services.personal_service import maintenance_lifespan
 
+from app.services.usage import validate_settings
+
+validate_settings()
 app = FastAPI(title="CareerLens API", lifespan=maintenance_lifespan)
 app.add_middleware(RequestLimits)
 app.add_exception_handler(RequestValidationError, invalid_request)
@@ -129,6 +133,7 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(auth_router)
 _authenticated = [Depends(consent_context)]
+app.include_router(usage_router, dependencies=_authenticated)
 app.include_router(tasks_router, dependencies=_authenticated)
 app.include_router(personal_router, dependencies=_authenticated)
 app.include_router(profile_router, dependencies=_authenticated)

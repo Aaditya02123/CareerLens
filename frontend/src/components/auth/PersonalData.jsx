@@ -1,3 +1,4 @@
+import UsagePanel from './UsagePanel'
 import AiStatus from './AiStatus'
 import { useEffect, useState } from 'react'
 import { Download, FileText, ShieldCheck, Upload, Trash2 } from 'lucide-react'
@@ -116,6 +117,7 @@ export default function PersonalData() {
         <button className="account-action w-full" disabled={busy}>{busy ? 'Please wait...' : 'Save preferences'}</button>
       </form>
     </div>
+    <UsagePanel/>
     <AiStatus/>
   </div>
 }

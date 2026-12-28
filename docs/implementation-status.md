@@ -1,6 +1,12 @@
 # Implementation and verification ledger
 
-Phase 6 implementation prepared for review on 2026-12-28. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 101 operations with 72 client paths. The baseline results below are historical.
+Phase 7 implementation prepared for review on 2026-12-28. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 104 operations with 75 client paths. The baseline results below are historical.
+
+## Phase 7 verification
+
+[Usage controls](usage.md) cover finite monthly limits, stored bytes, plan assignment, expensive-request throttling, provider attempt accounting and price configuration. Migration 0012 and the document measurement command are deployment steps. Administration requires a server-side allowlist. Prices remain unknown until configured. Subscription billing, shared institutional pools and vendor invoice reconciliation are outside this release.
+
+719 backend tests passed. Three opt-in tests were skipped for hosted inference, Ollama and Cloudinary. All 108 frontend tests passed. Lint and the queue-enabled production build passed with the existing bundle-size warning. PostgreSQL tests exercised 20 simultaneous reservations competing for two credits, authorization, queue cancellation and retry, rate limits, document versions, release after deletion and speech preflight. A separate local Llama 3.2 1B smoke test with synthetic evidence returned API Developer and recorded 98 input plus 11 output tokens in an isolated ledger. No price was configured. Hosted provider pricing arithmetic used controlled responses. A real WebM was decoded locally. Deepgram, hosted LLMs, live code runners, GitHub inspection, live Cloudinary storage and production rollout remain unverified in this phase.
 
 ## Phase 6 verification
 

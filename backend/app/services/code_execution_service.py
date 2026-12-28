@@ -3,6 +3,7 @@ import os
 
 from pydantic import BaseModel, Field, TypeAdapter
 
+from app.services.usage import counted
 from app.models.interview_execution import CodeRunRequest, InterviewCodeSubmission
 from app.repositories.interview_execution_repository import InterviewExecutionRepository
 from app.services.interview_provider import ProviderUnavailable, post_json
@@ -43,6 +44,7 @@ def execute_cases(request: CodeRunRequest, cases: list[Case], base_url: str):
                 runtime_ms=runtime, passed_tests=passed, total_tests=len(cases))
 
 
+@counted("executions")
 def run_code(db, session, answer_id, request):
     answer = next((a for a in session.answers if a.id == answer_id), None)
     if answer is None:

@@ -94,6 +94,9 @@ def enqueue(db, user, sid, spec):
     task = tasks.add(db, user.id, spec.kind, seal(payload), sid=sid, resume_id=rid,
                      fingerprint=digest, delay=spec.delay)
     db.flush()
+    from app.services.usage import TASK_METRICS, reserve
+    if spec.kind in TASK_METRICS:
+        reserve(db, user.id, TASK_METRICS[spec.kind], task_id=task.id)
     return task
 
 

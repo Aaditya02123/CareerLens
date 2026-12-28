@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.services.usage import Limited
 from app.core.database import get_db
 from app.core.security import get_current_user, require_owned_resume
 from app.models.github_dossier import (
@@ -181,5 +182,7 @@ def analyze_resume_github_repos(
         raise
     except SQLAlchemyError as error:
         raise HTTPException(500, "Failed to persist or read GitHub repository analysis.") from error
+    except Limited:
+        raise
     except Exception as error:
         raise HTTPException(500, "GitHub repository inspection failed.") from error

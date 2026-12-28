@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.services.usage import counted
 from app.models.resume import ResumeAnalysisResponse
 from app.repositories.resume_analysis_repository import (
     ResumeAnalysisRepository,
@@ -15,6 +16,7 @@ class ResumeRecordNotFoundError(LookupError):
     """Raised when no database record exists for a stored resume."""
 
 
+@counted("analyses")
 def analyze_resume(
     stored_filename: str,
     session: Session,

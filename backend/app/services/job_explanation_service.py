@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from app.services.usage import Limited
 from app.services.llm.observability import generation_context, new_correlation_id
 
 from pydantic import BaseModel
@@ -343,6 +344,8 @@ def generate_job_explanation(
         if not raw_why_it_fits.strip():
             raise ValueError("Empty job fit summary")
         why_it_fits = _sanitize_why_it_fits(raw_why_it_fits)
+    except Limited:
+        raise
     except Exception as error:
         origin = "evidence"
         _LOGGER.warning(

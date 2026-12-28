@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 101 operations. 72 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 104 operations. 75 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -24,6 +24,9 @@ Health, registration, login and email link requests and confirmations are public
 | `GET /auth/sessions` | List devices |
 | `DELETE /auth/sessions/{login_id}` | Revoke a device |
 | `GET /auth/me` | Recheck active account |
+| `GET /me/usage` | Account limits and consumption |
+| `GET /admin/usage` | Administrator usage breakdown |
+| `PUT /admin/usage/{user_id}` | Assign configured entitlement |
 | `POST /tasks` | Queue authenticated work |
 | `POST /tasks/assessments` | Batch pending answers after practice |
 | `GET /tasks` | Recent task history |

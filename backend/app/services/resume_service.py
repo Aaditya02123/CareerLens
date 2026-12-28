@@ -107,13 +107,16 @@ def _publish(db, uid, filename, mime, provider, path, replace_id):
         db.rollback()
         raise
     try:
-        storage.transfer(provider, "put", key, path)
         if not locked_user(db, uid=uid):
             raise UserNotFoundError
+        from app.services.usage import check_storage
+        check_storage(db, uid, path.stat().st_size)
+        storage.transfer(provider, "put", key, path)
         db.refresh(ticket, with_for_update=True)
         repo = ResumeRepository(db)
         series, version = repo.next_version(uid, replace_id)
         resume = repo.create(uid, filename, key, mime, provider, series, version)
+        resume.size_bytes = path.stat().st_size
         response = ResumeUploadResponse(id=resume.id, original_filename=filename,
                                         content_type=mime, stored_filename=key)
         db.delete(ticket)
