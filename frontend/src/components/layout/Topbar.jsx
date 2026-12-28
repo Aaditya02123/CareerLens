@@ -94,6 +94,7 @@ function Topbar({
   onToggleTheme,
   onNavigate,
 }) {
+  const focused = ['Workspace', 'Platform', 'Account'].includes(activeSection)
   const [logoutError, setLogoutError] = useState(false)
   const { user, isAuthenticated, logout, openAuthModal } = useAuth()
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -152,7 +153,7 @@ function Topbar({
             : 'border-b border-transparent bg-[var(--cl-bg)]',
         ].join(' ')}
       >
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           {/* Left: Brand Lockup */}
           <button
             type="button"
@@ -173,7 +174,8 @@ function Topbar({
             aria-label="CareerLens sections"
             className="hidden items-center gap-7 lg:flex"
           >
-            {NAV_ITEMS.map((item) => {
+            {isAuthenticated && <a className="cv6-nav-link py-1 text-sm font-medium" href="/workspace">Workspace</a>}
+            {(!focused ? NAV_ITEMS : NAV_ITEMS.slice(0, 1)).map((item) => {
               const isActive = activeSection === item.section
               return (
                 <button
@@ -274,6 +276,7 @@ function Topbar({
                     </div>
 
                     <div className="pt-1">
+                      <a role="menuitem" href="/workspace" className="flex rounded-xl p-3 text-sm hover:bg-[var(--cl-surface-soft)]">Workspaces</a>
                       <button
                         type="button"
                         role="menuitem"
@@ -317,10 +320,11 @@ function Topbar({
             )}
           </div>
         </div>
+        {isAuthenticated && !focused && <a className="block py-2 text-center text-sm font-medium lg:hidden" href="/workspace">Switch workspace</a>}
       </header>
 
       {/* Mobile Floating Dock (< lg) */}
-      <nav
+      {!focused && <nav
         ref={moreRef}
         aria-label="Mobile sections"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--cl-border)] bg-[var(--cl-bg)]/95 px-3 py-2 backdrop-blur-xs lg:hidden"
@@ -406,7 +410,7 @@ function Topbar({
             <span>More</span>
           </button>
         </div>
-      </nav>
+      </nav>}
     </>
   )
 }

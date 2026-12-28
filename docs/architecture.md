@@ -1,5 +1,9 @@
 # CareerLens architecture
 
+## Workspace navigation
+
+App.jsx retains the history-based candidate router and lazy-loads the workspace bundle. /workspace is personal, /workspace?org=<id> resolves an institution and /platform requires the platform flag. The view query selects a role-allowed panel. Changing context loads a new document and restores the HTTP-only session. Within a workspace the History API and useSyncExternalStore keep Back and Forward aligned. The selector uses verified memberships. Server checks remain authoritative. Session-bound API calls discard late responses from another login. The same institution forms and usage reports serve both account settings and focused views. Use Refresh to reload permissions or assignments.
+
 Last reviewed 2026-12-28. See [security and deployment](security.md). [Implementation evidence](implementation-status.md) separates verified behavior from design intent. [API inventory](api-inventory.md) lists the actual routes.
 
 ## Institutional data

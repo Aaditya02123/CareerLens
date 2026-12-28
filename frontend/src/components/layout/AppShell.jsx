@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import AuthModal from '../auth/AuthModal'
 import EditorialFooter from '../editorial/EditorialFooter'
 import Topbar from './Topbar'
@@ -14,6 +14,8 @@ function AppShell({
   onNavigate,
   children,
 }) {
+  const compact = ['Workspace', 'Platform', 'Account'].includes(activeSection)
+  const reduce = useReducedMotion()
   const isOverview = activeSection === 'Overview'
 
   return (
@@ -31,7 +33,7 @@ function AppShell({
 
         <main className="cl-scrollbar flex-1 overflow-x-clip px-4 pt-4 pb-24 sm:px-6 lg:px-8 lg:pt-8 lg:pb-16">
           <div className="mx-auto w-full max-w-7xl">
-            {isOverview ? (
+            {compact && activeSection !== 'Account' ? <h1 className="sr-only">{pageTitle}</h1> : isOverview ? (
               <h1 className="sr-only">{pageTitle}</h1>
             ) : (
               <div className="mb-8 border-b border-[var(--cl-border)] pb-6">
@@ -52,9 +54,9 @@ function AppShell({
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeSection}
-                initial={{ opacity: 0, y: 14 }}
+                initial={reduce ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
+                exit={reduce ? {} : { opacity: 0, y: -8 }}
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               >
                 {children}
@@ -64,7 +66,7 @@ function AppShell({
         </main>
       </div>
 
-      {activeSection !== 'Interviews' && <EditorialFooter onNavigate={onNavigate} />}
+      {!compact && activeSection !== 'Interviews' && <EditorialFooter onNavigate={onNavigate} />}
       <AuthModal />
     </div>
   )

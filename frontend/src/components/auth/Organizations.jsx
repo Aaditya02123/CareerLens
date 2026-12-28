@@ -64,13 +64,14 @@ export default function Organizations() {
           {accept ? 'Accept invitation' : 'Decline'}</button>)}</div>
       </section>)}
       <section className="account-panel space-y-4">
+        <a href="/workspace" className="account-link">Open workspace switcher</a>
         <h3 className="flex gap-2 items-center text-xl font-medium"><Building2 size={21}/> Your institutions</h3>
         {!home.memberships.length && <p>When an institution invites your verified email, review its invitation here.</p>}
         <div className="grid gap-3 sm:grid-cols-2">{home.memberships.map(m =>
-          <button key={m.id} className="rounded-2xl border border-[var(--cl-border)] p-4 text-left break-words aria-pressed:bg-[var(--cl-surface-soft)] aria-pressed:border-current"
+          <div key={m.id} className="grid gap-2"><button className="rounded-2xl border border-[var(--cl-border)] p-4 text-left break-words aria-pressed:bg-[var(--cl-surface-soft)] aria-pressed:border-current"
             disabled={m.suspended} aria-pressed={space?.organization.id === m.id} onClick={() => run(m.id)}>
             <strong className="block">{m.name}</strong>{roles[m.role]} {m.suspended && '· Suspended'}
-          </button>)}</div>
+          </button>{!m.suspended && <a className="account-link" href={'/workspace?org='+m.id}>Open workspace</a>}</div>)}</div>
         <details><summary className="cursor-pointer font-medium">Register an institution</summary>
           <form className="mt-4 grid gap-3 items-end sm:grid-cols-2" onSubmit={e => {
             e.preventDefault()

@@ -1,5 +1,9 @@
 # CareerLens
 
+## Workspaces
+
+Open /workspace after sign-in for personal activity and shortcuts. Use the workspace selector to enter a current institution, a mentor assignment queue or platform administration. Manage invitations at /account?tab=organizations. The public overview, existing candidate routes and account links remain available.
+
 CareerLens is a career practice application. Sign in, upload a PDF or DOCX, compare extracted evidence with openings, track applications, plan learning and practice interviews. The frontend is a React 19 JavaScript SPA built by Vite. A FastAPI application uses PostgreSQL, private Cloudinary or local document storage and optional model and job providers.
 
 [Architecture](docs/architecture.md) | [Implementation and verification](docs/implementation-status.md) | [API coverage](docs/api-inventory.md) | [Decisions](docs/decisions.md) | [Contributor guide](AGENTS.md)

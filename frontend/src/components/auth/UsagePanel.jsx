@@ -15,7 +15,7 @@ const money = n => n == null ? 'Unpriced' : '$' + (n / 1000000).toLocaleString('
 })
 const format = (key, n) => key === 'storage_bytes' ? (n / 1048576).toFixed(2) : number(n)
 
-function AdminUsage({ onChange }) {
+export function AdminUsage({ onChange }) {
   const [data, setData] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -29,7 +29,7 @@ function AdminUsage({ onChange }) {
     try {
       if (change) {
         await assignPlan(change.id, change.plan)
-        await onChange()
+        await onChange?.()
       }
       setData(await usageReport(query))
       setFilters(query)

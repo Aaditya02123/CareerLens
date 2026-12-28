@@ -1,0 +1,33 @@
+.studio { display:grid; gap:clamp(1.2rem,3vw,2.25rem); grid-template-columns:minmax(0,1fr); }
+.studio :is(button,a,select,summary):focus-visible { outline:2px solid currentColor; outline-offset:3px }
+.studio-bar,.studio-bar label,.studio-bar a,.studio-tools span { display:flex; align-items:center; gap:.65rem; font-size:.9rem }
+.studio-bar,.studio-tools span { justify-content:space-between; flex-wrap:wrap }
+.studio-bar label { max-width:100%; padding:.65rem 1rem; background:var(--cl-surface); border:1px solid var(--cl-border); border-radius:3rem }
+.studio-bar select { max-width:min(65vw,26rem); background:var(--cl-surface); color:var(--cl-text); font-weight:500 }
+.studio-cover { position:relative; isolation:isolate; overflow:hidden; border-radius:1.7rem; background:radial-gradient(ellipse at 78% 45%,#123d43,transparent 52%),#090b0d; color:white; padding:clamp(1.6rem,4vw,3.5rem); }
+.studio-cover div { width:60%; overflow-wrap:anywhere }
+.studio-cover p { font-size:.72rem; font-weight:650; text-transform:uppercase; letter-spacing:.16em; color:#8ae9ff }
+.studio-cover h2 { font-size:clamp(2.25rem,5vw,4rem); line-height:1.08; margin:.8rem 0; letter-spacing:-.045em }
+.studio-cover span { color:#d2dcde; font-size:.98rem }
+.studio-lens { position:absolute; right:0; top:0; width:52%; height:100%; color:#8ae9ff; mask-image:linear-gradient(90deg,transparent,#000 38%); z-index:-1 }
+.studio-body { display:grid; grid-template-columns:14rem minmax(0,1fr); gap:clamp(1rem,4vw,4rem) }
+.studio-body nav { display:flex; flex-direction:column; gap:.3rem; font-size:.93rem }
+.studio-body nav :is(a,button) { display:flex; align-items:center; gap:.75rem; padding:.85rem 1rem; border-radius:1rem }
+.studio-body nav :is(a,button):hover,.studio-tools button:hover { background:var(--cl-surface-soft) }
+.studio-body nav a[aria-current] { background:var(--cl-text); color:var(--cl-bg); font-weight:550 }
+.studio-tools { display:grid; gap:1rem; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.studio-tools button { display:grid; gap:.6rem; padding:1.35rem; border:1px solid var(--cl-border); border-radius:1.4rem; background:var(--cl-surface); text-align:left; font-size:.9rem; color:var(--cl-muted) }
+.studio-tools strong { font-weight:400; color:var(--cl-text); font-size:1.9rem; margin-top:1.4rem; letter-spacing:-.04em }
+.studio-tools span { font-family:monospace }
+@media(max-width:950px) {
+ .studio-body { grid-template-columns:minmax(0,1fr) }
+ .studio-body nav { flex-direction:row; flex-wrap:wrap }
+ .studio-body nav :is(a,button) { padding:.7rem; font-size:.85rem }
+ .studio-tools { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:580px) {
+ .studio-cover div { width:100% }
+ .studio-lens { width:100%; opacity:.25 }
+ .studio-tools { grid-template-columns:1fr }
+ .studio-tools strong { margin:0 }
+}

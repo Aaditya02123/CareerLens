@@ -1,6 +1,11 @@
 # Implementation and verification ledger
 
-Phase 9 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 125 operations with 92 client paths. Earlier results below are historical.
+Phase 10 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 125 operations with 95 client paths. Earlier results below are historical.
+
+## Phase 10 verification
+
+- Frontend lint, all 113 tests and the Vite production build passed. The main bundle still triggers the size warning. The backend suite passed 750 tests with the same three opt-in integrations skipped.
+- Chrome on local HTTPS staging verified personal to institution switching, keyboard department creation, browser Back, a 360-pixel dark layout with reduced motion and platform denial. The final image served both workspace routes and returned 401 for anonymous platform directory access. Mentor navigation and authorized platform monitoring were exercised with component fixtures. Privileged platform mutations were not performed in a live browser.
 
 ## Phase 9 verification
 

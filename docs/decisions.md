@@ -1,5 +1,9 @@
 # Architectural Decision Log
 
+## Phase 10 - Workspace navigation
+
+Keep the existing React and Vite stack, session client, design tokens and Motion dependency. Use URL-backed workspace selection instead of saving roles or membership in browser storage. Revalidate on entry and replace the active tenant tree on a switch. The lens illustration follows cubic curves with a damped return to the same focal point. Reduced-motion mode renders a static composition.
+
 ## 2026-12-28 - Phase 9 tenant boundaries
 
 Keep personal user ownership independent of institutional membership. Resolve role and scope from current database state on every request so session refresh is unnecessary after revocation. Single-role memberships allow different responsibilities in different institutions. Explicit invitations bind to verified email and require a decision in the account inbox. Pair tenant IDs with resource IDs in foreign keys. Serialize administrative mutations on the organization row to prevent last-admin races. Use separate assessment submissions to avoid exposing personal interview history. The trade-off is serialized writes within a single organization, which needs load testing before high-volume assessments.

@@ -52,7 +52,7 @@ function History({ base }) {
       setMore(rows.length === 100)
     } catch (err) { setError(err.message) }
   }
-  return <Panel title="Administrative history">
+  return <Panel title="Administrative history" open>
     {events.map(item => <p key={item.id} className="border-b border-[var(--cl-border)] pb-2">
       <strong>{item.event.replaceAll(/[._]/g, ' ')}</strong> · #{item.target}
       <span className="block text-[var(--cl-muted)]">{new Date(item.at*1000).toLocaleString()} · {item.actor ? 'Account #'+item.actor : 'Deleted account'}</span>
@@ -62,8 +62,9 @@ function History({ base }) {
   </Panel>
 }
 
-export default function Institution({ space, run }) {
+export default function Institution({ space, run, view }) {
   const { organization, role, membership_id, departments, members = [], assignments = [], reviews = [] } = space
+  const show = key => !view || key === view
   const admin = role === 'organization_admin'
   const staff = admin || role === 'placement_officer'
   const cohorts = space.cohorts.map(c => ({ ...c, name: departments.find(d => d.id === c.department_id)?.name+' / '+c.name }))
@@ -84,7 +85,7 @@ export default function Institution({ space, run }) {
           {role === 'candidate' && ' · '+cohort(space.cohort_id)}</p></div>
       <button className="account-link text-sm" onClick={() => leave(membership_id)}>Leave organization</button>
     </div>
-    {admin && <Panel title="Departments and cohorts">
+    {admin && show('structure') && <Panel title="Departments and cohorts" open={!!view}>
       <Form label="Add department" submit={data => save('/departments', data)}>{field('Department name')}</Form>
       {departments.length > 0 && <Form label="Add cohort" submit={data => save('/cohorts', data)}>
         <Pick label="Department" name="department_id" items={departments}/>{field('Cohort name')}
@@ -92,15 +93,15 @@ export default function Institution({ space, run }) {
       {cohorts.map(c => <p key={c.id}>{c.name} · #{c.id}</p>)}
     </Panel>}
     {staff && <>
-      <Panel title="Invitations" open>
+      {show('invite') && <Panel title="Invitations" open>
         <Form label="Send invitation" submit={data => save('/invitations', data, 'Invitation created.')}>
           <label>Email address<input required type="email" name="email"/></label>
           <Enrollment admin={admin} cohorts={cohorts}/>
         </Form>
         {space.invitations.map(i => <p key={i.id}>{i.email} · {roles[i.role]} · <button className="account-link"
           onClick={() => remove('/invitations/'+i.id, 'Revoke this invitation?')}>Revoke</button></p>)}
-      </Panel>
-      <Panel title={'Members · '+members.length}>
+      </Panel>}
+      {show('members') && <Panel open={!!view} title={'Members · '+members.length}>
         {members.map(m => <details key={m.id} className="rounded-2xl bg-[var(--cl-surface-soft)] p-4">
           <summary className="cursor-pointer">{m.name} · #{m.id} · {roles[m.role]} {m.role === 'candidate' && ' · '+cohort(m.cohort_id)}</summary>
           {(admin || m.role === 'candidate') && <Form label="Update membership" submit={data => {
@@ -109,8 +110,8 @@ export default function Institution({ space, run }) {
           }}><Enrollment admin={admin} cohorts={cohorts} member={m}/></Form>}
           {admin && <button className="account-link mt-3" onClick={() => leave(m.id)}>Remove member</button>}
         </details>)}
-      </Panel>
-      <Panel title="Assign a review">
+      </Panel>}
+      {show('reviews') && <Panel open={!!view} title="Assign a review">
         <Form label="Assign" submit={data => save('/reviews', data)}>
           <Pick label="Candidate" name="candidate_id" items={members.filter(m => m.role === 'candidate')}/>
           <Pick label="Mentor" name="mentor_id" items={members.filter(m => m.role === 'mentor')}/>
@@ -120,9 +121,9 @@ export default function Institution({ space, run }) {
           <strong>{person(r.candidate_id)} · {person(r.mentor_id)}</strong> · {r.reviewed ? 'Reviewed' : r.submitted ? 'Submitted' : 'Assigned'}
           <p>{r.prompt}</p><button className="account-link" onClick={() => remove('/reviews/'+r.id, 'Delete this assignment, response and feedback?')}>Delete assignment</button>
         </article>)}
-      </Panel>
+      </Panel>}
     </>}
-    {role !== 'mentor' && <Panel title="Placement drives" open={!staff}>
+    {show('drives') && role !== 'mentor' && <Panel title="Placement drives" open={!!view || !staff}>
       {staff && <Form label="Publish drive" submit={data => save('/drives', data)}>
         {field('Drive name')}<Pick label="Cohort" name="cohort_id" items={cohorts}/>
         <label className="sm:col-span-2">Schedule and instructions<textarea required maxLength={4000} name="details"/></label>
@@ -133,7 +134,7 @@ export default function Institution({ space, run }) {
         {staff && <button className="account-link" onClick={() => remove('/drives/'+d.id, 'Remove this drive?')}>Remove drive</button>}
       </article>)}
     </Panel>}
-    {!staff && <Panel title="Assigned reviews" open>
+    {show('reviews') && !staff && <Panel title="Assigned reviews" open>
       {!reviews.length && <p>No assigned reviews.</p>}
       {reviews.map(r => <article key={r.id} className="space-y-3 border-t border-[var(--cl-border)] pt-4 whitespace-pre-wrap">
         {role === 'mentor' && <strong>{person(r.candidate_id)}</strong>}
@@ -148,6 +149,6 @@ export default function Institution({ space, run }) {
         </Form>}
       </article>)}
     </Panel>}
-    {admin && <History base={base}/>}
+    {admin && show('history') && <History base={base}/>}
   </div>
 }

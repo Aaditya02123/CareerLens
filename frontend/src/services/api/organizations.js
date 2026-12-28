@@ -1,15 +1,26 @@
-import { apiFetch, getAuthHeaders } from './session'
+import { apiFetch, getAuthHeaders, snapshot } from './session'
 import { API_BASE_URL } from './config'
 
-export async function organizationRequest(path = '', method = 'GET', data) {
+export const organizationRequest = (path = '', method, data) => request('/organizations' + path, method, data)
+export const directory = after => request('/admin/organizations' + (after ? '?after=' + after : ''))
+export const govern = (id, data) => request('/admin/organizations/' + id, 'PATCH', data)
+export const operations = () => request('/admin/operations')
+
+async function request(path, method = 'GET', data) {
+  const session = snapshot()?.session_id
   const headers = getAuthHeaders()
   if (!headers) throw new Error('Sign in to manage organizations.')
-  const res = await apiFetch(API_BASE_URL + '/organizations' + path, {
+  const res = await apiFetch(API_BASE_URL + path, {
     method, headers: { ...headers, 'Content-Type': 'application/json' },
     body: data && JSON.stringify(data),
   })
+  if (session !== snapshot()?.session_id) throw new Error('Session changed.')
   if (res.status === 204) return null
   const result = await res.json()
-  if (!res.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Check your inputs and try again.')
+  if (!res.ok) {
+    const error = new Error(typeof result.detail === 'string' ? result.detail : 'Check your inputs and try again.')
+    error.status = res.status
+    throw error
+  }
   return result
 }

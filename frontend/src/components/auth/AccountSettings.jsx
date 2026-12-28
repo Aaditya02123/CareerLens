@@ -19,7 +19,7 @@ function deviceName(agent) {
 }
 
 export default function AccountSettings({ user, notice, onDone }) {
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') === 'organizations' ? 2 : 0)
   const [sessions, setSessions] = useState(null)
   const [mode, setMode] = useState('change-password')
   const [busy, setBusy] = useState(false)

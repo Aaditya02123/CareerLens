@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { API_BASE_URL } from './services/api/config'
 import TaskActivity from './components/layout/TaskActivity'
@@ -11,7 +11,11 @@ import InterviewWorkspace from './components/interview/InterviewWorkspace'
 import ResumeWorkspace from './components/resume/ResumeWorkspace'
 import RoadmapWorkspace from './components/roadmap/RoadmapWorkspace'
 
+const Workspace = lazy(() => import('./components/workspace/Workspace'))
+
 const SECTION_TO_PATH = {
+  Workspace: '/workspace',
+  Platform: '/platform',
   Overview: '/',
   Resume: '/resume',
   Jobs: '/jobs',
@@ -22,6 +26,8 @@ const SECTION_TO_PATH = {
 
 function pathToSection(pathname = '/') {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/'
+  if (normalized === '/workspace') return 'Workspace'
+  if (normalized === '/platform') return 'Platform'
   if (normalized === '/resume') return 'Resume'
   if (normalized === '/jobs' || normalized === '/roles') return 'Jobs'
   if (normalized === '/roadmap') return 'Roadmap'
@@ -172,6 +178,7 @@ function AppContent() {
   )
 
   const pageContext = useMemo(() => {
+    if (activeSection === 'Workspace' || activeSection === 'Platform') return { title: activeSection }
     if (activeSection === 'Overview') {
       return {
         title: 'Overview',
@@ -225,13 +232,17 @@ function AppContent() {
       onToggleTheme={toggleTheme}
       onNavigate={navigateTo}
     >
-      {user && backgroundEnabled && <TaskActivity key={user.id} />}
+      {user && !['Workspace', 'Platform'].includes(activeSection) && backgroundEnabled && <TaskActivity key={user.id} />}
       {activeSection === 'Overview' ? (
         <Dashboard key={user?.id} onNavigate={navigateTo} />
       ) : isLoading ? (
         <p role="status">Checking your session...</p>
       ) : !user || activeSection === 'Account' ? (
         <AuthPage />
+      ) : ['Workspace', 'Platform'].includes(activeSection) ? (
+        <Suspense fallback={<p role="status">Opening workspace...</p>}>
+          <Workspace key={user.id} user={user} platform={activeSection === 'Platform'} onNavigate={navigateTo}/>
+        </Suspense>
       ) : activeSection === 'Resume' ? (
         <ResumeWorkspace onNavigateToRoles={() => navigateTo('Jobs')} />
       ) : activeSection === 'Jobs' ? (
