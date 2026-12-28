@@ -1,5 +1,9 @@
 # Architectural Decision Log
 
+## Phase 12 - Institutional drives
+
+Keep announcements out of the shared jobs catalog. Extract locally and publish only after officer review. Batch selection resolves to cohort IDs. Membership changes affect visibility immediately. Store drive assessment attempts independently of personal practice. Retain personal interview ownership and associate practice through a generated role title carrying the drive ID. Recheck the candidate and assigned cohort when resolving skills. A matching practice title is a preparation signal only and cannot certify a company result.
+
 ## Phase 11 - Student progress and enrollment
 
 Academic batch, branch and semester are reusable labels on a department's custom cohorts. A primary mentor assignment is separate from assessment-specific review rights. Students opt into progress sharing independently for each institution. CSV confirmation uses a short-lived signed fingerprint of the reviewed file and server decisions. Revalidation occurs under the same organization lock as individual invitations. This avoids storing raw CSV files and prevents silent changes between review and confirmation.

@@ -89,6 +89,35 @@ def _response_from_persisted_roadmap(
     )
 
 
+def roadmap_steps(partial, missing):
+    roadmap_items = []
+
+    for item in partial:
+        roadmap_items.append(
+            {
+                "skill": item.skill,
+                "status": "partial",
+                "priority": "medium",
+                "reason": (
+                    "Required skill has partial supporting evidence "
+                    "in the resume."
+                ),
+            }
+        )
+
+    for item in missing:
+        roadmap_items.append(
+            {
+                "skill": item.skill,
+                "status": "missing",
+                "priority": "high",
+                "reason": "Required skill is missing from the resume.",
+            }
+        )
+
+    return roadmap_items
+
+
 def build_learning_roadmap(
     resume_id: int,
     job_id: int,
@@ -117,30 +146,7 @@ def build_learning_roadmap(
         session=session,
     )
 
-    roadmap_items = []
-
-    for item in skill_gap.partial:
-        roadmap_items.append(
-            {
-                "skill": item.skill,
-                "status": "partial",
-                "priority": "medium",
-                "reason": (
-                    "Required skill has partial supporting evidence "
-                    "in the resume."
-                ),
-            }
-        )
-
-    for item in skill_gap.missing:
-        roadmap_items.append(
-            {
-                "skill": item.skill,
-                "status": "missing",
-                "priority": "high",
-                "reason": "Required skill is missing from the resume.",
-            }
-        )
+    roadmap_items = roadmap_steps(skill_gap.partial, skill_gap.missing)
 
     persisted_roadmap = roadmap_repository.create(
         resume_id=skill_gap.resume_id,

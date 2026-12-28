@@ -82,6 +82,11 @@ def _match_skills(
     return matched_skills, missing_skills, score
 
 
+def match_requirements(categorized_skills, required):
+    parsed = CategorizedSkillResult.model_validate(categorized_skills)
+    return _match_skills([skill.name for skill in parsed.skills], required)
+
+
 def calculate_match(
     resume_id: int,
     job_id: int,

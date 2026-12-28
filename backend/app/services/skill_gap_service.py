@@ -25,6 +25,11 @@ def _evidence_by_skill(
     return grouped
 
 
+def missing_skill(skill):
+    return SkillGapItem(skill=skill, status='missing', evidence=[],
+                        reason='No matching or supporting resume evidence was found.', priority='high')
+
+
 def get_skill_gap(
     resume_id: int,
     job_id: int,
@@ -60,28 +65,27 @@ def get_skill_gap(
             )
         )
 
+    partial, missing = classify_gaps(session, resume_id, explanation.missing_required_skills)
+
+    return summary(explanation, matched, partial, missing)
+
+
+def classify_gaps(session, resume_id, skills):
     missing: list[SkillGapItem] = []
 
     partial: list[SkillGapItem] = []
-    related = related_evidence(session, resume_id, explanation.missing_required_skills)
-    for skill in explanation.missing_required_skills:
+    related = related_evidence(session, resume_id, skills) if resume_id else {}
+    for skill in skills:
         if skill in related:
             partial.append(SkillGapItem(skill=skill, status="partial", priority="medium",
                 evidence=[related[skill]], reason="Related evidence only. Verify this skill against the quoted work."))
             continue
-        missing.append(
-            SkillGapItem(
-                skill=skill,
-                status="missing",
-                evidence=[],
-                reason=(
-                    "No matching or supporting resume "
-                    "evidence was found."
-                ),
-                priority="high",
-            )
-        )
+        missing.append(missing_skill(skill))
 
+    return partial, missing
+
+
+def summary(explanation, matched, partial, missing):
     return SkillGapResponse(
         resume_id=explanation.resume_id,
         job_id=explanation.job_id,

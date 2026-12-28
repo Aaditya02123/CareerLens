@@ -3,7 +3,8 @@ import io
 from collections import Counter
 
 from app.models.organization import cohorts, drives, members
-from app.repositories import placement as repo
+from app.repositories import placement as repo, campus
+from app.repositories.auth_repository import current_time
 from app.services.organizations import ADMIN, OFFICER, MENTOR, STUDENT, require, found
 
 
@@ -89,6 +90,7 @@ def dashboard(w, filters, report=False):
     filtered = any([filters.search, filters.support, filters.department_id, filters.batch,
                     filters.semester, filters.branch, filters.cohort_id, w.me.role == MENTOR])
     counts["drives"] = sum(not filtered or d.cohort_id in visible for d in published)
+    counts["drives"] += campus.active_count(s, current_time(), visible if filtered else None)
     start = (filters.page-1)*filters.size
     return dict(total=len(rows), counts=counts, gaps=gaps.most_common(10), rows=rows[start:start+filters.size])
 

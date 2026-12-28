@@ -879,7 +879,7 @@ def generate_interview_blueprint(
             "The requested resume was not found."
         )
 
-    job = (practice_role(practice_title) if job_id is None and practice_title
+    job = (practice_role(practice_title, session, resume.user_id) if job_id is None and practice_title
            else JobRepository(session).get_by_id(job_id))
     if job is None:
         raise BlueprintJobNotFoundError("The requested job was not found.")

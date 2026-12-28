@@ -1,5 +1,11 @@
 # CareerLens architecture
 
+## Company drives
+
+CompanyDrives calls the authenticated organizations client under /organizations/{organization_id}/campaigns. The campus API validates commands. The campus service checks membership, approval, assignment and deadline. The repository scopes cohorts, analysts' evidence queries and attempt writes to the institution. The organization write lock serializes submissions. The next expected attempt number prevents retries from scoring twice.
+
+A published spec stores the approved text and answer key. List and detail responses omit keys. Composite foreign keys bind targets and progress to the tenant. Students see their own current plan. Staff receive summaries for the targeted roster. The latest stored analysis drives direct matches. The personal view also checks related evidence with the skill gap service and uses the roadmap builder, effort catalog and resource links. When related evidence cannot be computed the plan uses direct matches only. As with student reporting, benchmark large rosters before deployment.
+
 ## Placement reporting
 
 The placement API uses the same session and locked organization scope as staff actions. The placement repository selects a role-limited roster and joins consenting memberships to activity records. The service aggregates the authorized set, applies filters and sorts before pagination or export. All matching records are processed in application memory. Benchmark and move aggregation to SQL before rolling out to very large institutions.

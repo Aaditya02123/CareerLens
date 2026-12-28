@@ -13,6 +13,7 @@ from app.api.applications import router as applications_router
 from app.api.auth import router as auth_router
 from app.api.github_integration import router as github_integration_router
 from app.api.health import router as health_router
+from app.api.campus import router as campus_router
 from app.api.placement import router as placement_router
 from app.api.organizations import router as organizations_router
 from app.api.hybrid_matching import router as hybrid_matching_router
@@ -142,6 +143,7 @@ _authenticated = [Depends(consent_context)]
 app.include_router(usage_router, dependencies=_authenticated)
 app.include_router(organizations_router, dependencies=_authenticated)
 app.include_router(placement_router, dependencies=_authenticated)
+app.include_router(campus_router, dependencies=_authenticated)
 app.include_router(tasks_router, dependencies=_authenticated)
 app.include_router(personal_router, dependencies=_authenticated)
 app.include_router(profile_router, dependencies=_authenticated)

@@ -1,6 +1,10 @@
 # Implementation and verification ledger
 
-Phase 11 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 131 operations with 101 client paths. Earlier results below are historical.
+Phase 12 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 136 operations with 106 client paths. Earlier results below are historical.
+
+## Phase 12 verification
+
+Local Docker staging was backed up and upgraded to 0015_company_drives. HTTPS smoke tests passed. Chrome verified announcement upload, extracted skills, review and student opportunities at 360px. Publication, privacy boundaries, partial evidence, scoring, duplicate attempts, deadlines and officer decisions were tested with disposable PostgreSQL data. Backend tests passed 764 with live provider, Ollama and Cloudinary checks skipped. Frontend lint, 118 tests and production build passed with a bundle-size warning. No live AI interview or real employer outcome was tested. See [company drives](organizations.md#company-drives-and-opportunities) for template limits and manual review requirements.
 
 ## Phase 11 verification
 

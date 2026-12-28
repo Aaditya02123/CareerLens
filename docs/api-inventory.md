@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 131 operations. 101 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 136 operations. 106 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -27,6 +27,11 @@ Health, registration, login and email link requests and confirmations are public
 | `POST /organizations/{organization_id}/invitations/{invitation_id}/respond` | Accept or decline |
 | `PATCH /organizations/{organization_id}/members/{member_id}` | Change role or cohort |
 | `DELETE /organizations/{organization_id}/members/{member_id}` | Leave or remove member |
+| `POST /organizations/{organization_id}/campaigns/analyze` | Extract requirements for review |
+| `POST /organizations/{organization_id}/campaigns` | Publish approved drive |
+| `GET /organizations/{organization_id}/campaigns` | List accessible opportunities |
+| `GET /organizations/{organization_id}/campaigns/{campaign_id}` | Preparation and outcomes |
+| `POST /organizations/{organization_id}/campaigns/{campaign_id}` | Submit assessment, update progress, record outcome or close |
 | `POST /organizations/{organization_id}/drives` | Publish a placement drive |
 | `DELETE /organizations/{organization_id}/drives/{drive_id}` | Withdraw drive |
 | `POST /organizations/{organization_id}/reviews` | Assign an assessment to a candidate and reviewer |

@@ -10,9 +10,10 @@ async function request(path, method = 'GET', data) {
   const session = snapshot()?.session_id
   const headers = getAuthHeaders()
   if (!headers) throw new Error('Sign in to manage organizations.')
+  const multipart = data instanceof FormData
   const res = await apiFetch(API_BASE_URL + path, {
-    method, headers: { ...headers, 'Content-Type': 'application/json' },
-    body: data && JSON.stringify(data),
+    method, headers: multipart ? headers : { ...headers, 'Content-Type': 'application/json' },
+    body: multipart ? data : data && JSON.stringify(data),
   })
   if (session !== snapshot()?.session_id) throw new Error('Session changed.')
   if (res.ok && res.headers.get('content-type')?.startsWith('text/csv')) return res.blob()

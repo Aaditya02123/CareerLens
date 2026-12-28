@@ -2,6 +2,17 @@
 
 Use Account → Organizations with an active verified personal account. Register a university, college or training institute to create its first administrator. Registration is self-service. Names are display labels and can collide. Verify the institution independently before accepting an invitation. No institutional accreditation, domain verification or automatic email-domain enrollment is implied.
 
+## Company drives and opportunities
+
+Apply revision 0015_company_drives. Existing Placement drives remain available for simple notices. Both kinds count toward active drives.
+
+1. In Company drives, an administrator or placement officer starts a new drive. Paste a description or attach text-readable PDF, DOCX or UTF-8 TXT documents for the job, eligibility and framework. Each file may contain up to 800 KB and 30,000 extracted characters. Original uploads are discarded. There is no OCR.
+2. Local skill extraction and line patterns suggest roles, assessment requirements and topics. Check omissions, remove unrelated text and correct the fields. Drafts exist only in the open editor. Enter the company, local deadline and approved cohorts. Add batch selects all current cohorts carrying that label. Officers verify eligibility including grades and backlog rules manually.
+3. Author a practice template with 1 to 30 single-answer questions and set 1 to 20 attempts. Review before publishing. Published requirements are fixed. Close a drive and publish a replacement if requirements change. Publish separate drives when roles need different skill sets or templates.
+4. Assigned candidates open Opportunities. Without an analysis the plan covers all skills. With an analysis, the plan prioritizes gaps in the latest analyzed resume and links to available learning resources. Mark tasks complete, take the assessment or launch an interview with a chosen role. Keep the prefilled role to associate practice. Standard interview quotas and AI permissions apply. The assessment limit applies only to the template. Closing or expiry stops drive submissions and new drive-specific practice. Personal interviews can continue independently.
+5. Open a drive to refresh progress. Task checkmarks and scores from the institution's template are visible to staff. Resume coverage and interview scores require progress sharing. Coverage measures exact skill matches. Interview history includes answered sessions with the drive title since publication. Removing membership deletes its progress. Closing preserves existing records.
+6. Record a reported outcome separately with a short source visible to the student. Never enter confidential notes. CareerLens does not verify decisions with employers or infer selection from preparation. A decision can be updated after closure.
+
 ## Student progress and import
 
 Apply revision 0014_placement. In Departments, administrators can create a named cohort with optional academic batch, branch and semester labels. Use People to change a student's cohort. Placement officers and administrators can invite a single candidate or select Review CSV in Invitations. Download the template and use UTF-8 with an email header. Optional name and cohort_id columns help identify rows and select an existing cohort. Names are for preview only. The verified personal account supplies the actual name. Omit cohort_id to leave enrollment unassigned.

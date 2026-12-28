@@ -5,6 +5,7 @@ import { myUsage } from '../../services/api/usage'
 import Institution from '../auth/Institution'
 import { roles } from '../auth/organizationRoles'
 import Placement from './Placement'
+import CompanyDrives from './CompanyDrives'
 import Platform from './Platform'
 import Lens from './Lens'
 import './workspace.css'
@@ -12,13 +13,14 @@ import './workspace.css'
 const links = {
   dashboard: ['Student progress', ChartNoAxesColumn], sharing: ['Progress sharing', ShieldCheck],
   structure: ['Departments', Layers], members: ['People', Users], invite: ['Invitations', Mail],
+  campaigns: ['Company drives', Briefcase], opportunities: ['Opportunities', Briefcase],
   reviews: ['Reviews', BookOpen], drives: ['Placement drives', Briefcase], history: ['Audit history', History],
   directory: ['Institutions', Building2], operations: ['Operations', Activity], usage: ['Usage & plans', ChartNoAxesColumn],
 }
 const menus = {
-  organization_admin: ['dashboard','members','structure','invite','reviews','drives','history'],
-  placement_officer: ['dashboard','drives','members','invite','reviews'],
-  mentor: ['reviews','dashboard'], candidate: ['reviews','drives','sharing'], platform: ['directory','operations','usage'],
+  organization_admin: ['dashboard','campaigns','members','structure','invite','reviews','drives','history'],
+  placement_officer: ['dashboard','campaigns','drives','members','invite','reviews'],
+  mentor: ['reviews','dashboard'], candidate: ['reviews','opportunities','drives','sharing'], platform: ['directory','operations','usage'],
 }
 const subscribe = notify => {
   window.addEventListener('popstate', notify)
@@ -131,7 +133,9 @@ function Session({ user, platform, id, view, onNavigate, reload }) {
           {notice && <p role="status">{notice}</p>}
           {['dashboard','sharing','invite'].includes(selected) &&
             <Placement key={selected+role} view={selected} space={space} run={run}/>}
-          {!['dashboard','sharing'].includes(selected) &&
+          {['campaigns','opportunities'].includes(selected) &&
+            <CompanyDrives key={id+role} space={space} onNavigate={onNavigate}/>}
+          {!['dashboard','sharing','campaigns','opportunities'].includes(selected) &&
             <Institution key={selected+role} view={selected} space={space} run={run}/>}
         </fieldset>}
       </div>

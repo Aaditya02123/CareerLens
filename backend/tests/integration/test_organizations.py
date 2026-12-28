@@ -56,7 +56,10 @@ def tenant(monkeypatch):
         monkeypatch.setitem(app.dependency_overrides, get_db, session)
         with TestClient(app) as client:
             def call(uid, method, path, status=200, **body):
-                response = client.request(method, path, headers=headers[uid], json=body or None)
+                if "files" in body:
+                    response = client.request(method, path, headers=headers[uid], **body)
+                else:
+                    response = client.request(method, path, headers=headers[uid], json=body or None)
                 if status is None:
                     return response.status_code
                 assert response.status_code == status, response.text
@@ -115,6 +118,68 @@ def test_boundaries_and_enrollment(tenant):
     assert call(4, "GET", b)["membership_id"] == other
     assert call(4, "GET", "/auth/me")["id"] == 4
     assert call(1, "GET", a+"/audit")[0]["event"] == "member.left"
+
+
+def test_private_company_drive(tenant, monkeypatch):
+    from app.models.resume_analysis import ResumeAnalysis
+    call, join, a, b, engine = tenant
+    d = call(1, "POST", a+"/departments", 201, name="CS")["id"]
+    c = call(1, "POST", a+"/cohorts", 201, name="Group", department_id=d)["id"]
+    join(a, 3, "placement_officer")
+    mid = join(a, 4, cohort_id=c)
+    join(a, 5)
+    with Session(engine) as db, db.begin():
+        r = Resume(user_id=4, original_filename="test.pdf", stored_filename=uuid4().hex, content_type="application/pdf")
+        db.add(r)
+        db.flush()
+        db.add(ResumeAnalysis(resume_id=r.id, structured_resume={"projects":["Built with PostgreSQL"]}, categorized_skills={
+            "skills":[{"name":"Python","category":"Programming Language"}]}))
+    path = a+"/campaigns"
+    draft = call(3, "POST", path+"/analyze", files={
+        "jd": ("role.txt", b"Role: Backend Engineer\nPython and SQL required"),
+        "eligibility": ("criteria.txt", b"2027 students"), "framework": ("round.txt", b"Technical interview")})
+    assert "Python" in draft["skills"] and "Backend Engineer" in draft["roles"]
+    call(3, "POST", path+"/analyze", 422, files={"jd":("file.pdf", b"not a pdf")})
+    spec = dict(**draft, company="Example", deadline=tasks.now()+86400, attempts=2,
+                questions=[dict(prompt="Choose a database", options=["Python","PostgreSQL"], correct=1)],
+                approved=True, cohort_ids=[c])
+    call(2, "POST", b+"/campaigns", 404, **spec)
+    call(4, "POST", path, 403, **spec)
+    call(3, "POST", path, 422, **{**spec, "approved":False})
+    key = call(3, "POST", path, 201, **spec)["id"]
+    endpoint = path+"/"+str(key)
+    call(2, "GET", b+"/campaigns/"+str(key), 404)
+    call(5, "GET", endpoint, 404)
+    assert call(5, "GET", path) == []
+    assert call(3, "GET", endpoint)["students"][0]["coverage"] is None
+    data = call(4, "GET", endpoint)
+    assert "correct" not in data["requirements"]["questions"][0]
+    from app.services.practice_role import practice_role
+    with Session(engine) as db:
+        role = data["students"][0]["practice_roles"][0]
+        assert practice_role(role, db, 4).required_skills == draft["skills"]
+        assert not practice_role(role, db, 5).required_skills
+    assert data["students"][0]["matched"] == ["Python"]
+    assert data["students"][0]["roadmap"][0]["skill"] == "SQL"
+    assert data["students"][0]["coverage"] == 50
+    assert data["students"][0]["roadmap"][0]["status"] == "partial"
+    assert data["students"][0]["roadmap"][0]["links"]
+    assert data["students"][0]["roadmap"][0]["minimum"] > 0
+    call(4,"PATCH",a+"/progress-sharing",share_progress=True)
+    call(4,"POST",endpoint,action="complete",skill="SQL",done=True)
+    call(4,"POST",endpoint,action="submit",attempt=1,answers=[0])
+    call(4,"POST",endpoint,409,action="submit",attempt=1,answers=[1])
+    call(4,"POST",endpoint,action="submit",attempt=2,answers=[1])
+    call(4,"POST",endpoint,409,action="submit",attempt=3,answers=[1])
+    status = call(3,"GET",endpoint)["students"][0]
+    assert status["completed"] == 1 and status["coverage"] == 50
+    assert [r["score"] for r in status["attempts"]] == [0,100] and not status["outcome"]
+    outcome = dict(action="outcome", member_id=mid, outcome="selected", source="HR notice")
+    call(4,"POST",endpoint,403,**outcome)
+    call(3,"POST",endpoint,**outcome)
+    assert call(4,"GET",endpoint)["students"][0]["outcome"] == "selected"
+    monkeypatch.setattr("app.services.campus.current_time",lambda: spec["deadline"]+1)
+    call(4,"POST",endpoint,409,action="complete",skill="SQL",done=False)
 
 
 def test_review_scope_and_personal_privacy(tenant):

@@ -14,7 +14,7 @@ CareerLens is a career practice application. Sign in, upload a PDF or DOCX, comp
 
 ## Organizations
 
-Open **Account → Organizations** to register an institution, accept an invitation or switch memberships. Administrators manage departments, cohorts and roles. Placement officers can publish cohort drives and assign preparation work. Mentors receive only assigned submissions. Personal files and interview history remain private. See the [organization guide](docs/organizations.md) for permissions and platform setup. Apply Alembic head before starting the API and worker.
+Open **Account → Organizations** to register an institution, accept an invitation or switch memberships. Administrators manage departments, cohorts and roles. Placement officers can publish notices or open **Company drives** to review recruitment documents, set a practice assessment and assign cohorts. Students open **Opportunities** inside their institution. Mentors receive only assigned submissions. Personal files and interview history remain private. See the [organization guide](docs/organizations.md) for permissions and platform setup. Apply Alembic head before starting the API and worker.
 
 ## Deployment
 

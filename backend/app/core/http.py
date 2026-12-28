@@ -11,7 +11,7 @@ class RequestLimits:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope["path"].rstrip("/")
-        limit = (11 if path == "/resume" or path.endswith("/versions") else 13 if path.endswith("/answers/audio") else 1) * 1024**2
+        limit = (3 if path.endswith('/campaigns/analyze') else 11 if path == "/resume" or path.endswith("/versions") else 13 if path.endswith("/answers/audio") else 1) * 1024**2
         consumed = 0
         try:
             length = int(dict(scope["headers"]).get(b"content-length", b"0"))
