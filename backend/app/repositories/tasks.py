@@ -93,3 +93,9 @@ def sweep(db):
     for task in db.scalars(select(Task).where(Task.state.in_(PENDING), Task.due < now()-3600)
                            .limit(100).with_for_update(skip_locked=True)):
         finish(task, "failed", "Task expired before a worker could start it.")
+
+
+def backlog(db):
+    rows = db.execute(select(Task.state, func.count(), func.min(Task.due))
+                      .where(Task.finished.is_(None)).group_by(Task.state))
+    return {state: dict(count=count, overdue_seconds=max(0, now()-due)) for state, count, due in rows}

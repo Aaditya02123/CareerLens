@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -25,11 +28,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu torch
       - run: pip install -r requirements-dev.txt
       - run: python -m alembic upgrade head
         env:
           DATABASE_URL: postgresql+psycopg://postgres:ci_only@127.0.0.1:5432/postgres
-      - run: pytest -q
+      - run: python -m pytest -q -rs
         env:
           TEST_POSTGRES_URL: postgresql+psycopg://postgres:ci_only@127.0.0.1:5432/postgres
   frontend:
@@ -48,3 +52,24 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+        env:
+          VITE_BACKGROUND_TASKS: "true"
+          VITE_API_BASE_URL: /api
+      - run: npm audit --audit-level=high
+
+  staging:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install httpx python-docx pip-audit
+      - run: bash deploy/ci-staging.sh
+      - name: Scan resolved backend dependencies
+        run: |
+          # PyPI lists upstream Torch advisories under the base version.
+          docker run --rm --entrypoint pip careerlens-api:staging freeze | sed -E '/^torch==/s/\+cpu$//' > "$RUNNER_TEMP/deployed.txt"
+          pip-audit --disable-pip --no-deps -r "$RUNNER_TEMP/deployed.txt"

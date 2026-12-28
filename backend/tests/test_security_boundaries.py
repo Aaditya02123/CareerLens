@@ -46,7 +46,7 @@ def request_fixture(method, route):
 
 def operations():
     return [(method, path) for path, methods in app.openapi()["paths"].items()
-            for method in methods if path not in {"/health", "/auth/register", "/auth/login", "/auth/refresh",
+            for method in methods if path not in {"/health", "/ready", "/auth/register", "/auth/login", "/auth/refresh",
             "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email", "/auth/resend-verification",
             "/auth/reactivate", "/auth/request-reactivation"}]
 

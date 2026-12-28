@@ -4,6 +4,10 @@ CareerLens is a career practice application. Sign in, upload a PDF or DOCX, comp
 
 [Architecture](docs/architecture.md) | [Implementation and verification](docs/implementation-status.md) | [API coverage](docs/api-inventory.md) | [Decisions](docs/decisions.md) | [Contributor guide](AGENTS.md)
 
+## Deployment
+
+See the [deployment and recovery guide](docs/deployment.md) for HTTPS staging, production secrets, migrations, monitoring, backups and rollback. For local Docker development run `python deploy/configure.py development` once and then `docker compose --env-file deploy/.env.development up -d --build --wait`. Open [CareerLens](http://localhost:8080). The first build downloads the embedding model. Keep generated environment files and private volumes out of source control.
+
 ## Local setup
 
 Use Python 3.12, Node 22 with npm and a running PostgreSQL instance. Create an empty database and a dedicated role with schema privileges. Run the following from the checkout in PowerShell. On Unix use `source .venv/bin/activate` for activation and `cp` for copying.
@@ -58,7 +62,7 @@ Role-only practice uses the resume and entered role without creating a job. Star
 - See [AI routing and offline behavior](docs/ai-routing.md). For hosted inference set `LLM_PROVIDER=gemini,groq`, `OLLAMA_ENABLED=false` and configure the required API keys on the server. Enable the relevant permissions under **Account & privacy > Files & privacy**. For local inference set `LLM_PROVIDER=ollama` and install `llama3.2:1b` and `llama3.2:3b` in Ollama. Check observed availability under **AI service status**.
 - Semantic comparison can require a sentence-transformers download. Discovery needs network access. JobSpy and Unstop depend on upstream availability. Adzuna needs an app ID and key. GitHub repository analysis is optional.
 - Camera and microphone need permission and a secure browser context or localhost. For audio uploads set `VITE_INTERVIEW_ASR=deepgram` on the client and `DEEPGRAM_API_KEY` on the server. Review provider data handling before enabling cloud features.
-- Code execution is API-only. The privileged Piston compose example requires a separate isolated runner with runtimes installed. Never give it access to the application host or credentials. Set `PISTON_URL` and `INTERVIEW_CODE_TESTS` on the API only.
+- Code execution is API-only. Follow the isolated runner instructions in the deployment guide. Keep Piston on a separate disposable VM with a private TLS gateway. Configure PISTON_URL, PISTON_TOKEN and INTERVIEW_CODE_TESTS for server-side use only.
 
 ## Verification
 

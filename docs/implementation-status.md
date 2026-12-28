@@ -1,6 +1,14 @@
 # Implementation and verification ledger
 
-Phase 7 implementation prepared for review on 2026-12-28. [Security controls and verification](security.md) cover current behavior. [API coverage](api-inventory.md) lists 104 operations with 75 client paths. The baseline results below are historical.
+Phase 8 is under review. [Security controls](security.md), [deployment and recovery](deployment.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 106 operations with 75 client paths. Earlier results below are historical.
+
+## Phase 8 verification
+
+- Backend review with disposable PostgreSQL schemas passed 726 tests. Three opt-in tests for hosted LLM, Ollama and Cloudinary were skipped. Frontend lint, 108 tests with two workers and the production build passed. Local pip-audit and npm audit found no known vulnerabilities in the scanned packages.
+- Isolated loopback staging used a separate database, Redis container, private files and captured verification email. Chrome verified registration, verification, login, reload and usage. The HTTPS smoke test covered anonymous and administrator denial, token refresh, asynchronous DOCX analysis, profile, usage, private download, deletion, logout and erasure. A separate PostgreSQL restore matched revision 0012_usage, 36 public tables and five authentication limit rows.
+- Public environment and runner manifests were syntax checked. Public DNS, production TLS, real SMTP, provider credentials, remote alert delivery, off-site storage and privileged runner execution require separate infrastructure. No institutional features were started.
+
+- Both Docker images built locally. Fresh PostgreSQL 16 bootstrap, migration, private Redis, two worker heartbeats, Chrome and the full HTTPS smoke journey passed on Compose. A container backup restored into a new database with 36 public tables and revision 0012_usage. Readiness stayed healthy while Redis was stopped. The image audit initially flagged setuptools 78.1.0. The rebuilt image passed with 84.2.1. Torch advisory matching uses the upstream release version for CPU builds.
 
 ## Phase 7 verification
 

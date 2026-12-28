@@ -1,0 +1,36 @@
+{
+	admin off
+	skip_install_trust
+	log {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+				request>remote_ip delete
+				request>client_ip delete
+			}
+		}
+	}
+}
+{$SITE_ADDRESS} {
+	bind {$SITE_BIND:0.0.0.0}
+	encode zstd gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		Strict-Transport-Security "max-age=31536000"
+	}
+	handle_path /api/* {
+		reverse_proxy {$UPSTREAM:api:8000}
+	}
+	handle {
+		root * {$WEB_ROOT:/srv}
+		try_files {path} /index.html
+		file_server
+	}
+}

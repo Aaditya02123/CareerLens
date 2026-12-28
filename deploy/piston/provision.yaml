@@ -1,0 +1,7 @@
+# Maintenance only. Stop public execution before attaching the provision network.
+services:
+  piston:
+    networks: [provision]
+    ports: ["127.0.0.1:2000:2000"]
+networks:
+  provision: {}

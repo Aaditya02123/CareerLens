@@ -51,3 +51,10 @@ def assign(user_id: int, body: Assignment, db: Session = Depends(get_db)):
     repo.entitlement(db, user_id).plan = body.plan
     db.commit()
     return {"id": user_id, "plan": body.plan}
+
+
+@router.get("/admin/operations", dependencies=[Depends(administrator)])
+def operations(db: Session = Depends(get_db)):
+    from app.core.monitoring import snapshot
+    from app.repositories.tasks import backlog
+    return {**snapshot(), "queue": backlog(db)}

@@ -1,11 +1,13 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 104 operations. 75 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 106 operations. 75 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
 | Method and path | SPA action or boundary |
 | --- | --- |
+| `GET /ready` | Database and schema readiness |
+| `GET /admin/operations` | Restricted error and worker monitoring |
 | `GET /health` | Service status |
 | `POST /auth/register` | Register |
 | `POST /auth/login` | Sign in |

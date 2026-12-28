@@ -21,3 +21,4 @@ cloudinary==1.49.0
 jsonschema>=4.23,<5
 cryptography>=46,<51
 av==19.1.0
+redis>=6.2,<9

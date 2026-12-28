@@ -1,5 +1,9 @@
 # Architectural Decision Log
 
+## 2026-12-28 - Phase 8 deployment
+
+Retain the existing durable PostgreSQL queue so deployments preserve leases, retries and accounting. Use Redis for bounded operational telemetry, with an explicit unavailable state. Serve the Vite build and API through a single TLS origin to preserve secure cookies. Reuse one backend image for preflight, migrations, workers and API. Require a separate VM for privileged execution because a container shares the host kernel. Keep local inbox capture restricted to loopback staging. These choices permit single-host rehearsals while keeping runner provisioning and public release separate.
+
 Record durable decisions here as the project evolves. Each entry should include the context, decision, consequences, date, and any alternatives considered.
 
 ## 2026-12-26 - Phase 2 security boundaries

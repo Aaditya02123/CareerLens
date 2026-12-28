@@ -24,8 +24,11 @@ def execute_cases(request: CodeRunRequest, cases: list[Case], base_url: str):
             "run_timeout": 3000, "run_cpu_time": 2000,
             "run_memory_limit": 268435456, "compile_memory_limit": 536870912,
         }
+        headers = {"Content-Type": "application/json"}
+        if os.getenv("PISTON_TOKEN") and base_url.startswith("https://"):
+            headers["Authorization"] = "Bearer " + os.environ["PISTON_TOKEN"]
         result = post_json(base_url.rstrip("/") + "/api/v2/execute",
-                           json.dumps(body).encode(), {"Content-Type": "application/json"}, 16)
+                           json.dumps(body).encode(), headers, 16)
         try:
             stage = result.get("run") or result["compile"]
             stdout = stage["stdout"]

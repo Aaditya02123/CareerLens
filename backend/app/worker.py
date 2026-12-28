@@ -11,6 +11,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
 
 import app.core.init_db  # noqa: F401
+from app.core import monitoring, runtime
 from app.core.database import SessionLocal, engine
 from app.models.auth import EmailAction, LoginSession
 from app.models.github_dossier import GitHubAnalyzeRequest
@@ -102,6 +103,7 @@ def execute(task_id, attempt, bind=engine):
             db.commit()
     except Exception as exc:
         code = exc.status_code if isinstance(exc, HTTPException) else 500
+        monitoring.record("task_error", attempt=attempt, status=code, exception=type(exc).__name__)
         log.warning("Task %s attempt %s failed (%s)", task_id, attempt, type(exc).__name__)
         message = ("Session or permission expired. Sign in and try again." if code == 403 else
                    "Check your input and try again." if code < 500 else
@@ -116,7 +118,8 @@ def execute(task_id, attempt, bind=engine):
 
 
 def run(once=False):
-    next_cleanup = 0
+    monitoring.configure()
+    next_cleanup = next_pulse = 0
     while True:
         try:
             with SessionLocal.begin() as db:
@@ -124,6 +127,9 @@ def run(once=False):
                     tasks.sweep(db)
                     next_cleanup = time.monotonic() + 15
                 job = tasks.claim(db)
+            if job or time.monotonic() >= next_pulse:
+                monitoring.heartbeat(job[2]+20 if job else 30)
+                next_pulse = time.monotonic()+10
             if not job:
                 if once:
                     return
@@ -143,11 +149,14 @@ def run(once=False):
         except Exception as exc:
             if once:
                 raise
+            monitoring.record("worker_error", exception=type(exc).__name__)
             log.error("Worker loop error (%s)", type(exc).__name__)
             time.sleep(3)
 
 
 def main():
+    runtime.validate()
+    monitoring.configure()
     usage.validate_settings()
     Fernet(os.environ["TASK_QUEUE_KEY"])
     if engine.dialect.name != "postgresql":

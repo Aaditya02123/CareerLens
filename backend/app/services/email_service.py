@@ -7,8 +7,10 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
+from app.core.runtime import capture_mail
 
-DEV_MAILBOX = Path(__file__).resolve().parents[2] / "storage" / "mail"
+
+DEV_MAILBOX = Path(os.getenv("MAIL_DIRECTORY") or Path(__file__).resolve().parents[2] / "storage" / "mail")
 
 
 class DeliveryError(RuntimeError):
@@ -19,13 +21,13 @@ def deliver(recipient: str, subject: str, text: str) -> None:
     dev = os.getenv("CAREERLENS_ENV", "development") == "development"
     host = os.getenv("SMTP_HOST", "").strip()
     sender = os.getenv("MAIL_FROM") or ("dev@localhost" if dev else "")
-    if not sender or not (dev or host):
+    if not sender or not (dev or host or capture_mail()):
         raise DeliveryError("Email delivery is not configured.")
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = sender, recipient, subject
     message.set_content(text)
     try:
-        if not host and dev:
+        if capture_mail() or (not host and dev):
             # Local-only development mailbox. Never mounted by FastAPI.
             folder = DEV_MAILBOX
             folder.mkdir(exist_ok=True, parents=True, mode=0o700)
@@ -46,7 +48,7 @@ def deliver(recipient: str, subject: str, text: str) -> None:
 
 
 def frontend_origin():
-    if os.getenv("CAREERLENS_ENV", "development") != "development" and not (
+    if not capture_mail() and os.getenv("CAREERLENS_ENV", "development") != "development" and not (
             os.getenv("SMTP_HOST", "").strip() and os.getenv("MAIL_FROM", "").strip()):
         raise DeliveryError("Email delivery is not configured.")
     origin = os.getenv("FRONTEND_URL", "http://127.0.0.1:5173").rstrip("/")

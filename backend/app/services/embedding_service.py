@@ -1,14 +1,18 @@
 from functools import lru_cache
 
-from sentence_transformers import SentenceTransformer
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 
 
 @lru_cache(maxsize=1)
-def _get_model() -> SentenceTransformer:
+def _get_model() -> "SentenceTransformer":
     """Load and cache the embedding model."""
+    from sentence_transformers import SentenceTransformer
     try:
         return SentenceTransformer(MODEL_NAME, local_files_only=True)
     except Exception:

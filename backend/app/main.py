@@ -76,9 +76,13 @@ from app.api.personal import router as personal_router, consent_context
 from app.services.personal_service import maintenance_lifespan
 
 from app.services.usage import validate_settings
+from app.core import monitoring, runtime
 
+runtime.validate()
 validate_settings()
+monitoring.configure()
 app = FastAPI(title="CareerLens API", lifespan=maintenance_lifespan)
+app.add_middleware(monitoring.RequestLog)
 app.add_middleware(RequestLimits)
 app.add_exception_handler(RequestValidationError, invalid_request)
 app.add_exception_handler(Exception, internal_error)

@@ -1,0 +1,158 @@
+name: ${COMPOSE_PROJECT_NAME:?Use deploy/configure.py and --env-file}
+x-logging: &logs
+  driver: json-file
+  options: {max-size: "10m", max-file: "4"}
+
+x-app: &app
+  image: careerlens-api:${IMAGE_TAG:?}
+  build: ./backend
+  logging: *logs
+  environment: &env
+    CAREERLENS_ENV: ${CAREERLENS_ENV:?}
+    DATABASE_URL: postgresql+psycopg://career:${APP_PASSWORD:?}@postgres:5432/careerlens
+    REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+    JWT_SECRET: ${JWT_SECRET:?}
+    TASK_QUEUE_KEY: ${TASK_QUEUE_KEY:?}
+    TASK_WORKERS: ${TASK_WORKERS:-2}
+    FRONTEND_URL: ${FRONTEND_URL:?}
+    CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:?}
+    DOCUMENT_STORAGE: ${DOCUMENT_STORAGE:?}
+    STAGING_CAPTURE: ${STAGING_CAPTURE:-0}
+    LOG_FORMAT: json
+    FORWARDED_ALLOW_IPS: "*"
+    PYTHON_DOTENV_DISABLED: "1"
+    HF_HUB_OFFLINE: "1"
+    OLLAMA_ENABLED: ${OLLAMA_ENABLED:-false}
+    OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+    LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GROQ_API_KEY: ${GROQ_API_KEY:-}
+    LLM_API_URL: ${LLM_API_URL:-}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+    LLM_MODEL: ${LLM_MODEL:-}
+    CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+    CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+    CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-}
+    GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+    GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    GITHUB_REDIRECT_URI: ${FRONTEND_URL}/github-callback.html
+    ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+    ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+    PISTON_URL: ${PISTON_URL:-}
+    PISTON_TOKEN: ${PISTON_TOKEN:-}
+    INTERVIEW_CODE_TESTS: ${INTERVIEW_CODE_TESTS:-}
+    DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+    USAGE_ADMIN_IDS: ${USAGE_ADMIN_IDS:-}
+    JOB_PUBLISHER_USER_IDS: ${JOB_PUBLISHER_USER_IDS:-}
+    USAGE_PLANS: ${USAGE_PLANS:-}
+    AI_USD_PER_MILLION: ${AI_USD_PER_MILLION:-}
+    USAGE_USD_PER_UNIT: ${USAGE_USD_PER_UNIT:-}
+  volumes:
+    - private:/srv/storage
+  networks: [data, outbound]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      APP_PASSWORD: ${APP_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./deploy/init.sh:/docker-entrypoint-initdb.d/10-role.sh:ro
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'PGPASSWORD="$$APP_PASSWORD" psql -X -h 127.0.0.1 -U career -d careerlens -c "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  redis:
+    image: redis:7-alpine
+    user: redis
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    command: [sh, -ec, 'umask 077; printf "requirepass %s\n" "$$REDISCLI_AUTH" > /tmp/redis.conf; exec redis-server /tmp/redis.conf --save "" --maxmemory 64mb --maxmemory-policy allkeys-lru']
+    networks: [data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  migrate:
+    <<: *app
+    command: [sh, -ec, 'python -m app.core.runtime && python -m alembic upgrade head']
+    depends_on:
+      postgres: {condition: service_healthy}
+  api:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready',timeout=5)"]
+      interval: 10s
+      timeout: 7s
+      start_period: 90s
+      retries: 6
+  worker:
+    <<: *app
+    restart: unless-stopped
+    environment:
+      <<: *env
+      SERVICE_NAME: worker
+    command: [python, -m, app.worker]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  web:
+    image: careerlens-web:${IMAGE_TAG:?}
+    build:
+      context: ./frontend
+      args:
+        VITE_INTERVIEW_ASR: ${VITE_INTERVIEW_ASR:-}
+    restart: unless-stopped
+    logging: *logs
+    ports: ["${HTTP_PORT:?}"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    volumes: [tls:/data, caddy_config:/config]
+    networks: [outbound]
+    depends_on:
+      api: {condition: service_healthy}
+  backup:
+    image: postgres:16-alpine
+    user: postgres
+    restart: unless-stopped
+    logging: *logs
+    networks: [data]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: careerlens
+      PGUSER: career
+      PGPASSWORD: ${APP_PASSWORD:?}
+    volumes:
+      - backups:/var/lib/postgresql/data
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ./deploy/restore.sh:/restore.sh:ro
+    entrypoint: [sh, /backup.sh]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+networks:
+  data: {internal: true}
+  outbound: {}
+volumes:
+  db:
+  private:
+  tls:
+  caddy_config:
+  backups:

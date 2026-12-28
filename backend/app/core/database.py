@@ -15,6 +15,8 @@ if not DATABASE_URL:
     )
 
 connect_args = {}
+if DATABASE_URL.startswith("postgresql"):
+    connect_args["connect_timeout"] = 5
 if DATABASE_URL.startswith("sqlite"):
     connect_args["check_same_thread"] = False
 

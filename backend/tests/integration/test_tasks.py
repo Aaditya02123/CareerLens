@@ -21,6 +21,19 @@ from app.repositories import tasks
 from app.services import resume_service
 
 
+def test_operations_authorization(queue, monkeypatch):
+    _, client, (owner, admin) = queue
+    monkeypatch.setenv("USAGE_ADMIN_IDS", "2")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    path = "/admin/operations"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=owner).status_code == 403
+    response = client.get(path, headers=admin)
+    assert response.status_code == 200
+    assert response.json()["monitor"] == "unavailable"
+    assert "queue" in response.json()
+
+
 @pytest.fixture
 def queue(monkeypatch, tmp_path):
     url = os.getenv("TEST_POSTGRES_URL")

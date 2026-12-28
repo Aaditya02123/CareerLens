@@ -1,11 +1,28 @@
-# Deploy separately on a dedicated runner host. Never mount the repository.
+# Copy this file and deploy/piston/Caddyfile to a separate disposable runner VM only.
+name: careerlens-runner
 services:
   piston:
-    image: ghcr.io/engineer-man/piston
+    image: ${PISTON_IMAGE:?Pin a reviewed Piston image digest}
     privileged: true
-    ports:
-      - "127.0.0.1:2000:2000"
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+    networks: [sandbox]
+    volumes: [runtimes:/piston]
+  gateway:
+    image: caddy:2.11.9-alpine
+    ports: ["${RUNNER_PRIVATE_IP:?}:443:443"]
+    environment:
+      RUNNER_HOST: ${RUNNER_HOST:?}
+      PISTON_TOKEN: ${PISTON_TOKEN:?}
     volumes:
-      - runtimes:/piston
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+    restart: unless-stopped
+    networks: [sandbox, ingress]
+networks:
+  sandbox: {internal: true}
+  ingress: {}
 volumes:
   runtimes:

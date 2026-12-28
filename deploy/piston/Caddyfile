@@ -1,0 +1,24 @@
+{
+    admin off
+    auto_https disable_redirects
+}
+https://{$RUNNER_HOST} {
+    tls /certs/fullchain.pem /certs/privkey.pem
+    @execute {
+        method POST
+        path /api/v2/execute
+        header Authorization "Bearer {$PISTON_TOKEN}"
+    }
+    handle @execute {
+        request_body {
+            max_size 1MB
+        }
+        reverse_proxy piston:2000 {
+            header_up -Authorization
+            header_up -Cookie
+        }
+    }
+    handle {
+        respond 403
+    }
+}
