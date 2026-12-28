@@ -1,5 +1,9 @@
 # Architectural Decision Log
 
+## 2026-12-28 - Phase 9 tenant boundaries
+
+Keep personal user ownership independent of institutional membership. Resolve role and scope from current database state on every request so session refresh is unnecessary after revocation. Single-role memberships allow different responsibilities in different institutions. Explicit invitations bind to verified email and require a decision in the account inbox. Pair tenant IDs with resource IDs in foreign keys. Serialize administrative mutations on the organization row to prevent last-admin races. Use separate assessment submissions to avoid exposing personal interview history. The trade-off is serialized writes within a single organization, which needs load testing before high-volume assessments.
+
 ## 2026-12-28 - Phase 8 deployment
 
 Retain the existing durable PostgreSQL queue so deployments preserve leases, retries and accounting. Use Redis for bounded operational telemetry, with an explicit unavailable state. Serve the Vite build and API through a single TLS origin to preserve secure cookies. Reuse one backend image for preflight, migrations, workers and API. Require a separate VM for privileged execution because a container shares the host kernel. Keep local inbox capture restricted to loopback staging. These choices permit single-host rehearsals while keeping runner provisioning and public release separate.

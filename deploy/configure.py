@@ -37,7 +37,7 @@ values = {
     "REDIS_PASSWORD": secrets.token_hex(32), "TASK_WORKERS": 2, "OLLAMA_ENABLED": "false",
     "MAIL_FROM": "" if public else "test@localhost", "SMTP_HOST": "", "SMTP_PORT": 587,
     "CLOUDINARY_CLOUD_NAME": "", "CLOUDINARY_API_KEY": "", "CLOUDINARY_API_SECRET": "",
-    "USAGE_ADMIN_IDS": "", "LLM_PROVIDER": "auto",
+    "USAGE_ADMIN_IDS": "", "PLATFORM_ADMIN_IDS": "", "LLM_PROVIDER": "auto",
 }
 with os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
     for key, value in values.items():

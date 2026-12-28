@@ -52,7 +52,8 @@ def period():
 
 
 def admin(uid):
-    return str(uid) in {x.strip() for x in os.getenv("USAGE_ADMIN_IDS", "").split(",")}
+    from app.core.security import is_platform_admin
+    return is_platform_admin(uid) or str(uid) in {x.strip() for x in os.getenv("USAGE_ADMIN_IDS", "").split(",")}
 
 
 def limits(account):

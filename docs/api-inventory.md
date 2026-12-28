@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 106 operations. 75 have a corresponding path in the active app's client flows, including conditional branches. A mapping describes code reachability, not a live success guarantee. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 125 operations. 92 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -8,6 +8,25 @@ Health, registration, login and email link requests and confirmations are public
 | --- | --- |
 | `GET /ready` | Database and schema readiness |
 | `GET /admin/operations` | Restricted error and worker monitoring |
+| `GET /admin/organizations` | Platform directory, API only |
+| `PATCH /admin/organizations/{organization_id}` | Platform suspension, restoration or officer recovery, API only |
+| `GET /organizations` | My memberships and verified inbox |
+| `POST /organizations` | Register institution |
+| `GET /organizations/{organization_id}` | Role-filtered workspace |
+| `GET /organizations/{organization_id}/audit` | Organization administrative history |
+| `POST /organizations/{organization_id}/departments` | Add department |
+| `POST /organizations/{organization_id}/cohorts` | Add cohort |
+| `POST /organizations/{organization_id}/invitations` | Invite by email |
+| `DELETE /organizations/{organization_id}/invitations/{invitation_id}` | Revoke invitation |
+| `POST /organizations/{organization_id}/invitations/{invitation_id}/respond` | Accept or decline |
+| `PATCH /organizations/{organization_id}/members/{member_id}` | Change role or cohort |
+| `DELETE /organizations/{organization_id}/members/{member_id}` | Leave or remove member |
+| `POST /organizations/{organization_id}/drives` | Publish a placement drive |
+| `DELETE /organizations/{organization_id}/drives/{drive_id}` | Withdraw drive |
+| `POST /organizations/{organization_id}/reviews` | Assign an assessment to a candidate and reviewer |
+| `DELETE /organizations/{organization_id}/reviews/{review_id}` | Delete assignment and work |
+| `POST /organizations/{organization_id}/reviews/{review_id}/submit` | Submit a dedicated answer |
+| `POST /organizations/{organization_id}/reviews/{review_id}/feedback` | Give feedback on assigned work |
 | `GET /health` | Service status |
 | `POST /auth/register` | Register |
 | `POST /auth/login` | Sign in |

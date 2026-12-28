@@ -41,6 +41,9 @@ def dispatch(db, task):
     user = principal(db, task)
     data = open_data(task.payload)
     if task.kind == "email":
+        if data["purpose"] == "organization":
+            from app.services.organizations import queued_notice
+            return queued_notice(db, user, data)
         action = db.get(EmailAction, auth.digest(data["token"]))
         if (not action or action.user_id != user.id or action.purpose != data["purpose"]
                 or action.expires <= tasks.now()):

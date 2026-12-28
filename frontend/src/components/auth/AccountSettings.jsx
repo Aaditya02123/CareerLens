@@ -3,6 +3,7 @@ import { KeyRound, Monitor } from 'lucide-react'
 import { authRequest, logout } from '../../services/api/auth'
 import { clearSession } from '../../services/api/session'
 import PersonalData from './PersonalData'
+import Organizations from './Organizations'
 import PasswordField from './PasswordField'
 
 const choices = {
@@ -18,7 +19,7 @@ function deviceName(agent) {
 }
 
 export default function AccountSettings({ user, notice, onDone }) {
-  const [privacy, setPrivacy] = useState(false)
+  const [tab, setTab] = useState(0)
   const [sessions, setSessions] = useState(null)
   const [mode, setMode] = useState('change-password')
   const [busy, setBusy] = useState(false)
@@ -58,17 +59,17 @@ export default function AccountSettings({ user, notice, onDone }) {
   }
 
   return <div className="mx-auto max-w-5xl space-y-5 py-5">
-    <h2 className="font-display text-3xl tracking-tight">{privacy ? 'Data and privacy' : 'Account security'}</h2>
-    <div className="inline-flex rounded-full bg-[var(--cl-surface-soft)] p-1 text-sm">
-      {['Security', 'Files & privacy'].map((name, index) => <button key={name} disabled={busy}
-        onClick={() => { setPrivacy(Boolean(index)); setError(''); setFeedback('') }}
-        aria-pressed={privacy === Boolean(index)}
-        className="rounded-full px-5 py-2 aria-pressed:bg-[var(--cl-surface)] aria-pressed:shadow-sm">{name}</button>)}
+    <h2 className="font-display text-3xl tracking-tight">{['Account security', 'Data and privacy', 'Organizations'][tab]}</h2>
+    <div className="inline-flex flex-wrap rounded-3xl bg-[var(--cl-surface-soft)] p-1 text-sm">
+      {['Security', 'Files & privacy', 'Organizations'].map((name, index) => <button key={name} disabled={busy}
+        onClick={() => { setTab(index); setError(''); setFeedback('') }}
+        aria-pressed={tab === index}
+        className="rounded-full px-3 sm:px-5 py-2 aria-pressed:bg-[var(--cl-surface)] aria-pressed:shadow-sm">{name}</button>)}
     </div>
     <p className="break-all text-[var(--cl-muted)]">{user.name} &middot; {user.email}</p>
     {error && <p role="alert" className="text-[var(--cl-danger)]">{error}</p>}
     {feedback && <p role="status">{feedback}</p>}
-    {privacy ? <PersonalData/> : <div className="grid items-start gap-5 lg:grid-cols-2">
+    {tab === 2 ? <Organizations/> : tab === 1 ? <PersonalData/> : <div className="grid items-start gap-5 lg:grid-cols-2">
       <section className="account-panel space-y-5">
         <h3 className="flex items-center gap-3 text-xl font-medium"><Monitor size={20}/> Active sessions</h3>
         {!sessions ? <p role="status">Loading sessions...</p> : !sessions.length ?

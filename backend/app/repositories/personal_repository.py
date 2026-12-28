@@ -61,10 +61,12 @@ def erase_documents(db, uid, resume_id=None):
 
 
 def export_data(db, user):
+    from app.repositories.organizations import personal_export
     data = {"account": {"name": user.name, "email": user.email, "id": user.id,
                         "created_at": user.created_at, "verified_at": user.verified_at}}
     for table, condition in personal_graph(user.id):
         data[table.name] = [dict(row) for row in db.execute(select(table).where(condition)).mappings()]
     data["devices"] = [dict(device=s.device, created=s.created, last_used=s.last_used)
                        for s in sessions(db, user.id) if active(s, current_time())]
+    data["organizations"] = personal_export(db, user.id)
     return data

@@ -8,7 +8,7 @@
   font-size: .925rem;
 }
 .account-panel label { display: block; font-weight: 500; }
-.account-panel input {
+.account-panel :is(input,select,textarea) {
   display: block;
   margin-top: .4rem;
   padding-inline-start: .9rem;
@@ -19,7 +19,8 @@
   border: 1px solid var(--cl-border);
   border-radius: .875rem;
 }
-.account-panel :is(input,button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.account-panel textarea { min-height: 7rem; padding: .9rem; }
+.account-panel :is(input,button,select,textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .account-panel button { cursor: pointer; }
 .account-panel button:disabled { opacity: .55; cursor: wait; }
 .account-action {

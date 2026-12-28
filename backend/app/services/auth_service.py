@@ -183,6 +183,8 @@ def manage(db, uid, sid, action, current, new=None):
     if not verify_password(current, user.password_hash):
         raise AuthError(400, "Current password is incorrect.")
     if action == "delete":
+        from app.repositories.organizations import account_erasure
+        account_erasure(db, user)
         repo.remove_account(db, uid)
     else:
         if action == "change":

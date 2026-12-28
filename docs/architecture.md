@@ -2,6 +2,10 @@
 
 Last reviewed 2026-12-28. See [security and deployment](security.md). [Implementation evidence](implementation-status.md) separates verified behavior from design intent. [API inventory](api-inventory.md) lists the actual routes.
 
+## Institutional data
+
+See [organization boundaries](organizations.md). The account workspace loads memberships and invitations via the authenticated organizations client. FastAPI resolves the actor and tenant, then the organizations service applies role and assignment policy. The scoped repository locks the organization, constrains nested operations and writes administrative events in the same transaction. Email tasks store only encrypted invitation references and recheck that the invitation is still valid at delivery. No personal resource accepts an organization grant.
+
 ## Runtime topology
 
 Caddy serves the built SPA and strips /api before proxying same-origin requests to FastAPI. PostgreSQL owns application data, task leases and quotas. A migration container gates startup. API and worker use the same non-root image and private volume. The backup service has database access and a separate archive volume. Redis receives transient error metadata and heartbeats. The operations endpoint combines this with database queue counts for administrators. Readiness depends on the database revision. Optional providers and Redis can fail independently. Piston runs in a separate trust domain behind an authenticated HTTPS gateway. See the [runbook](deployment.md).

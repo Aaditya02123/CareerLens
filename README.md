@@ -4,6 +4,10 @@ CareerLens is a career practice application. Sign in, upload a PDF or DOCX, comp
 
 [Architecture](docs/architecture.md) | [Implementation and verification](docs/implementation-status.md) | [API coverage](docs/api-inventory.md) | [Decisions](docs/decisions.md) | [Contributor guide](AGENTS.md)
 
+## Organizations
+
+Open **Account → Organizations** to register an institution, accept an invitation or switch memberships. Administrators manage departments, cohorts and roles. Placement officers can publish cohort drives and assign preparation work. Mentors receive only assigned submissions. Personal files and interview history remain private. See the [organization guide](docs/organizations.md) for permissions and platform setup. Apply Alembic head before starting the API and worker.
+
 ## Deployment
 
 See the [deployment and recovery guide](docs/deployment.md) for HTTPS staging, production secrets, migrations, monitoring, backups and rollback. For local Docker development run `python deploy/configure.py development` once and then `docker compose --env-file deploy/.env.development up -d --build --wait`. Open [CareerLens](http://localhost:8080). The first build downloads the embedding model. Keep generated environment files and private volumes out of source control.

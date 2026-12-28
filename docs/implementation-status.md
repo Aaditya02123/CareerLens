@@ -1,6 +1,13 @@
 # Implementation and verification ledger
 
-Phase 8 is under review. [Security controls](security.md), [deployment and recovery](deployment.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 106 operations with 75 client paths. Earlier results below are historical.
+Phase 9 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 125 operations with 92 client paths. Earlier results below are historical.
+
+## Phase 9 verification
+
+- Two separate Chrome sessions verified institution and department registration, invitation, candidate acceptance, restricted student controls and the administrator roster. Both synthetic accounts were erased after the run.
+
+- 750 backend tests passed, including real PostgreSQL constraint checks, cross-tenant reads and writes, invitation replay, recovery, private files, deletion and audit access. Hosted LLM, Ollama and Cloudinary remain opt-in. Frontend lint, 109 tests and the production build passed.
+- Local Docker staging upgraded from 0012_usage to 0013_organizations after a backup. Existing personal authentication, upload, asynchronous analysis, download and erasure passed. Platform governance is API-only. No external SMTP, public institution verification or production load testing was performed.
 
 ## Phase 8 verification
 

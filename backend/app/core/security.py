@@ -167,8 +167,12 @@ def require_owned_roadmap_item(
     return item
 
 
+def is_platform_admin(uid: int) -> bool:
+    return str(uid) in {value.strip() for value in os.getenv("PLATFORM_ADMIN_IDS", "").split(",")}
+
+
 def require_job_publisher(current_user: User = Depends(get_current_user)) -> User:
     allowed = {item.strip() for item in os.getenv("JOB_PUBLISHER_USER_IDS", "").split(",")}
-    if str(current_user.id) not in allowed:
+    if str(current_user.id) not in allowed and not is_platform_admin(current_user.id):
         raise HTTPException(403, "Job publishing permission required.")
     return current_user

@@ -44,7 +44,12 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
             conn.exec_driver_sql("DROP TABLE background_tasks")
             conn.exec_driver_sql("DROP TABLE usage_events, usage_entitlements")
             conn.exec_driver_sql("ALTER TABLE resumes DROP COLUMN size_bytes")
+            command.upgrade(config, "0012_usage")
+            # Simulate an actual pre-tenant schema even if the initial migration used live metadata.
+            conn.exec_driver_sql("DROP TABLE IF EXISTS org_reviews, org_audit, org_invitations, org_drives, "
+                                 "org_memberships, org_cohorts, org_departments, organizations")
             command.upgrade(config, "head")
+            assert inspect(conn).has_table("org_memberships")
             assert inspect(conn).has_table("usage_events")
             assert "size_bytes" in {c["name"] for c in inspect(conn).get_columns("resumes")}
             assert inspect(conn).has_table("background_tasks")
