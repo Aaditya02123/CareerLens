@@ -15,6 +15,7 @@ async function request(path, method = 'GET', data) {
     body: data && JSON.stringify(data),
   })
   if (session !== snapshot()?.session_id) throw new Error('Session changed.')
+  if (res.ok && res.headers.get('content-type')?.startsWith('text/csv')) return res.blob()
   if (res.status === 204) return null
   const result = await res.json()
   if (!res.ok) {

@@ -2,11 +2,21 @@
 
 Use Account → Organizations with an active verified personal account. Register a university, college or training institute to create its first administrator. Registration is self-service. Names are display labels and can collide. Verify the institution independently before accepting an invitation. No institutional accreditation, domain verification or automatic email-domain enrollment is implied.
 
+## Student progress and import
+
+Apply revision 0014_placement. In Departments, administrators can create a named cohort with optional academic batch, branch and semester labels. Use People to change a student's cohort. Placement officers and administrators can invite a single candidate or select Review CSV in Invitations. Download the template and use UTF-8 with an email header. Optional name and cohort_id columns help identify rows and select an existing cohort. Names are for preview only. The verified personal account supplies the actual name. Omit cohort_id to leave enrollment unassigned.
+
+Review up to 500 rows and 250 KB per file. The preview identifies malformed entries, duplicates, existing members and outstanding invitations. Confirmation within 15 minutes invites only eligible rows. A changed roster decision requires another preview. A student must accept the invitation. With a worker configured, notifications are queued. Without one, imported invitations appear only in the account inbox.
+
+Student progress filters the roster by name or membership ID, cohort, department, academic labels and support requests. Select a student to assign or remove a primary mentor. A mentor sees primary mentees and assigned review candidates. Assessment details for a mentor are restricted to their own reviews. Institution staff can review prompts, completion and feedback. Only assigned reviewers and candidates have the original submission. The CSV export uses all matching rows across pages and records an audit event. Protect downloaded files according to institutional policy.
+
+Each student can request support without sharing personal data. Support counts are self-reported. Sharing is off by default. Enabling it includes historical saved roadmap items, open gaps, resume analysis completion and the count of interview sessions with answers. Revoking it hides that information on the next request. It cannot recall exported copies. Roadmap progress counts completed items over all saved items. Open gaps count distinct sharing students per skill. Drives remain active until removed. Assessments count submitted work and reviewed work separately. These are completion indicators, not generated grades.
+
 ## Enrollment and preparation
 
 1. An organization administrator creates a department, adds a cohort and invites staff and students. A person can have one role and at most one current cohort per organization. Cohort membership implies the department. Candidates can also enroll without a cohort.
 2. The recipient signs in or registers with the invited email and accepts or declines in Account → Organizations. Delivery uses the encrypted email queue where enabled. In direct mode a failed notification leaves the invitation available in the inbox. An email contains no access token. Invitations last seven days. Revoke and reissue to correct an address or role.
-3. An officer can assign an enrolled candidate to a cohort, publish a drive with scheduling instructions and assign a preparation prompt to one mentor and one candidate. The candidate explicitly submits a final text response. The assigned mentor returns one final feedback message. Administrators and officers see status and prompt only. Removing an assignment permanently removes its response and feedback.
+3. An officer can assign an enrolled candidate to a cohort, publish a drive with scheduling instructions and assign a preparation prompt to one mentor and one candidate. The candidate explicitly submits a final text response. The assigned mentor returns one final feedback message. Administrators and officers see prompts, submission status and mentor feedback. Removing an assignment permanently removes its response and feedback.
 4. Select another institution to change context. Leaving removes that membership, associated review work and invitations issued through it. Personal learning, uploaded files, interviews, account settings and other memberships remain. Appoint another administrator before the final administrator leaves or changes role.
 
 ## Permission boundaries
@@ -23,7 +33,7 @@ Configure PLATFORM_ADMIN_IDS as a comma-separated list of trusted numeric accoun
 
 ## Implementation and lifecycle
 
-Apply Alembic 0013_organizations before running this version. The migration creates eight institution tables. The initial legacy migration also loads current metadata on fresh installations. The versioned Core definitions are frozen for migration reproducibility. Do not edit v1 definitions for later schema changes.
+Apply Alembic head before running this version. The migration creates eight institution tables. The initial legacy migration also loads current metadata on fresh installations. The versioned Core definitions are frozen for migration reproducibility. Do not edit v1 definitions for later schema changes.
 
 Every workspace route resolves a signed session and a fresh membership for the organization path. Membership IDs are distinct from account IDs. The repository scopes nested reads and writes by organization. Composite foreign keys enforce matching tenant IDs on departments, cohorts, invitations, mentor and candidate references. PostgreSQL row locks serialize mutation and permission checks per institution. Private endpoints still require individual ownership. No client header, role claim or institution ID extends access to existing personal assessments, files or reports. This is application-level authorization with database referential constraints. Database operator access must be controlled separately.
 

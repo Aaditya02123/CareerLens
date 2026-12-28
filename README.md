@@ -1,5 +1,9 @@
 # CareerLens
 
+## Institutional placement
+
+Open Student progress in the institution workspace. Manage academic groups in Departments and import candidates from Invitations. Students control activity sharing and support requests in Progress sharing. Apply Alembic head before deploying. See the [institution guide](docs/organizations.md) for CSV limits and metric definitions.
+
 ## Workspaces
 
 Open /workspace after sign-in for personal activity and shortcuts. Use the workspace selector to enter a current institution, a mentor assignment queue or platform administration. Manage invitations at /account?tab=organizations. The public overview, existing candidate routes and account links remain available.

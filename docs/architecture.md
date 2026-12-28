@@ -1,5 +1,9 @@
 # CareerLens architecture
 
+## Placement reporting
+
+The placement API uses the same session and locked organization scope as staff actions. The placement repository selects a role-limited roster and joins consenting memberships to activity records. The service aggregates the authorized set, applies filters and sorts before pagination or export. All matching records are processed in application memory. Benchmark and move aggregation to SQL before rolling out to very large institutions.
+
 ## Workspace navigation
 
 App.jsx retains the history-based candidate router and lazy-loads the workspace bundle. /workspace is personal, /workspace?org=<id> resolves an institution and /platform requires the platform flag. The view query selects a role-allowed panel. Changing context loads a new document and restores the HTTP-only session. Within a workspace the History API and useSyncExternalStore keep Back and Forward aligned. The selector uses verified memberships. Server checks remain authoritative. Session-bound API calls discard late responses from another login. The same institution forms and usage reports serve both account settings and focused views. Use Refresh to reload permissions or assignments.

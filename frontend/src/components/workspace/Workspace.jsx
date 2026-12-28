@@ -4,19 +4,21 @@ import { organizationRequest as request } from '../../services/api/organizations
 import { myUsage } from '../../services/api/usage'
 import Institution from '../auth/Institution'
 import { roles } from '../auth/organizationRoles'
+import Placement from './Placement'
 import Platform from './Platform'
 import Lens from './Lens'
 import './workspace.css'
 
 const links = {
+  dashboard: ['Student progress', ChartNoAxesColumn], sharing: ['Progress sharing', ShieldCheck],
   structure: ['Departments', Layers], members: ['People', Users], invite: ['Invitations', Mail],
   reviews: ['Reviews', BookOpen], drives: ['Placement drives', Briefcase], history: ['Audit history', History],
   directory: ['Institutions', Building2], operations: ['Operations', Activity], usage: ['Usage & plans', ChartNoAxesColumn],
 }
 const menus = {
-  organization_admin: ['members','structure','invite','reviews','drives','history'],
-  placement_officer: ['drives','members','invite','reviews'],
-  mentor: ['reviews'], candidate: ['reviews','drives'], platform: ['directory','operations','usage'],
+  organization_admin: ['dashboard','members','structure','invite','reviews','drives','history'],
+  placement_officer: ['dashboard','drives','members','invite','reviews'],
+  mentor: ['reviews','dashboard'], candidate: ['reviews','drives','sharing'], platform: ['directory','operations','usage'],
 }
 const subscribe = notify => {
   window.addEventListener('popstate', notify)
@@ -65,6 +67,7 @@ function Session({ user, platform, id, view, onNavigate, reload }) {
       const space = await request('/'+id)
       setData({ ...data, space })
       setNotice(result?.delivery === 'inbox_only' ? 'Invitation saved. Email delivery failed.' : message)
+    return result
     } catch (err) {
       if (saved || err.status === 403 || err.status === 404) setData(null)
       setError(saved ? 'Saved. Refresh to load the updated workspace.' : err.message)
@@ -126,7 +129,10 @@ function Session({ user, platform, id, view, onNavigate, reload }) {
           {busy && <p role="status">Saving…</p>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
-          <Institution key={selected+role} view={selected} space={space} run={run}/>
+          {['dashboard','sharing','invite'].includes(selected) &&
+            <Placement key={selected+role} view={selected} space={space} run={run}/>}
+          {!['dashboard','sharing'].includes(selected) &&
+            <Institution key={selected+role} view={selected} space={space} run={run}/>}
         </fieldset>}
       </div>
     </div> : <Personal onNavigate={onNavigate} reload={reload}/>}

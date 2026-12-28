@@ -3,6 +3,7 @@ from app.core.security import is_platform_admin as platform
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
+from app.models.placement import mentoring
 from app.models.organization import members, departments, cohorts, reviews, invitations, drives
 from app.repositories import organizations as repo, tasks
 from app.repositories.auth_repository import current_time
@@ -114,6 +115,7 @@ class Workspace:
                           invitations=s.rows(invitations, invitations.c.expires > current_time(),
                                              *([] if me.role == ADMIN else [invitations.c.inviter_id == me.id])))
         if me.role == STUDENT:
+            result.update(share_progress=me.share_progress, support_requested=me.support_requested)
             result["drives"] = s.rows(drives, drives.c.cohort_id == me.cohort_id)
         if me.role in (MENTOR, STUDENT):
             field = reviews.c.mentor_id if me.role == MENTOR else reviews.c.candidate_id
@@ -213,6 +215,8 @@ class Workspace:
             self.scope.detach(mid)
             return self.finish("member.left" if self.me.id == mid else "member.removed", mid)
         if member.role != data.role:
+            self.scope.remove(mentoring, (mentoring.c.mentor_id == mid) | (mentoring.c.candidate_id == mid))
+            self.scope.change(members, mid, share_progress=False, support_requested=False)
             self.scope.remove(invitations, invitations.c.inviter_id == mid)
             require(not self.scope.rows(reviews, (reviews.c.mentor_id == mid) | (reviews.c.candidate_id == mid)),
                     409, "Remove existing review assignments before changing roles.")

@@ -1,5 +1,9 @@
 # Architectural Decision Log
 
+## Phase 11 - Student progress and enrollment
+
+Academic batch, branch and semester are reusable labels on a department's custom cohorts. A primary mentor assignment is separate from assessment-specific review rights. Students opt into progress sharing independently for each institution. CSV confirmation uses a short-lived signed fingerprint of the reviewed file and server decisions. Revalidation occurs under the same organization lock as individual invitations. This avoids storing raw CSV files and prevents silent changes between review and confirmation.
+
 ## Phase 10 - Workspace navigation
 
 Keep the existing React and Vite stack, session client, design tokens and Motion dependency. Use URL-backed workspace selection instead of saving roles or membership in browser storage. Revalidate on entry and replace the active tenant tree on a switch. The lens illustration follows cubic curves with a damped return to the same focal point. Reduced-motion mode renders a static composition.

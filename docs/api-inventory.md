@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 125 operations. 95 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 131 operations. 101 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -13,6 +13,12 @@ Health, registration, login and email link requests and confirmations are public
 | `GET /organizations` | My memberships and verified inbox |
 | `POST /organizations` | Register institution |
 | `GET /organizations/{organization_id}` | Role-filtered workspace |
+| `GET /organizations/{organization_id}/students` | Filtered dashboard, directory and analytics |
+| `GET /organizations/{organization_id}/students.csv` | Download all matching rows |
+| `GET /organizations/{organization_id}/students/{member_id}` | Assigned or staff-visible profile |
+| `PUT /organizations/{organization_id}/students/{member_id}/mentor` | Assign or clear primary mentor |
+| `PATCH /organizations/{organization_id}/progress-sharing` | Candidate progress consent and support request |
+| `POST /organizations/{organization_id}/student-import` | Preview and confirm CSV invitations |
 | `GET /organizations/{organization_id}/audit` | Organization administrative history |
 | `POST /organizations/{organization_id}/departments` | Add department |
 | `POST /organizations/{organization_id}/cohorts` | Add cohort |

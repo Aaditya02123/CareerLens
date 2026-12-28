@@ -60,6 +60,8 @@ def tenant(monkeypatch):
                 if status is None:
                     return response.status_code
                 assert response.status_code == status, response.text
+                if response.headers.get("content-type", "").startswith("text/csv"):
+                    return response.text
                 if status != 204:
                     return response.json()
 
@@ -224,3 +226,76 @@ def test_queue_does_not_notify_revoked_invite(tenant, monkeypatch):
             db.commit()
         worker.execute(job[0], job[1], engine)
     assert sent == ["u6@example.org"]
+
+
+def test_import_preview_and_confirm(tenant):
+    call, join, a, b, _ = tenant
+    join(a, 3, "placement_officer")
+    join(a, 4)
+    path = a+"/student-import"
+    csv = "name,email,cohort_id\nA,u4@example.org,\nB,bad,\nC,u5@example.org,\nD,U5@example.org,\nE,u6@example.org,99"
+    call(4, "POST", path, 403, csv_text=csv)
+    call(3, "POST", path, 422, csv_text="role,email\nadmin,u5@example.org")
+    preview = call(3, "POST", path, csv_text=csv)
+    assert [r["status"] for r in preview["rows"]] == ["Enrolled","Invalid email","Ready","Duplicate","Unknown cohort"]
+    assert not call(5, "GET", "/organizations")["invitations"]
+    confirm = preview["confirmation"]
+    call(1, "POST", path, 409, csv_text=csv, confirmation=confirm)
+    call(3, "POST", path, 409, csv_text=csv+"0", confirmation=confirm)
+    assert call(3, "POST", path, csv_text=csv, confirmation=confirm)["invited"] == 1
+    call(3, "POST", path, 409, csv_text=csv, confirmation=confirm)
+    assert call(5, "GET", "/organizations")["invitations"][0]["role"] == "candidate"
+    assert not call(5, "GET", "/organizations")["memberships"]
+
+
+def test_dashboard_and_scoped_report(tenant):
+    from app.models.resume_analysis import ResumeAnalysis
+    from app.models.jobs import Job
+    from app.models.learning_roadmap_db import LearningRoadmap, LearningRoadmapItem
+    call, join, a, b, engine = tenant
+    d = call(1, "POST", a+"/departments", 201, name="Engineering")["id"]
+    cohort = call(1, "POST", a+"/cohorts", 201, name="A", department_id=d,
+                  batch="2027", semester="6", branch="CS")["id"]
+    officer = join(a, 3, "placement_officer")
+    student = join(a, 4, cohort_id=cohort)
+    join(b, 4, actor=2)
+    mentor = join(a, 5, "mentor")
+    join(a, 6)
+    with Session(engine) as db, db.begin():
+        db.get(User, 4).name = "=formula"
+        resume = Resume(user_id=4, original_filename="private.pdf", stored_filename=uuid4().hex,
+                        content_type="application/pdf")
+        db.add(resume)
+        db.flush()
+        db.add(ResumeAnalysis(resume_id=resume.id, structured_resume={}, categorized_skills={}))
+        job = Job(title="Test", description="SQL", source="manual")
+        db.add(job)
+        db.flush()
+        plan = LearningRoadmap(resume_id=resume.id, job_id=job.id)
+        db.add(plan)
+        db.flush()
+        for skill, state in (("SQL", "in_progress"), ("Python", "completed")):
+            db.add(LearningRoadmapItem(roadmap_id=plan.id, skill=skill, progress_status=state,
+                                       skill_gap_status="missing", priority="high", reason="Test"))
+    path = a+f"/students/{student}"
+    call(4, "GET", a+"/students", 403)
+    call(2, "GET", b+f"/students/{student}", 404)
+    call(5, "GET", path, 404)
+    assert call(3, "GET", path)["analyzed"] is None
+    call(4, "PATCH", a+"/progress-sharing", share_progress=True, support_requested=True)
+    assert call(2, "GET", b+"/students")["counts"]["analyzed"] == 0
+    call(3, "PUT", path+"/mentor", 403, mentor_id=officer)
+    call(3, "PUT", path+"/mentor", mentor_id=mentor)
+    assert call(5, "GET", path)["analyzed"]
+    assert call(5, "GET", a+"/students")["total"] == 1
+    result = call(3, "GET", a+"/students?batch=2027&support=true&semester=6&branch=CS")
+    assert result["total"] == result["counts"]["analyzed"] == 1
+    assert result["rows"][0]["progress"] == 50
+    assert result["gaps"] == [["SQL", 1]]
+    assert len(call(3, "GET", a+"/students?size=1&page=2")["rows"]) == 1
+    report = call(5, "GET", a+"/students.csv")
+    assert "'=formula" in report and "Person 6" not in report and "private.pdf" not in report
+    call(4, "PATCH", a+"/progress-sharing", share_progress=False)
+    assert call(5, "GET", path)["analyzed"] is None
+    call(3, "PUT", path+"/mentor", mentor_id=None)
+    call(5, "GET", path, 404)

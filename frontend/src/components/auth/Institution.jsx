@@ -89,8 +89,12 @@ export default function Institution({ space, run, view }) {
       <Form label="Add department" submit={data => save('/departments', data)}>{field('Department name')}</Form>
       {departments.length > 0 && <Form label="Add cohort" submit={data => save('/cohorts', data)}>
         <Pick label="Department" name="department_id" items={departments}/>{field('Cohort name')}
+        {['batch','branch','semester'].map(key => <label key={key} className="capitalize">{key}
+          <input name={key} maxLength={80} list={'academic-'+key}/>
+          <datalist id={'academic-'+key}>{[...new Set(cohorts.map(c => c[key]).filter(Boolean))].map(v => <option key={v} value={v}/>)}</datalist>
+        </label>)}
       </Form>}
-      {cohorts.map(c => <p key={c.id}>{c.name} · #{c.id}</p>)}
+      {cohorts.map(c => <p key={c.id}>{[c.name,c.batch,c.branch,c.semester && 'Semester '+c.semester].filter(Boolean).join(' · ')} · #{c.id}</p>)}
     </Panel>}
     {staff && <>
       {show('invite') && <Panel title="Invitations" open>

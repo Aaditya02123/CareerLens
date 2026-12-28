@@ -40,7 +40,13 @@ class Governance(Input):
         return self
 
 
+Academic = Annotated[str, Field(max_length=80, pattern=r"^[^\x00-\x1f]*$")]
+
+
 class Cohort(Named):
+    batch: Academic = ""
+    semester: Academic = ""
+    branch: Academic = ""
     department_id: ID
 
 

@@ -1,6 +1,10 @@
 # Implementation and verification ledger
 
-Phase 10 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 125 operations with 95 client paths. Earlier results below are historical.
+Phase 11 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 131 operations with 101 client paths. Earlier results below are historical.
+
+## Phase 11 verification
+
+Local Docker staging was backed up and upgraded to 0014_placement. The personal HTTPS smoke test passed. Backend review passed 758 tests with three external integrations skipped. PostgreSQL coverage includes isolation, mentor assignment, consent withdrawal, duplicate and stale import rejection, learning progress, filtering and spreadsheet-safe report fields. All 116 frontend tests passed serially. After isolating test session channels, 11 focused tests passed concurrently. Lint and production build passed with a bundle-size warning. Chrome verified filtering, private student activity, downloaded CSV contents and duplicate and enrolled preview rows on staging. The preview fit a 360-pixel viewport. Bulk confirmation was tested in disposable PostgreSQL schemas only.
 
 ## Phase 10 verification
 
