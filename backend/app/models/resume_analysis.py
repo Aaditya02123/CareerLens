@@ -33,6 +33,9 @@ class ResumeAnalysis(Base):
         index=True,
     )
 
+    review: Mapped[dict | None] = mapped_column(JSONB)
+    preferred: Mapped[bool] = mapped_column(default=False, server_default="false")
+
     structured_resume: Mapped[dict] = mapped_column(
         JSONB,
         nullable=False,

@@ -1,4 +1,4 @@
-from sqlalchemy import select, update
+from sqlalchemy import select, update, delete
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -78,6 +78,12 @@ class ApplicationRepository:
         )
 
         return list(self.session.scalars(statement).all())
+
+    def remove(self, uid, key):
+        deleted = self.session.execute(delete(Application).where(
+            Application.id == key, Application.user_id == uid)).rowcount
+        self.session.commit()
+        return deleted
 
     def update_status(
         self,

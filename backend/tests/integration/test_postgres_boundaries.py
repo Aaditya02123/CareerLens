@@ -48,6 +48,8 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
             # Simulate an actual pre-tenant schema even if the initial migration used live metadata.
             conn.exec_driver_sql("DROP TABLE IF EXISTS org_campaign_progress, org_campaign_targets, org_campaigns, org_mentoring, org_reviews, org_audit, org_invitations, org_drives, "
                                  "org_memberships, org_cohorts, org_departments, organizations")
+            command.upgrade(config, "0015_company_drives")
+            conn.exec_driver_sql("ALTER TABLE resume_analysis DROP COLUMN IF EXISTS review, DROP COLUMN IF EXISTS preferred")
             command.upgrade(config, "head")
             assert inspect(conn).has_table("org_mentoring")
             assert inspect(conn).has_table("usage_events")
@@ -105,6 +107,7 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                         versions = client.get("/me/documents").json()
                         assert [(v["version"], v["current"]) for v in versions] == [(2, True), (1, False)]
                         assert len(client.get(f"/users/{uid}/resumes").json()) == 1
+                        assert [r["version"] for r in client.get(f"/users/{uid}/resumes?versions=true").json()] == [2,1]
                         assert client.delete("/me/documents/" + str(second.json()["id"])).status_code == 204
                         assert client.get("/me/documents").json()[0]["current"]
                         assert len(list(tmp_path.iterdir())) == 1
@@ -154,17 +157,57 @@ def test_postgres_upgrade_and_isolation(monkeypatch, tmp_path):
                     if first:
                         assert client.get(path).status_code == 200
                         assert conn.scalar(text("SELECT count(*) FROM resume_analysis")) == 1
+                    review = dict(resume_id=rid, skills=["SQL"], notes={"SQL":"Built reports"}, revision=0)
+                    updated = client.patch("/profile/evidence", json=review)
+                    assert updated.status_code == (200 if first else 404), updated.text
+                    if first:
+                        assert client.patch("/profile/evidence", json=review).status_code == 409
+                        assert client.get(path).status_code == 200
+                        assert client.get("/profile").json()["skills"] == ["SQL"]
+                        assert client.get("/profile/evidence").json()["notes"] == review["notes"]
+                    else:
+                        assert client.get("/profile/evidence").json()["resume_id"] is None
                     export = client.get("/me/export")
                     assert export.status_code == 200, export.text
                     assert bool(export.json()["resume_analysis"]) == first
                     assert "password_hash" not in export.text and "refresh_tokens" not in export.text
                     job = {"title": "Developer", "source": "manual", "description": "Python"}
-                    assert client.post("/jobs", json=job).status_code == (201 if first else 403)
+                    job["required_skills"] = ["Python", "SQL"]
+                    published = client.post("/jobs", json=job)
+                    assert published.status_code == (201 if first else 403)
+                    if first:
+                        jid = published.json()["id"]
+                        updated = client.patch("/profile/evidence", json={"resume_id":rid, "target":jid})
+                        assert updated.json()["gaps"] == ["Python"]
+                        plan = client.get(f"/roadmaps/resumes/{rid}/jobs/{jid}")
+                        assert plan.status_code == 200, plan.text
+                        step = plan.json()["roadmap"][0]
+                        assert step["skill"] == "Python"
+                        assert client.patch(f"/roadmaps/items/{step['id']}/progress",
+                            json={"progress_status":"completed"}).status_code == 200
+                        profile = client.get("/profile/evidence").json()
+                        assert "Python" in profile["completed"] and "Python" in profile["gaps"]
+                        assert any("project" in s for s in profile["recommendations"])
+                        edited = client.patch("/profile/evidence",json=dict(resume_id=rid, skills=["Python"],revision=1))
+                        assert edited.json()["gaps"] == ["SQL"]
+                        steps = client.get(f"/roadmaps/resumes/{rid}/jobs/{jid}").json()["roadmap"]
+                        assert {s["skill"] for s in steps} == {"SQL","Python"}
+                        conn.execute(text("UPDATE jobs SET search_query_tag='feed', posted_at=now()-interval '15 days' WHERE id=:jid"), {"jid":jid})
+                        assert jid not in [j["id"] for j in client.get("/jobs").json()]
+                        assert client.get(f"/jobs/{jid}").status_code == 200
+                        record=client.post("/applications",json=dict(user_id=uid, job_id=jid, status="saved"))
+                        aid=record.json()["id"]
+                        assert client.patch(f"/applications/{aid}/status",json={"status":"applied"}).status_code == 200
+                        assert client.patch(f"/applications/{aid}/status",json={"status":"withdrawn"}).status_code == 200
+                        assert client.patch(f"/applications/{aid}/status",json={"status":"offer"}).status_code == 400
+                    else:
+                        assert client.delete(f"/applications/{aid}").status_code == 403
                     for resource in ["applications", "learning-preferences", "resumes"]:
                         result = client.get(f"/users/{uid}/{resource}")
                         assert result.status_code == (200 if first else 403)
                 other_token = response.json()["access_token"]
                 client.headers["Authorization"] = "Bearer " + owner_token
+                assert client.delete(f"/applications/{aid}").status_code == 200
                 assert client.request("DELETE", "/auth/account", json={"current_password": owner_password}).status_code == 204
                 assert client.get("/auth/me").status_code == 401
                 assert not (tmp_path / filename).exists() and not blobs

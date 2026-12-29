@@ -19,7 +19,7 @@ from app.models.interview_blueprint import ResumeInterviewQuickStartRequest
 from app.models.user import User
 from app.repositories import auth_repository as auth, tasks
 from app.services import email_service, privacy_service, usage
-from app.services.job_ingestion.discovery import Search, discover
+from app.services.job_ingestion.discovery import Search, discover, refresh_feed
 from app.services.job_ingestion.plan import plan
 from app.services.task_queue import Submission, authorize, open_data, seal
 
@@ -122,7 +122,7 @@ def execute(task_id, attempt, bind=engine):
 
 def run(once=False):
     monitoring.configure()
-    next_cleanup = next_pulse = 0
+    next_cleanup = next_pulse = next_feed = 0
     while True:
         try:
             with SessionLocal.begin() as db:
@@ -136,6 +136,10 @@ def run(once=False):
             if not job:
                 if once:
                     return
+                if os.getenv("ADZUNA_FEED_ROLES") and time.monotonic() >= next_feed:
+                    next_feed = time.monotonic() + 1800
+                    with SessionLocal() as db:
+                        refresh_feed(db)
                 time.sleep(1)
                 continue
             task_id, attempt, seconds = job

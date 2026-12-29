@@ -1,6 +1,7 @@
 import { ArrowUpRight, LoaderCircle, Map as MapIcon, Mic, Sparkles } from 'lucide-react'
 import JobDescription from './JobDescription'
 import JobPhases from './JobPhases'
+import { careerEvidence } from '../../services/api/resumes'
 import { jobRequest } from '../../services/api/jobs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -163,6 +164,7 @@ export default function JobIntelligenceModel({
   aiLoading,
   aiError,
   onRetryAi,
+  activeResume,
   onPracticeRole,
   onRoadmap,
   onClose,
@@ -171,6 +173,7 @@ export default function JobIntelligenceModel({
   const closeHandlerRef = useRef(onClose)
   const skillGapRequestIdRef = useRef(0)
 
+  const [targetStatus,setTargetStatus]=useState('')
   const [skillGap, setSkillGap] = useState(null)
   const [skillGapLoading, setSkillGapLoading] = useState(false)
   const [skillGapError, setSkillGapError] = useState('')
@@ -336,6 +339,14 @@ export default function JobIntelligenceModel({
               </p>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
+                {activeResume && <button type="button" className="account-action" disabled={targetStatus==='Saving...'} onClick={async()=>{
+                  setTargetStatus('Saving...')
+                  try {
+                    await careerEvidence({resume_id:activeResume.id,target:job.id})
+                    setTargetStatus('Target saved for roadmap and interviews.')
+                  } catch(err) {setTargetStatus(err.message)}
+                }}>Set as career target</button>}
+                {targetStatus && <span role="status">{targetStatus}</span>}
                 {job.source && (
                   <span className="rounded-full border border-[var(--cl-border)] px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-[var(--cl-muted)]">
                     {job.source}

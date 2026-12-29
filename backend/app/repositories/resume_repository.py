@@ -56,8 +56,10 @@ class ResumeRepository:
         statement = select(Resume).where(Resume.id == resume_id)
         return self.session.scalar(statement)
 
-    def get_by_user_id(self, user_id: int) -> list[Resume]:
+    def get_by_user_id(self, user_id: int, versions=False) -> list[Resume]:
         """Return all resumes belonging to a user."""
+        if versions:
+            return list(self.session.scalars(select(Resume).where(Resume.user_id == user_id).order_by(Resume.id.desc())))
         latest = select(func.max(Resume.id)).where(
             Resume.user_id == user_id).group_by(Resume.series)
         statement = (

@@ -17,10 +17,18 @@ async function readJsonResponse(response) {
       body?.detail ||
       'CareerLens could not complete this resume request.'
 
-    throw new Error(message)
+    throw Object.assign(new Error(typeof message==='string'?message:'Check your skills and supporting notes.'),{status:response.status})
   }
 
   return body
+}
+
+export async function careerEvidence(change) {
+  return readJsonResponse(await apiFetch(API_BASE_URL + '/profile/evidence', {
+    method: change ? 'PATCH' : 'GET',
+    headers: { ...getAuthHeaders(), 'Content-Type':'application/json' },
+    body: change ? JSON.stringify(change) : undefined,
+  }))
 }
 
 export async function fetchUserResumes(
@@ -33,7 +41,7 @@ export async function fetchUserResumes(
   const authHeaders = getAuthHeaders()
   const response = authHeaders
     ? await apiFetch(
-        `${API_BASE_URL}/users/${activeUserId}/resumes`,
+        `${API_BASE_URL}/users/${activeUserId}/resumes?versions=true`,
         {
           headers: authHeaders,
         },
@@ -42,7 +50,11 @@ export async function fetchUserResumes(
         `${API_BASE_URL}/users/${activeUserId}/resumes`,
       )
 
-  return readJsonResponse(response)
+  const list = await readJsonResponse(response)
+  if (!authHeaders || !Array.isArray(list) || !list.length) return list
+  const profile = await careerEvidence()
+  return list.map(r=>r.id===profile.resume_id ? {...r,profile} : r)
+    .sort((a,b)=>Number(Boolean(b.profile))-Number(Boolean(a.profile)) || b.id-a.id)
 }
 
 export async function fetchResumeAnalysis(storedFilename) {

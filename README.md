@@ -57,6 +57,12 @@ For multi-user deployments follow the [worker setup and recovery guide](docs/bac
 
 ## Private documents
 
+## Connected career profile
+
+Apply migration 0016_career_evidence before deploying the API and worker. In Resume, select a document or upload a new version. Save reviewed skills and personal notes. In Jobs, open a comparison and choose **Set as career target**. Open Roadmap and Interviews to continue with that target. Return to Resume for completed activities, recent competency scores and next steps. In Jobs, **My applications** manages personal records. Status changes never contact the employer.
+
+Assigned campus drives appear above job search. The default external source is Adzuna. Configure ADZUNA_APP_ID and ADZUNA_APP_KEY on the server. For recurring worker ingestion set ADZUNA_FEED_ROLES to up to five public role names separated by commas and ADZUNA_FEED_LOCATION to a location in India. Leave roles blank to disable. See [data flow and provider configuration](docs/architecture.md).
+
 Use **Account & privacy > Files & privacy** for version history, replacement, downloads, erasure, exports and consent. External AI and voice processing start disabled. See [private storage and retention](docs/private-storage.md) for Cloudinary setup, migration of existing files and verification. Configure Cloudinary on the API before redeploying. Local development can keep files on disk.
 
 ## Security and compatibility

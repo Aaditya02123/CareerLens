@@ -6,10 +6,12 @@ import {
 } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import {
+  careerEvidence,
   fetchResumeAnalysis,
   fetchUserResumes,
   uploadResume,
 } from '../../services/api/resumes'
+import { replaceDocument } from '../../services/api/personal'
 import ResumeEmptyState from './ResumeEmptyState'
 import ResumeSection from './ResumeSection'
 import ResumeSummary from './ResumeSummary'
@@ -223,14 +225,18 @@ function ResumeWorkspace({ onNavigateToRoles }) {
   const [uploadMessage, setUploadMessage] = useState('')
 
   const [confirmedSkillSet, setConfirmedSkillSet] = useState({})
+  const [profile,setProfile] = useState(null)
+  const [notes,setNotes] = useState({})
+  const [saving,setSaving] = useState(false)
+  const [reviewMessage,setReviewMessage] = useState('')
   const [customSkills, setCustomSkills] = useState([])
   const [newSkillDraft, setNewSkillDraft] = useState('')
-  const [fallbackPasteText, setFallbackPasteText] = useState('')
+  const [newVersion,setNewVersion] = useState(false)
   const [showReplaceUpload, setShowReplaceUpload] = useState(false)
 
   const currentResume = useMemo(() => {
-    return sortResumesNewestFirst(resumes)[0] || null
-  }, [resumes])
+    return resumes.find(r=>r.id===profile?.resume_id) || resumes[0] || null
+  }, [resumes,profile])
 
   const structuredResume =
     analysis?.structured_resume || null
@@ -342,10 +348,14 @@ function ResumeWorkspace({ onNavigateToRoles }) {
   const activeUserId = user?.id
 
   const loadResumeWorkspace =
-    useCallback(async () => {
+    useCallback(async (chosen) => {
       setIsLoading(true)
       setLoadError('')
       setAnalysisError('')
+      setNewVersion(false)
+      setProfile(null)
+      setCustomSkills([])
+      setNotes({})
 
       try {
         const userResumes =
@@ -362,8 +372,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
 
         setResumes(orderedResumes)
 
-        const latestResume =
-          orderedResumes[0]
+        const latestResume = orderedResumes.find(r=>chosen ? r.id===chosen : r.profile) || orderedResumes[0]
 
         if (!latestResume) {
           setAnalysis(null)
@@ -371,19 +380,33 @@ function ResumeWorkspace({ onNavigateToRoles }) {
         }
 
         try {
-          const resumeAnalysis =
-            await fetchResumeAnalysis(
-              latestResume.stored_filename,
-            )
-
-          setAnalysis(resumeAnalysis)
+          let current=latestResume.profile
+          if (!current) {
+            try {
+              current=await careerEvidence({resume_id:latestResume.id})
+            } catch (err) {
+              if (err.status!==404) throw err
+              await fetchResumeAnalysis(latestResume.stored_filename)
+              current=await careerEvidence({resume_id:latestResume.id})
+            }
+          }
+          setProfile(current)
+          setAnalysis(current.analysis)
+          setConfirmedSkillSet(Object.fromEntries(current.skills.map(s=>[s,true])))
+          setNotes(current.notes)
+          setCustomSkills([])
+          setReviewMessage('')
+          setNewSkillDraft('')
         } catch (error) {
           setAnalysis(null)
+          setResumes([latestResume,...orderedResumes.filter(r=>r.id!==latestResume.id)])
           setAnalysisError(
             error.message ||
               'CareerLens could not load the resume analysis yet.',
           )
+          return false
         }
+        return true
       } catch (error) {
         setResumes([])
         setAnalysis(null)
@@ -436,7 +459,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
     )
 
     try {
-      await uploadResume(
+      const uploaded = currentResume && newVersion ? await replaceDocument(currentResume.id, selectedFile) : await uploadResume(
         selectedFile,
         activeUserId,
       )
@@ -446,7 +469,10 @@ function ResumeWorkspace({ onNavigateToRoles }) {
         'Resume uploaded. Refreshing intelligence...',
       )
 
-      await loadResumeWorkspace()
+      if (!await loadResumeWorkspace(uploaded.id)) {
+        setUploadMessage('Uploaded. Analysis needs attention.')
+        return
+      }
 
       setUploadMessage(
         'Resume intelligence is ready.',
@@ -511,7 +537,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
 
         <button
           type="button"
-          onClick={loadResumeWorkspace}
+          onClick={()=>loadResumeWorkspace()}
           className="mt-6 rounded-[var(--radius-md)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface-muted)] px-4 py-2.5 text-sm font-medium text-[var(--cl-text)] transition hover:border-[var(--cl-accent)]"
         >
           Try again
@@ -535,6 +561,27 @@ function ResumeWorkspace({ onNavigateToRoles }) {
 
   return (
     <div className="space-y-6">
+      <section className="account-panel space-y-4">
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <h2 className="font-display text-2xl">Career evidence</h2>
+          <a href="/account?tab=privacy" className="account-link">Manage documents</a>
+        </div>
+        <label>Active document<select value={currentResume.id} onChange={e=>loadResumeWorkspace(Number(e.target.value))}>
+          {resumes.map(r=><option key={r.id} value={r.id}>{r.original_filename} / v{r.version || 1} / #{r.id}</option>)}
+        </select></label>
+        {profile && <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><strong>{profile.title || 'Choose a target in Jobs'}</strong>
+              <p>{profile.title && (profile.gaps.length ? 'Required gaps: '+profile.gaps.join(', ') : 'No unmatched requirements recorded.')}</p></div>
+            <div><strong>Learning completed</strong><p>{profile.completed.join(', ') || 'No completed activities yet.'}</p></div>
+          </div>
+          <div className="flex flex-wrap gap-2">{Object.entries(profile.interviews).map(([skill,score])=>
+            <span key={skill} className="rounded-xl bg-[var(--cl-accent-soft)] p-2">{skill} / latest answer {score}/100</span>)}
+            {profile.assessments.map((a,i)=><span key={i} className="rounded-xl bg-[var(--cl-surface-soft)] p-2">{a.company} practice {a.score}%</span>)}
+          </div>
+          {profile.recommendations.length>0 && <ul className="list-disc space-y-1 ps-5">{profile.recommendations.map((s,i)=><li key={i}>{s}</li>)}</ul>}
+        </>}
+      </section>
       {/* Compact active resume summary & primary action */}
       <section className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
         <div className="rounded-[var(--radius-lg)] border border-[var(--cl-border-strong)] bg-[var(--cl-surface)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
@@ -581,19 +628,8 @@ function ResumeWorkspace({ onNavigateToRoles }) {
               </p>
               <p className="mt-1 text-xs text-[var(--cl-text-soft)]">
                 {analysisError ||
-                  'Some sections could not be parsed cleanly from this PDF/DOCX. Paste key highlights below or add missing skills manually.'}
+                  'Some sections could not be parsed cleanly from this PDF/DOCX. Add missing skills and supporting notes below.'}
               </p>
-              <label htmlFor="resume-paste-fallback" className="mt-3 block text-xs font-medium text-[var(--cl-text)]">
-                Paste résumé text fallback
-              </label>
-              <textarea
-                id="resume-paste-fallback"
-                rows={3}
-                value={fallbackPasteText}
-                onChange={(event) => setFallbackPasteText(event.target.value)}
-                placeholder="Paste experience bullets or skills if your file was image-based..."
-                className="mt-1.5 w-full rounded-[var(--radius-sm)] border border-[var(--cl-input-border)] bg-[var(--cl-input-bg)] p-2.5 text-sm text-[var(--cl-text)] placeholder-[var(--cl-faint)]"
-              />
             </div>
           ) : null}
         </div>
@@ -606,6 +642,11 @@ function ResumeWorkspace({ onNavigateToRoles }) {
       </section>
 
       {showReplaceUpload ? (
+        <div className="space-y-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={isUploading} checked={newVersion} onChange={e=>setNewVersion(e.target.checked)}/>
+            Add a version of the active document and keep its history
+          </label>
         <ResumeUpload
           inputId="resume-file-replace"
           selectedFile={selectedFile}
@@ -614,9 +655,10 @@ function ResumeWorkspace({ onNavigateToRoles }) {
           uploadMessage={uploadMessage}
           onFileChange={handleFileChange}
           onUpload={handleUpload}
-          title="Replace résumé"
+          title={newVersion?"Upload next version":"Upload separate document"}
           description="Accepted formats: PDF or DOCX · Max size: 10 MB."
         />
+        </div>
       ) : null}
 
       {/* Passage -> Extracted fact -> Confirm or edit */}
@@ -627,7 +669,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
               Verify or edit extracted facts
             </h2>
             <p className="mt-0.5 text-sm text-[var(--cl-muted)]">
-              Confirm detected skills or add missing ones before matching roles.
+              Review included skills and save your changes before matching roles.
             </p>
           </div>
           <span className="text-xs font-medium text-[var(--cl-muted)]">
@@ -670,7 +712,7 @@ function ResumeWorkspace({ onNavigateToRoles }) {
 
           <div className="rounded-[var(--radius-md)] border border-[var(--cl-border)] bg-[var(--cl-surface-soft)] p-4">
             <p className="text-xs font-semibold text-[var(--cl-muted)]">
-              Extracted skills (click to confirm)
+              Included in matching (click to exclude or restore)
             </p>
 
             <div className="mt-3 flex flex-wrap gap-2">
@@ -715,6 +757,29 @@ function ResumeWorkspace({ onNavigateToRoles }) {
                 Add
               </button>
             </form>
+            {profile && <fieldset disabled={saving} className="mt-4 space-y-4">
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold">Supporting notes and original extraction</summary>
+                <p className="my-3 text-sm">Originally detected: {profile.original.join(', ') || 'None'}. Personal notes stay separate from uploaded text.</p>
+                {extractedSkillsList.filter(s=>confirmedSkillSet[s]).map(s=><label key={s} className="block text-sm mt-2">{s}{!profile.original.includes(s) && ' (self-reported)'}
+                  <input maxLength={500} className="block w-full p-2 rounded-xl border border-[var(--cl-border)] bg-[var(--cl-bg)]" placeholder="Project, responsibility or measurable result" value={notes[s] || ''} onChange={e=>setNotes({...notes,[s]:e.target.value})}/>
+                </label>)}
+              </details>
+              <button className="account-action" onClick={async()=>{
+                const skills=extractedSkillsList.filter(s=>confirmedSkillSet[s])
+                setSaving(true)
+                try {
+                  const updated=await careerEvidence({resume_id:currentResume.id,revision:profile.revision,skills,
+                    notes:Object.fromEntries(skills.filter(s=>notes[s]?.trim()).map(s=>[s,notes[s].trim()]))})
+                  setProfile(updated)
+                  setAnalysis(updated.analysis)
+                  setCustomSkills([])
+                  setReviewMessage('Saved for matching, learning and practice.')
+                } catch(err) {setReviewMessage(err.message)}
+                finally {setSaving(false)}
+              }}>{saving?'Saving...':'Save reviewed skills'}</button>
+              <p role="status">{reviewMessage}</p>
+            </fieldset>}
           </div>
         </div>
       </section>

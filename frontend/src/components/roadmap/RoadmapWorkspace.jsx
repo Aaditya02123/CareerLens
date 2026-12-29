@@ -893,7 +893,12 @@ export default function RoadmapWorkspace({ onPracticeRetry, initialJobId } = {})
         Array.isArray(resumes) ? resumes : [],
       )
 
-      setResume(orderedResumes[0] || null)
+      const active=orderedResumes.find(r=>r.profile) || orderedResumes[0]
+      setResume(active || null)
+      if (!selectedJobIdRef.current && active?.profile?.target) {
+        selectedJobIdRef.current=String(active.profile.target)
+        setSelectedJobId(selectedJobIdRef.current)
+      }
     } catch (error) {
       setResume(null)
       setResumeError(
@@ -938,8 +943,7 @@ export default function RoadmapWorkspace({ onPracticeRetry, initialJobId } = {})
   }, [invalidateRoadmap])
 
   useEffect(() => {
-    void loadResume()
-    void loadJobs()
+    void loadResume().then(loadJobs)
   }, [loadJobs, loadResume])
 
   useEffect(() => {

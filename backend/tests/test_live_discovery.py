@@ -16,6 +16,40 @@ def test_extracts_skills_responsibilities_and_rejects_bad_urls():
     assert listing(*args, "javascript:alert(0)", text) is None
 
 
+def test_feed_uses_only_configured_terms_and_official_adapter(monkeypatch):
+    calls = []
+    monkeypatch.setenv("ADZUNA_FEED_ROLES", " Analyst, Analyst,Engineer")
+    monkeypatch.setattr(d, "claim_feed", lambda db: True)
+    monkeypatch.setattr(d, "collect", lambda db, sources, roles, *args: calls.append((sources,roles)))
+    d.refresh_feed(None)
+    assert calls == [(["adzuna"],["Analyst","Engineer"])]
+    monkeypatch.setattr(d, "claim_feed", lambda db: False)
+    d.refresh_feed(None)
+    assert len(calls) == 1
+
+
+def test_url_tracking_does_not_duplicate_a_listing():
+    def key(query):
+        return listing("indeed", None, "Engineer", "Co", "India", "https://example.org/job?"+query,"SQL").source_job_id
+    assert key("id=1&utm_source=x") == key("id=1") != key("id=2")
+
+
+def test_stale_results_report_provider_outage(monkeypatch):
+    from datetime import timedelta
+    row = Obj(job_ids=[17], fetched_at=datetime.now(timezone.utc)-timedelta(days=2))
+    monkeypatch.setattr(d, "cached", lambda *_: row)
+    monkeypatch.setattr(d, "batch", lambda db, ids, mode: ids)
+    def offline(*_):
+        raise TimeoutError("unavailable")
+    monkeypatch.setattr(d, "fetch", offline)
+    warnings = set()
+    db = Obj(commit=lambda: None)
+    assert d.collect(db, ["indeed"], ["SQL"], d.Search(), warnings) == {17}
+    assert any("unavailable" in warning for warning in warnings)
+    row.fetched_at -= timedelta(days=15)
+    assert not d.collect(db, ["indeed"], ["SQL"], d.Search(), warnings)
+
+
 def test_impact_counts_only_crossings():
     match = lambda score: Obj(hybrid_score=score, missing_required_skills=["SQL"], matched_required_skills=["Python"])
     assert d.impact([match(.45), match(.1), match(.8)]) == dict(skills=["SQL"], additional_ready=1)

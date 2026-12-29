@@ -174,6 +174,11 @@ def test_private_company_drive(tenant, monkeypatch):
     status = call(3,"GET",endpoint)["students"][0]
     assert status["completed"] == 1 and status["coverage"] == 50
     assert [r["score"] for r in status["attempts"]] == [0,100] and not status["outcome"]
+    profile = call(4,"GET","/profile/evidence")
+    assert profile["opportunities"][0]["id"] == key
+    assert profile["assessments"] == [{"company":"Example","score":100}]
+    assert "SQL" in profile["completed"] and "SQL" not in profile["skills"]
+    assert call(5,"GET","/profile/evidence")["opportunities"] == []
     outcome = dict(action="outcome", member_id=mid, outcome="selected", source="HR notice")
     call(4,"POST",endpoint,403,**outcome)
     call(3,"POST",endpoint,**outcome)

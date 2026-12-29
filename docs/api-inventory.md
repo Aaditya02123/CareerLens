@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 136 operations. 106 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 139 operations. 109 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -72,6 +72,9 @@ Health, registration, login and email link requests and confirmations are public
 | `GET /me/documents/{resume_id}` | Download private original |
 | `POST /me/documents/{resume_id}/versions` | Replace current version |
 | `DELETE /me/documents/{resume_id}` | Erase one version and related activity |
+| `GET /profile/evidence` | Current version, drive opportunities, gaps and activity |
+| `PATCH /profile/evidence` | Choose document, review skills or set target |
+| `DELETE /applications/{application_id}` | Remove owned tracking record |
 | `GET /profile` | Current account and latest analyzed resume, API only |
 | `POST /resume` | Upload file |
 | `GET /users/{user_id}/resumes` | Select resume |

@@ -78,6 +78,8 @@ export default function JobCard({
           )}
         </div>
 
+        <p className="text-xs text-[var(--cl-muted)]">{job.source}{job.retrieved_at && ' · Retrieved '+job.retrieved_at.slice(0,10)}
+          {job.search_query_tag && ' · Listed for up to 14 days'}</p>
         {recommendation?.readiness && <>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--cl-muted)]">
             <span className="rounded-full bg-[var(--cl-accent-soft)] px-3 py-1 font-semibold uppercase">{job.source}</span>

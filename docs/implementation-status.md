@@ -1,6 +1,10 @@
 # Implementation and verification ledger
 
-Phase 12 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 136 operations with 106 client paths. Earlier results below are historical.
+Phase 13 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 139 operations with 109 client paths. Earlier results below are historical.
+
+## Phase 13 verification
+
+Migration 0016_career_evidence was tested on disposable PostgreSQL and backed-up local Docker staging. Backend suite passed 771 tests with three opt-in checks skipped (provider, Ollama and Cloudinary). All 120 frontend tests, lint and build passed. The main bundle size warning remains. Staging HTTPS verified profile synchronization and stale review rejection. Headless Chrome uploaded a temporary DOCX, removed a skill, saved and reloaded the review, and opened an empty tracker at 375px. The temporary account was erased. PostgreSQL tests covered roadmap changes, retained progress, campus results, listing expiry, ownership and tracking. Provider timeout tests exercised the cache age limit. External board availability, recurring production ingestion and live AI scoring remain unverified.
 
 ## Phase 12 verification
 
@@ -38,7 +42,7 @@ Local Docker staging was backed up and upgraded to 0014_placement. The personal 
 
 ## Phase 6 verification
 
-[Background processing](background-tasks.md) is opt-in. Apply revision 0011 and provision a shared private key and supervised workers before enabling the frontend build flag. Existing direct callers remain supported. Scheduled discovery is a single delayed search. Batch grading covers the signed-in student's answers. Staff administration is outside the current authorization model.
+[Background processing](background-tasks.md) is opt-in. Apply revision 0011 and provision a shared private key and supervised workers before enabling the frontend build flag. Existing direct callers remain supported. Candidate scheduling is a single delayed search. Phase 13 adds a recurring operator-configured feed. Batch grading covers the signed-in student's answers. Staff administration is outside the current authorization model.
 
 709 backend tests passed with PostgreSQL, including a separate worker interpreter processing a real DOCX and a migration from the pre-queue schema. Eight concurrent consumers initially claimed 205 jobs for 200 owners. After adding an owner recheck and a partial unique index, they claimed exactly one job per owner from 400 entries. This measures claim safety only. Tests cover retrying email using an isolated transport, private task access, cancellation, revoked sessions and stale attempts. Live remote LLM, Ollama and Cloudinary tests were skipped. SMTP, live third-party job boards, GitHub, production AI throughput, watchdog termination and a browser walkthrough remain unverified. All 106 frontend tests passed. Lint and a queue-enabled build passed with the existing bundle-size warning.
 
@@ -60,12 +64,12 @@ In a separate live local check with synthetic Python, FastAPI and PostgreSQL evi
 
 | Area | Evidence and behavior | Boundary or gap |
 | --- | --- | --- |
-| Account | PostgreSQL checks cover registration, login and profile isolation. Profile uses the account name and latest analyzed resume skills. | Target role is empty without a stored preference. Session revocation, password recovery and account controls are connected. [Mail delivery](authentication.md) requires production SMTP. No career profile editor. |
+| Account | PostgreSQL checks cover registration, login and profile isolation. Profile uses the account name and selected analyzed resume skills. | Target role is empty without a stored preference. Session revocation, password recovery and account controls are connected. [Mail delivery](authentication.md) requires production SMTP. Resume includes the evidence editor. |
 | Overview and navigation | History, theme, audience, filters, expansion and navigation are browser actions. Health uses the API. | Editorial content and example values are static. Audience selection does not save a career profile. |
-| Resume | Upload, list and analysis are connected to stored user files. Tests cover service and request behavior. | Pasted text, skill confirmation and additions in ResumeWorkspace stay local. There is no edit endpoint, so downstream matching can differ from what the candidate verified. |
+| Resume | Upload, list and analysis are connected to stored user files. Tests cover service and request behavior. | Skill selection, additions and supporting notes are saved per version. Original files remain unchanged. Editing entire employment or education sections requires uploading a revised file. |
 | Discovery | JobsWorkspace calls role suggestion, discovery, listing, detail and recommendation APIs. Persisted and cached jobs can appear without a new network fetch. | Availability depends on boards, model and keys. Listings can be stale. Manual publication is limited to configured account IDs. |
 | Comparison | Resume evidence and job requirements feed ranking, gaps, proof and fit explanations. | Some explanations are rule-generated when inference fails. Proof generation can return no summaries. Relevance and model accuracy require review. |
-| Applications | Tracking writes a user/job record and status changes. List ownership verified in PostgreSQL. | Opening the employer link leaves the app. The tracker cannot prove an external application was submitted. |
+| Applications | Tracking supports saved, applied, interview, offer, rejected, withdrawn, accepted and declined states and removing owned records. List ownership verified in PostgreSQL. | Opening the employer link leaves the app. The tracker cannot prove an external application was submitted. |
 | Roadmap | Saved plans, progress, scheduling and preference requests are connected. Preference reads verified in PostgreSQL. Retry topic preselects interview input. | Estimates are authored ranges by skill and gap type. Links are curated, with some shared across related skills. Neither represents measured time or live link validation. |
 | Practice setup | Quick-start requires ownership. It uses the linked job or a resume-only role. Local Llama generated and evaluated a role-only interview against PostgreSQL. | Only job-linked interviews support roadmap sync. Existing historical synthetic postings were not deleted. |
 | Interview and review | Answer submission, adaptive decisions, evaluation, scorecard, exemplar, history and roadmap sync have API paths. Tests exercise contracts and scoring. | A live provider smoke test only checks generation. It does not validate grading quality, response time or a complete practice run. Documentation can be unavailable. Technical answers need independent review. |
@@ -86,6 +90,6 @@ In a separate live local check with synthetic Python, FastAPI and PostgreSQL evi
 ## Historical cleanup and priorities at baseline
 
 1. **Credential exposure.** CareerLens.zip contained root and backend environment files. Untracking and ignoring the local archive prevents normal future staging. Existing history and copies still contain it. Rotate affected keys and passwords, invalidate exposed signing secrets and coordinate any shared history cleanup before distribution. Do not publish old snapshots.
-2. **Identity and provenance.** Phase 2 removed the ID 3 fallback, static profile and synthetic job selection and added email validation. Resume corrections remain client-only. Verify deployment limits, TLS and retention before release.
+2. **Identity and provenance.** Phase 2 removed the ID 3 fallback, static profile and synthetic job selection and added email validation. Phase 13 persists skill corrections and supporting notes. Verify deployment limits, TLS and retention before release.
 3. **Reliability.** Test two-account write isolation, a full saved workflow, real devices and model behavior under load. Review application-specific migrations against populated snapshots. The CI job now installs declared test requirements and applies migrations to disposable PostgreSQL before unit tests.
 4. **Scope.** Removed the superseded frontend-old tracked tree and four unreachable dashboard/layout components after checking entry points, imports and repository references. Restored the ignored resource_links.py catalog to version control. Retained declared runtime dependencies with import, driver or tooling evidence. Historical SQL and legacy APIs require a compatibility decision. Use Alembic for new installs. Review this baseline before beginning feature work.

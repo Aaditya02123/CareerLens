@@ -1,5 +1,9 @@
 # Architectural Decision Log
 
+## Phase 13 - Reusable personal evidence
+
+Keep per-version review metadata with the analysis and derive activity from owned records on demand. No additional skill score is inferred from completion. Institution results remain scoped to eligible members. Students decide whether to claim a newly practiced skill. Job tracking records reflect personal declarations. Removing one only deletes the tracking row. Recurring discovery uses configured public searches so personal documents and authentication sessions are unnecessary.
+
 ## Phase 12 - Institutional drives
 
 Keep announcements out of the shared jobs catalog. Extract locally and publish only after officer review. Batch selection resolves to cohort IDs. Membership changes affect visibility immediately. Store drive assessment attempts independently of personal practice. Retain personal interview ownership and associate practice through a generated role title carrying the drive ID. Recheck the candidate and assigned cohort when resolving skills. A matching practice title is a preparation signal only and cannot certify a company result.

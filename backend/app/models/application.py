@@ -13,6 +13,9 @@ class ApplicationStatus(str, Enum):
     APPLIED = "applied"
     INTERVIEW = "interview"
     OFFER = "offer"
+    WITHDRAWN = "withdrawn"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
     REJECTED = "rejected"
 
 

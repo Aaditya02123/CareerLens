@@ -5,6 +5,13 @@ from sqlalchemy.orm import Session
 from app.models.jobs import Job
 
 
+def current_listing():
+    from datetime import datetime, timedelta, timezone
+    cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+    return Job.is_active.is_(True) & (Job.search_query_tag.is_(None) |
+            ((Job.retrieved_at >= cutoff) & (Job.posted_at.is_(None) | (Job.posted_at >= cutoff))))
+
+
 class JobRepository:
     """Database operations for the Job model."""
 
@@ -87,13 +94,13 @@ class JobRepository:
         location: str | None,
     ) -> list[Job]:
         """Find likely duplicate candidates using database-side filters."""
-        statement = select(Job).where(Job.title == title)
+        statement = select(Job).where(current_listing(), func.lower(Job.title) == title.lower())
 
         if company is not None:
-            statement = statement.where(Job.company == company)
+            statement = statement.where(func.lower(Job.company) == company.lower())
 
         if location is not None:
-            statement = statement.where(Job.location == location)
+            statement = statement.where(func.lower(Job.location) == location.lower())
 
         return list(self.session.scalars(statement.limit(100)).all())
 
@@ -107,10 +114,7 @@ class JobRepository:
         offset: int = 0,
     ) -> list[Job]:
         """Return jobs with optional deterministic filters."""
-        from datetime import datetime, timedelta, timezone
-        cutoff = datetime.now(timezone.utc) - timedelta(days=14)
-        statement = select(Job).where(Job.is_active.is_(True),
-            Job.search_query_tag.is_(None) | (Job.retrieved_at >= cutoff))
+        statement = select(Job).where(current_listing())
 
         if title is not None:
             statement = statement.where(

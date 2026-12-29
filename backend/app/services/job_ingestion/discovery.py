@@ -9,10 +9,11 @@ from time import monotonic
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import DataError, IntegrityError
 from app.services.usage import Limited, counted
 from app.models.jobs import JobResponse
 from app.models.resume import StructuredResume
-from app.repositories.discovery_repository import cached, remember, batch
+from app.repositories.discovery_repository import cached, remember, batch, claim_feed
 from app.repositories.resume_analysis_repository import ResumeAnalysisRepository
 from app.services.job_service import JobService
 from app.services.job_ranking_service import rank_jobs_for_resume
@@ -93,6 +94,7 @@ def collect(db, sources, queries, search, warnings):
             ttl = timedelta(seconds=60) if search.force_refresh else timedelta(hours=8)
             if row and now - row.fetched_at < ttl:
                 ids.update(row.job_ids)
+                warnings.add(source + " · cached search from " + row.fetched_at.strftime("%Y-%m-%d %H:%M UTC"))
             else:
                 requests[POOL.submit(fetch, source, query, location)] = (source, query, key, row)
     if requests:
@@ -107,12 +109,30 @@ def collect(db, sources, queries, search, warnings):
             continue
         found = []
         for job in future.result():
+            if job.posted_at and job.posted_at < now - timedelta(days=14):
+                continue
             job.search_query_tag = key
-            found.append(service.ingest(job, now))
+            try:
+                with db.begin_nested():
+                    found.append(service.ingest(job, now))
+            except (ValueError, DataError, IntegrityError):
+                warnings.add(source + " returned an invalid or duplicate listing.")
         remember(db, key, source, location, now, found)
         ids.update(found)
     db.commit()
     return batch(db, ids, search.work_mode)
+
+
+def refresh_feed(db):
+    """Refresh configured public search terms only. Cache timestamps survive worker restarts."""
+    terms = list(dict.fromkeys(t.strip()[:80] for t in os.getenv("ADZUNA_FEED_ROLES", "").split(",") if t.strip()))[:5]
+    if not terms or not claim_feed(db):
+        return
+    warnings = set()
+    collect(db, ["adzuna"], terms, Search(location=os.getenv("ADZUNA_FEED_LOCATION") or "India"), warnings)
+    if any("cached search" not in warning for warning in warnings):
+        from app.core import monitoring
+        monitoring.record("scheduled_discovery_unavailable")
 
 
 def impact(matches):
@@ -141,9 +161,10 @@ def discover(db, resume_id, search):
         except Exception as exc:
             raise ValueError("Role suggestions unavailable. Enter a job title to search.") from exc
     warnings = set()
-    jobs = collect(db, search.sources or ["linkedin", "indeed", "naukri", "unstop"], queries, search, warnings)
-    if not search.sources and not any(j.source != "unstop" for j in jobs):
-        jobs += collect(db, ["adzuna"], queries, search, warnings)
+    jobs = collect(db, search.sources or ["adzuna"], queries, search, warnings)
+    if not search.sources and not jobs and os.getenv("ENABLE_DISCOVERY_FALLBACK", "false").lower() == "true":
+        jobs = collect(db, ["linkedin", "indeed", "naukri", "unstop"], queries, search, warnings)
+    jobs = list({job.id:job for job in jobs}.values())
     matches = rank_jobs_for_resume(resume_id, db, 20, candidates=jobs).matches
     results = []
     by_id = {j.id: j for j in jobs}

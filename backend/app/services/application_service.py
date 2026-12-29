@@ -33,16 +33,23 @@ ALLOWED_STATUS_TRANSITIONS = {
         ApplicationStatus.REJECTED,
     },
     ApplicationStatus.APPLIED: {
+        ApplicationStatus.WITHDRAWN,
         ApplicationStatus.APPLIED,
         ApplicationStatus.INTERVIEW,
         ApplicationStatus.REJECTED,
     },
     ApplicationStatus.INTERVIEW: {
+        ApplicationStatus.WITHDRAWN,
         ApplicationStatus.INTERVIEW,
         ApplicationStatus.OFFER,
         ApplicationStatus.REJECTED,
     },
+    ApplicationStatus.ACCEPTED: {ApplicationStatus.ACCEPTED},
+    ApplicationStatus.DECLINED: {ApplicationStatus.DECLINED},
+    ApplicationStatus.WITHDRAWN: {ApplicationStatus.WITHDRAWN},
     ApplicationStatus.OFFER: {
+        ApplicationStatus.ACCEPTED,
+        ApplicationStatus.DECLINED,
         ApplicationStatus.OFFER,
     },
     ApplicationStatus.REJECTED: {
@@ -125,6 +132,9 @@ class ApplicationService:
             raise UserNotFoundError("The specified user was not found.")
 
         return self.application_repository.list_by_user_id(user_id)
+
+    def remove(self, uid, application_id):
+        return self.application_repository.remove(uid, application_id)
 
     def update_application_status(
         self,

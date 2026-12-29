@@ -85,6 +85,7 @@ class ResumeTextResponse(BaseModel):
 
 
 class ResumeResponse(BaseModel):
+    version: int = 1
     model_config = ConfigDict(from_attributes=True)
 
     id: int

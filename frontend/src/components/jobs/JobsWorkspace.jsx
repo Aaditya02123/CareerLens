@@ -13,7 +13,7 @@ import {
   fetchJobs,
   fetchMatchExplanation,
 } from '../../services/api/jobs'
-import { fetchUserResumes } from '../../services/api/resumes'
+import { careerEvidence, fetchUserResumes } from '../../services/api/resumes'
 
 import LiveDiscovery from './LiveDiscovery'
 import JobCard from './JobCard'
@@ -25,7 +25,7 @@ function getLatestResume(resumes) {
     return null
   }
 
-  return resumes.toSorted(
+  return resumes.find(r=>r.profile) || resumes.toSorted(
     (a, b) =>
       new Date(b.created_at) - new Date(a.created_at)
   )[0]
@@ -74,6 +74,8 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
   const [recommendations, setRecommendations] =
     useState([])
 
+  const discovery=useRef(null)
+  const [opportunities,setOpportunities]=useState([])
   const [resume, setResume] = useState(null)
 
   const [loading, setLoading] = useState(true)
@@ -117,6 +119,7 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
       const latestResume = getLatestResume(resumes)
 
       setResume(latestResume)
+      setOpportunities((latestResume?.profile || await careerEvidence()).opportunities || [])
       if (!latestResume) setLive(false)
 
       const jobList = await fetchJobs({
@@ -370,7 +373,10 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
         </button>
       </div>
 
-      {resume?.id && <LiveDiscovery key={resume.id} resume={resume} onSelect={handleSelectJob} onActive={setLive} />}
+      {opportunities.map(d=><a className="account-panel flex flex-wrap justify-between gap-2" href={'/workspace?org='+d.org+'&view=opportunities'} key={d.id}>
+        <strong>{d.company} / {d.roles.join(', ')}</strong><span>{d.institution} · Campus opportunity · Due {new Date(d.deadline*1000).toLocaleDateString()}</span>
+      </a>)}
+      <LiveDiscovery ref={discovery} key={resume?.id} resume={resume} onSelect={handleSelectJob} onActive={setLive} />
       {!live && <>
       <JobFilters
         search={filters.search}
@@ -441,6 +447,7 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
                 >
                   <JobCard
                     job={job}
+                    onSave={job=>discovery.current.save(job)} onApply={job=>discovery.current.apply(job)}
                     recommendation={recommendation}
                     resumeFilename={resume?.original_filename || ''}
                     onSelect={handleSelectJob}
@@ -492,6 +499,7 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
                 >
                   <JobCard
                     job={job}
+                    onSave={job=>discovery.current.save(job)} onApply={job=>discovery.current.apply(job)}
                     recommendation={recommendationByJobId.get(job.id)}
                     resumeFilename={resume?.original_filename || ''}
                     onSelect={handleSelectJob}
@@ -506,6 +514,7 @@ export default function JobsWorkspace({ onPracticeRole, onRoadmap }) {
       </>}
       <JobIntelligenceModel
         key={selectedJob?.id}
+        activeResume={resume}
         onRoadmap={onRoadmap}
         job={selectedJob}
         explanation={matchExplanation}

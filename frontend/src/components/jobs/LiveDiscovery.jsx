@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useImperativeHandle, useState } from 'react'
 import { applications, fetchJob, jobRequest, trackJob } from '../../services/api/jobs'
 import { backgroundEnabled, submitTask } from '../../services/api/tasks'
 import JobCard from './JobCard'
@@ -7,15 +7,15 @@ const field = 'rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface)
 const action = 'cv6-btn cv6-btn--dark px-4 py-2 text-sm disabled:opacity-50'
 const transitions = {
   saved: ['saved', 'applied', 'rejected'],
-  applied: ['applied', 'interview', 'rejected'],
-  interview: ['interview', 'offer', 'rejected'],
-  offer: ['offer'], rejected: ['rejected'],
+  applied: ['applied', 'interview', 'withdrawn', 'rejected'],
+  interview: ['interview', 'offer', 'withdrawn', 'rejected'],
+  offer: ['offer','accepted','declined'], accepted:['accepted'], declined:['declined'], withdrawn:['withdrawn'], rejected: ['rejected'],
 }
 const boards = ['LinkedIn', 'Naukri', 'Indeed', 'Unstop', 'Adzuna']
 
-export default function LiveDiscovery({ resume, onSelect, onActive }) {
+export default function LiveDiscovery({ ref, resume, onSelect, onActive }) {
   const [roles, setRoles] = useState([])
-  const [term, setTerm] = useState('')
+  const [term, setTerm] = useState(resume?.profile?.title || '')
   const [location, setLocation] = useState('India')
   const [mode, setMode] = useState('')
   const [platform, setPlatform] = useState('')
@@ -23,12 +23,14 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
   const [error, setError] = useState('')
   const [data, setData] = useState(null)
   const [level, setLevel] = useState('')
+  const [filter,setFilter]=useState('')
   const [tracker, setTracker] = useState([])
   const [prompt, setPrompt] = useState(null)
   const [tracking, setTracking] = useState(false)
   const [notice, setNotice] = useState('')
 
   async function search(suggest = false, refresh = false, schedule = false) {
+    if (!resume) return
     setError('')
     setBusy(true)
     try {
@@ -67,7 +69,7 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
       const local = data?.results.find(row => row.job_id === item.job_id)?.job
       try {
         const job = local || await fetchJob(item.job_id)
-        return { ...item, title: [job.title, job.company].filter(Boolean).join(' · ') }
+        return { ...item, job, title: [job.title, job.company].filter(Boolean).join(' · ') }
       } catch {
         return item
       }
@@ -78,6 +80,7 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
   async function update(job, status) {
     setTracking(true)
     setNotice('')
+    setFilter('')
     try {
       const latest = await applications()
       const existing = latest.find(item => item.job_id === job.id)
@@ -96,6 +99,7 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
     }
   }
 
+  useImperativeHandle(ref,()=>({save:job=>update(job,'saved'),apply:setPrompt}))
   const impact = data?.impact
   return (
     <div className="space-y-5 text-sm text-[var(--cl-text)]">
@@ -103,12 +107,13 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
         onSubmit={e => { e.preventDefault(); search() }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-xl">Find live jobs for my résumé</h2>
-          <button type="button" className={field} disabled={busy} onClick={() => search(true)}>Suggest roles</button>
+          <button type="button" className={field} disabled={busy || !resume} onClick={() => search(true)}>Suggest roles</button>
         </div>
+        {!resume && <p>Analyze a document in Resume to enable live matching. You can still track catalog jobs.</p>}
         <fieldset disabled={busy} className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div hidden={!resume} className="flex flex-wrap items-center gap-2">
             {level && <span>{level}</span>}
-            {roles.map(role => <span className="ml-2">
+            {roles.map(role => <span key={role} className="ml-2">
               <button type="button" title="Edit title" onClick={() => {
                 setTerm([term, role].filter(Boolean).join(', '))
                 setRoles(roles.filter(r => r !== role))
@@ -116,7 +121,7 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
               <button type="button" key={role} className="rounded-full bg-[var(--cl-accent-soft)] px-3 py-1"
               aria-label={'Remove ' + role} onClick={() => { setRoles(roles.filter(r => r !== role)); setLevel('') }}>×</button></span>)}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div hidden={!resume} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
             <input className={field} aria-label="Job titles" placeholder="Titles separated by commas, or leave blank for AI" value={term}
               maxLength={400} onChange={e => setTerm(e.target.value)} />
             <input className={field} aria-label="Live job location" placeholder="Location" value={location} onChange={e => setLocation(e.target.value)} />
@@ -124,14 +129,14 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
               <option value="">All work modes</option><option value="remote">Remote</option><option value="onsite">Onsite</option><option value="hybrid">Hybrid</option>
             </select>
             <select className={field} aria-label="Platform" value={platform} onChange={e => setPlatform(e.target.value)}>
-              <option value="">All platforms</option>
+              <option value="">Adzuna / configured providers</option>
               {boards.map(b => <option key={b} value={b.toLowerCase()}>{b}</option>)}
             </select>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {backgroundEnabled && <button type="button" disabled={busy} className="file-control"
+            {resume && backgroundEnabled && <button type="button" disabled={busy} className="file-control"
               onClick={() => search(false, false, true)}>Run in one hour</button>}
-            <button className={action}>{busy ? 'Working…' : 'Find live jobs'}</button>
+            <button disabled={!resume} className={action}>{busy ? 'Working…' : 'Find live jobs'}</button>
             {data && <button type="button" onClick={() => search(false, true)}>Refresh live results</button>}
             {data && <button type="button" onClick={() => { setData(null); onActive(false) }}>Back to catalog</button>}
             <button type="button" onClick={async () => {
@@ -149,8 +154,23 @@ export default function LiveDiscovery({ resume, onSelect, onActive }) {
       {notice && <p role="status">{notice}</p>}
       {tracker.length > 0 && <details className={field} open>
         <summary className="cursor-pointer">My applications ({tracker.length})</summary>
-        {tracker.map(item => <div key={item.id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          {item.title || 'Job #' + item.job_id}
+        <label className="mt-3 block">Filter applications <select className={field} value={filter} onChange={e=>setFilter(e.target.value)}>
+          <option value="">All statuses</option>{Object.keys(transitions).map(status=><option key={status}>{status}</option>)}
+        </select></label>
+        {filter && !tracker.some(r=>r.status===filter) && <p>No records in this status.</p>}
+        {tracker.filter(item=>!filter || item.status===filter).map(item => <div key={item.id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <button className="account-link" disabled={!item.job} onClick={()=>onSelect(item.job)}>{item.title || 'Job #' + item.job_id}</button>
+          <span>{item.job?.source} · {item.updated_at?.slice(0,10)}</span>
+          <button disabled={tracking} onClick={async()=>{
+            if (!window.confirm('Remove this tracking record? The employer will not be contacted.')) return
+            setTracking(true)
+            try {
+              await jobRequest('/applications/'+item.id,undefined,'DELETE')
+              setTracker(rows=>rows.filter(r=>r.id!==item.id))
+              setNotice('Removed from tracking.')
+            } catch(err) {setNotice(err.message)}
+            finally {setTracking(false)}
+          }}>Remove</button>
           <select className={field} aria-label={'Application status ' + item.job_id} disabled={tracking} value={item.status}
             onChange={e => update({ id: item.job_id, title: 'Application' }, e.target.value)}>
             {transitions[item.status].map(s => <option key={s}>{s}</option>)}

@@ -74,6 +74,7 @@ async def upload_resume(
 )
 def get_user_resumes(
     user_id: int,
+    versions: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ResumeResponse]:
@@ -81,7 +82,7 @@ def get_user_resumes(
     try:
         require_current_user_id(user_id, current_user)
         resumes = get_resumes_by_user_id(
-            user_id=user_id,
+            user_id=user_id, versions=versions,
             session=db,
         )
     except UserNotFoundError as error:

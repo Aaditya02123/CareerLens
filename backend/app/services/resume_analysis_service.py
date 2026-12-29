@@ -67,6 +67,14 @@ def analyze_resume(
     structured_resume_data = structured_resume.model_dump()
     categorized_skills_data = categorized_skills.model_dump()
 
+    if existing_analysis is not None and getattr(existing_analysis, "review", None) and "skills" in existing_analysis.review:
+        selected = existing_analysis.review["skills"]
+        active = {s.casefold() for s in selected}
+        structured_resume.skills = [s for s in structured_resume.skills if s.casefold() in active]
+        categorized_skills = categorize_skills(selected)
+        structured_resume_data = structured_resume.model_dump()
+        categorized_skills_data = categorized_skills.model_dump()
+
     if existing_analysis is None:
         analysis_repository.create(
             resume_id=resume.id,

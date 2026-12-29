@@ -1,7 +1,12 @@
-from sqlalchemy import select
+from sqlalchemy import select, func
+from app.repositories.job_repository import current_listing
 from sqlalchemy.dialects.postgresql import insert
 
 from app.models.jobs import Job, JobSearchCache
+
+
+def claim_feed(db):
+    return db.scalar(select(func.pg_try_advisory_xact_lock(132601)))
 
 
 def cached(db, key):
@@ -15,7 +20,7 @@ def remember(db, key, source, location, now, ids):
 
 
 def batch(db, ids, mode):
-    statement = select(Job).where(Job.id.in_(ids), Job.is_active.is_(True))
+    statement = select(Job).where(Job.id.in_(ids), current_listing())
     if mode:
         statement = statement.where(Job.work_mode == mode)
     return list(db.scalars(statement))

@@ -55,7 +55,7 @@ def evidence(scope, ids, personal):
              .select_from(members).join(Resume, Resume.user_id == members.c.user_id)
              .join(ResumeAnalysis, ResumeAnalysis.resume_id == Resume.id)
              .where(scope.where(members), members.c.id.in_(ids), members.c.role == "candidate")
-             .order_by(ResumeAnalysis.created_at, ResumeAnalysis.id))
+             .order_by(ResumeAnalysis.preferred, Resume.id))
     if not personal:
         query = query.where(members.c.share_progress.is_(True))
     return {mid:(rid, skills) for mid, rid, skills in scope.db.execute(query)}

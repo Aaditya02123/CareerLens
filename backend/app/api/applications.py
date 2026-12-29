@@ -128,6 +128,19 @@ def list_user_applications(
     ]
 
 
+@router.delete("/applications/{application_id}")
+def remove_application(application_id: int, db: Session = Depends(get_db),
+                       current_user: User = Depends(get_current_user)):
+    service = ApplicationService(db)
+    try:
+        require_current_user_id(service.get_application(application_id).user_id, current_user)
+    except ApplicationNotFoundError:
+        raise HTTPException(404, "Application unavailable.") from None
+    if not service.remove(current_user.id, application_id):
+        raise HTTPException(404, "Application unavailable.")
+    return {"removed": True}
+
+
 @router.patch(
     "/applications/{application_id}/status",
     response_model=ApplicationResponse,

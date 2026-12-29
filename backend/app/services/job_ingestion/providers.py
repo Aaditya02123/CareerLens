@@ -3,7 +3,7 @@ import hashlib
 import os
 import re
 from datetime import datetime, timezone
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, parse_qsl, urlencode
 
 import httpx
 from bs4 import BeautifulSoup
@@ -13,10 +13,17 @@ from app.models.jobs import JobCreate
 from app.services.skill_extractor import extract_skills
 
 
+def identity_url(url):
+    parts = urlparse(url)
+    params = [(k,v) for k,v in parse_qsl(parts.query, keep_blank_values=True)
+              if not k.lower().startswith("utm_") and k.lower() not in {"gclid","fbclid","trackingid"}]
+    return parts._replace(netloc=parts.netloc.lower(), query=urlencode(sorted(params)), fragment="").geturl()
+
+
 def listing(source, uid, title, company, location, url, description, posted=None, salary=None, remote=False):
     if not title or not url or not description or not str(url).startswith(("https://", "http://")):
         return
-    if not public_link(url):
+    if len(url)>2048 or not public_link(url):
         return
     text = BeautifulSoup(str(description), "html.parser").get_text("\n", strip=True)[:30000]
     if not text.strip() or "\0" in text:
@@ -47,7 +54,7 @@ def listing(source, uid, title, company, location, url, description, posted=None
     if mode:
         token = mode[0].lower()
         work = "hybrid" if token == "hybrid" else "remote" if token in ("remote", "work from home") else "onsite"
-    return JobCreate(source=source, source_job_id=str(uid or hashlib.sha256(url.encode()).hexdigest())[:255],
+    return JobCreate(source=source, source_job_id=str(uid or hashlib.sha256(identity_url(url).encode()).hexdigest())[:255],
                      title=str(title)[:255], company=str(company)[:255] if company else None,
                      description=text, source_url=url, location=str(location)[:255] if location else None,
                      responsibilities=tasks[:8], required_skills=list(dict.fromkeys(required)),

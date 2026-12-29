@@ -15,7 +15,7 @@ class ResumeAnalysisRepository:
     def latest_for_user(self, user_id: int) -> ResumeAnalysis | None:
         return self.session.scalar(
             select(ResumeAnalysis).join(Resume, Resume.id == ResumeAnalysis.resume_id)
-            .where(Resume.user_id == user_id).order_by(Resume.id.desc()).limit(1)
+            .where(Resume.user_id == user_id).order_by(ResumeAnalysis.preferred.desc(), Resume.id.desc()).limit(1)
         )
 
     def lock_resume(self, resume_id: int) -> None:

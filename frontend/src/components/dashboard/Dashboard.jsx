@@ -100,7 +100,7 @@ export default function Dashboard({ onNavigate }) {
         const sortedResumes = normalizedResumes.toSorted(
           (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0),
         )
-        const activeResume = sortedResumes[0] || null
+        const activeResume = sortedResumes.find(r=>r.profile) || sortedResumes[0] || null
 
         if (activeResume?.id) {
           const [rankedResult, sessionsResult] = await Promise.allSettled([
@@ -109,7 +109,9 @@ export default function Dashboard({ onNavigate }) {
           ])
           if (cancelled) return
 
-          if (rankedResult.status === 'fulfilled') {
+          if (activeResume.profile?.target) {
+            setTopRole({job_id:activeResume.profile.target,title:activeResume.profile.title, company:activeResume.profile.company})
+          } else if (rankedResult.status === 'fulfilled') {
             const matches = Array.isArray(rankedResult.value)
               ? rankedResult.value
               : rankedResult.value?.matches || rankedResult.value?.items || []
@@ -155,7 +157,7 @@ export default function Dashboard({ onNavigate }) {
 
   const latestResume = useMemo(() => {
     if (!resumes.length) return null
-    return resumes.toSorted(
+    return resumes.find(r=>r.profile) || resumes.toSorted(
       (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0),
     )[0]
   }, [resumes])

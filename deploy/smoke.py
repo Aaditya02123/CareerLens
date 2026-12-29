@@ -91,6 +91,15 @@ def journey():
     assert "Python" in str(wait_for(poll))
     assert "Python" in request("GET", "/profile").json()["skills"]
     assert request("GET", "/me/usage").json()["metrics"]["analyses"]["used"] == 1
+    profile = request("GET", "/profile/evidence").json()
+    assert profile["resume_id"] == upload["id"]
+    changes = dict(resume_id=upload["id"], revision=profile["revision"], skills=["SQL"],
+                   notes={"SQL": "Reviewed database queries"})
+    updated = request("PATCH", "/profile/evidence", json=changes).json()
+    assert updated["skills"] == ["SQL"] and "Python" in updated["original"]
+    request("PATCH", "/profile/evidence", 409, json=changes)
+    assert request("GET", "/profile").json()["skills"] == ["SQL"]
+    print("Evidence review, stale edit rejection and synchronized profile passed")
     request("GET", "/me/ai-status")
     path = "/me/documents/" + str(upload["id"])
     assert request("GET", path).content == source.getvalue()

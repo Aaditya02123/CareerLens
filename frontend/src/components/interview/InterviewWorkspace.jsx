@@ -155,6 +155,12 @@ export default function InterviewWorkspace({
         setResumes(list)
         if (list.length > 0 && !selectedResumeId) {
           setSelectedResumeId(list[0].id)
+          const focus=list[0].profile
+          if (!preselectedJobId && !practiceTopic?.skill && focus?.target) {
+            setLinkedJobId(focus.target)
+            setIsCustomRole(true)
+            setCustomRoleInput(focus.title)
+          }
         }
       })
       .catch(() => {
@@ -168,7 +174,7 @@ export default function InterviewWorkspace({
     return () => {
       isMounted = false
     }
-  }, [selectedResumeId])
+  }, [selectedResumeId, preselectedJobId, practiceTopic])
 
   // 2. Fetch analysis and past sessions whenever selectedResumeId changes
   useEffect(() => {
@@ -177,10 +183,10 @@ export default function InterviewWorkspace({
     if (!activeResume) return
 
     let isMounted = true
-    setAnalysisLoading(true)
+    setAnalysisLoading(true);
 
     // Fetch analysis for extracted skills & projects preview
-    fetchResumeAnalysis(activeResume.stored_filename)
+    (activeResume.profile ? Promise.resolve(activeResume.profile.analysis) : fetchResumeAnalysis(activeResume.stored_filename))
       .then((analysis) => {
         if (isMounted) setSelectedResumeAnalysis(analysis)
       })
@@ -917,6 +923,7 @@ export default function InterviewWorkspace({
                         key={role}
                         type="button"
                         onClick={() => {
+                          setLinkedJobId(null)
                           setTargetRole(role)
                           setIsCustomRole(false)
                         }}
@@ -946,7 +953,7 @@ export default function InterviewWorkspace({
                     <input
                       type="text"
                       value={customRoleInput}
-                      onChange={(e) => setCustomRoleInput(e.target.value)}
+                      onChange={(e) => {setLinkedJobId(null);setCustomRoleInput(e.target.value)}}
                       placeholder="e.g. Distributed Systems Engineer"
                       className="w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3.5 py-2 text-xs text-[var(--cl-text)] outline-none focus:border-[var(--cl-accent)]"
                     />

@@ -177,6 +177,7 @@ def _validate_document(path: Path) -> None:
 def get_resumes_by_user_id(
     user_id: int,
     session: Session,
+    versions: bool = False,
 ) -> list[Resume]:
     """Return all resumes belonging to an existing user."""
     user_repository = UserRepository(session)
@@ -185,7 +186,7 @@ def get_resumes_by_user_id(
         raise UserNotFoundError("The specified user was not found.")
 
     resume_repository = ResumeRepository(session)
-    return resume_repository.get_by_user_id(user_id)
+    return resume_repository.get_by_user_id(user_id, versions=versions)
 
 
 def _extract_pdf_text(resume_path: Path) -> str:
