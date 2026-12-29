@@ -86,7 +86,8 @@ Role-only practice uses the resume and entered role without creating a job. Star
 - See [AI routing and offline behavior](docs/ai-routing.md). For hosted inference set `LLM_PROVIDER=gemini,groq`, `OLLAMA_ENABLED=false` and configure the required API keys on the server. Enable the relevant permissions under **Account & privacy > Files & privacy**. For local inference set `LLM_PROVIDER=ollama` and install `llama3.2:1b` and `llama3.2:3b` in Ollama. Check observed availability under **AI service status**.
 - Semantic comparison can require a sentence-transformers download. Discovery needs network access. JobSpy and Unstop depend on upstream availability. Adzuna needs an app ID and key. GitHub repository analysis is optional.
 - Camera and microphone need permission and a secure browser context or localhost. For audio uploads set `VITE_INTERVIEW_ASR=deepgram` on the client and `DEEPGRAM_API_KEY` on the server. Review provider data handling before enabling cloud features.
-- Code execution is API-only. Follow the isolated runner instructions in the deployment guide. Keep Piston on a separate disposable VM with a private TLS gateway. Configure PISTON_URL, PISTON_TOKEN and INTERVIEW_CODE_TESTS for server-side use only.
+- Open **Coding assessments** in a personal workspace for published practice problems or in a college workspace for assigned problems. Platform administrators maintain the personal bank under Platform. Organization administrators and placement officers manage institutional versions. Apply Alembic head (`0017_coding`) first.
+- Execution defaults to disabled. Follow the [runner deployment procedure](docs/deployment.md) before enabling any runtime. Drafting and review work offline. See [assessment behavior](docs/learning-notes/interview-assessment.md#self-hosted-code-tests) for scoring, privacy and interview handoff.
 
 ## Verification
 

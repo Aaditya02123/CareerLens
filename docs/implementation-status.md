@@ -1,6 +1,14 @@
 # Implementation and verification ledger
 
-Phase 14 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 140 operations with 110 client paths. Earlier results below are historical.
+Phase 15 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 147 operations with 117 client paths. Earlier results below are historical.
+
+## Phase 15 verification
+
+The coding workspace covers platform and institutional question banks, version review, assignments, samples, one final attempt, staff score review and optional personal solution interviews. See [coding assessments](architecture.md#coding-assessments). Execution is disabled on local staging. No separate runner VM was available. Python, C++, Java and JavaScript execution, live reference validation and real execution-to-AI timing remain unverified.
+
+795 backend tests passed with PostgreSQL. Hosted inference, Ollama and Cloudinary opt-in tests were skipped. All 123 frontend tests, lint and the production build passed. Vite reported large chunks for the main bundle and lazy editor. Controlled Piston responses exercised weighted and all-or-nothing scoring, reference failure, cross-tenant denial, hidden diagnostic suppression, assignments and interview evidence. A separate local Llama 3.2 3B check used synthetic input and counts, producing questions on an actual expression, complexity and debugging.
+
+Local HTTPS staging reached 0017_coding. Browser checks covered personal empty state, real CodeMirror editing, saved draft reload, disabled publication and layout at 375 and 1280 pixels. The temporary account and institution were removed. The authentication, queue, file and account deletion smoke checks passed.
 
 ## Phase 14 verification
 
@@ -82,7 +90,7 @@ In a separate live local check with synthetic Python, FastAPI and PostgreSQL evi
 | Practice setup | Quick-start requires ownership. It uses the linked job or a resume-only role. Local Llama generated and evaluated a role-only interview against PostgreSQL. | Only job-linked interviews support roadmap sync. Existing historical synthetic postings were not deleted. |
 | Interview and review | Answer submission, adaptive decisions, evaluation, scorecard, exemplar, history and roadmap sync have API paths. Tests exercise contracts and scoring. | A live provider smoke test only checks generation. It does not validate grading quality, response time or a complete practice run. Documentation can be unavailable. Technical answers need independent review. |
 | Media and integrity | Voice mode can use browser recognition or optional audio upload. Deepgram transcription supports word timing. Filler removal uses pattern matching. Camera and browser events can be persisted and summarized. | Text cleanup does not infer missing facts. Device permission, browser support and detector errors matter. Client reports cannot establish cheating. No live device trial in this review. |
-| Integrations | Public OAuth, GitHub App user authorization, fine-grained tokens, static Project Defence inspection and the Piston API exist. | GitHub consent needs configured credentials. Piston has no client control. Plugs and Outreach Assistant remain external. |
+| Integrations | Public OAuth, GitHub App user authorization, fine-grained tokens, static Project Defence inspection and the Piston API exist. | GitHub consent needs configured credentials. The coding workspace requires a separate verified runtime gateway for execution. Plugs and Outreach Assistant remain external. |
 | Older APIs | Legacy interview routes and separate tables remain mounted. Individual match variants, blueprint management and raw extraction endpoints are available separately. | No active UI callers for these standalone operations. External callers and historical data cannot be ruled out. |
 
 ## Historical baseline verification before Phase 2

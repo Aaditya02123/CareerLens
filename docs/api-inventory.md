@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 140 operations. 110 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 147 operations. 117 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -10,6 +10,13 @@ Health, registration, login and email link requests and confirmations are public
 | `GET /admin/operations` | Restricted error and worker monitoring |
 | `GET /admin/organizations` | Platform institution directory |
 | `PATCH /admin/organizations/{organization_id}` | Platform suspension, restoration or officer recovery in the directory |
+| `GET /coding/{scope}` | Published personal problems (scope 0), assignments or staff review |
+| `POST /coding/{scope}` | Save immutable draft or revision |
+| `POST /coding/{scope}/{key}/verify/{language}` | Check reference using isolated tests |
+| `POST /coding/{scope}/{key}/publish` | Approve verified version |
+| `POST /coding/{scope}/{key}/assign` | Assign a candidate or the current cohort roster |
+| `POST /coding/{scope}/{key}/attempt` | Sample run or single final submission |
+| `POST /coding/{scope}/{key}/interview` | Open personal solution interview |
 | `GET /organizations` | My memberships and verified inbox |
 | `POST /organizations` | Register institution |
 | `GET /organizations/{organization_id}` | Role-filtered workspace |
@@ -129,7 +136,7 @@ Health, registration, login and email link requests and confirmations are public
 | `GET /interview-preparation/sessions/{session_id}` | Review session |
 | `POST /interview-preparation/sessions/{session_id}/start` | API only |
 | `POST /interview-preparation/sessions/{session_id}/answers` | Submit answer |
-| `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/run-code` | Piston, API only |
+| `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/run-code` | Replay exact final source for a linked answer, API only |
 | `POST /interview-preparation/sessions/{session_id}/answers/audio` | Optional voice upload |
 | `POST /interview-preparation/sessions/{session_id}/adaptive-decision` | Choose follow-up |
 | `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/evaluate` | Grade answer |

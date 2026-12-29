@@ -459,3 +459,9 @@ Use PostgreSQL transaction-scoped advisory locks per account, shared by API proc
 ## Phase 14 · GitHub evidence
 
 Use selected-repository GitHub App user authorization and short-lived encrypted Redis handles across queue workers. Keep public OAuth compatible. Separate discovery, selection and analysis to avoid implicit reuse of unrelated projects. Pin the existing JSON dossier to a commit and index version. Use bounded Tree-sitter parsing without installing dependencies from candidate repositories. Retain structural references for private code and expose sampling limitations. Treat fork and commit metadata as contextual information only.
+
+## Phase 15 · Versioned programming assessments
+
+Keep the existing private Piston gateway as the only execution path. Use one reviewed question revision per assessment with a single final submission and unlimited sample runs within existing usage limits. Store hidden tests and references separately from candidate-facing fields. Require reference checks on each supported runtime before publication. No secret test input or output enters an AI prompt. The execution percentage is independent of AI feedback. Staff can review and publish their own drafts. A separate second reviewer is optional.
+
+Use CodeMirror for highlighted Python, JavaScript, Java and C++ editing in the Vite workspace. Load it on demand. Keep unfinished source in memory to avoid persisting personal code in browser storage.

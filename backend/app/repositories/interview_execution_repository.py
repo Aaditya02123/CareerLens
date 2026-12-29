@@ -8,6 +8,7 @@ from psycopg.errors import UniqueViolation
 
 from app.models.interview_blueprint import InterviewBlueprint
 from app.models.interview_execution import (
+    InterviewCodeSubmission,
     InterviewExecutionSession,
     InterviewExecutionStatus,
     InterviewAdaptiveDecision,
@@ -284,6 +285,13 @@ class InterviewExecutionRepository:
             answer=answer_text,
             speech_words=speech_words,
         )
+        if (getattr(question, "code_context", None) or {}).get("repo") == "Final submission":
+            from app.repositories.coding import linked_suite
+            submission = linked_suite(self.session, session_record.id)
+            if submission and submission.result:
+                fields = ("source_code", "language", "runtime_ms", "passed_tests", "total_tests")
+                answer.code_submissions.append(InterviewCodeSubmission(
+                    stdout="", stderr="", **{k:submission.result[k] for k in fields}))
         self.session.add(answer)
         session_record.answered_questions += 1
 

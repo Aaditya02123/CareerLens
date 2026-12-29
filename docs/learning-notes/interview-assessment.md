@@ -14,22 +14,11 @@ Set `fit_threshold_strong` and `fit_threshold_neutral` when creating a blueprint
 
 ## Self-hosted code tests
 
-Follow the [Piston installation guide](https://github.com/engineer-man/piston#installation) on a dedicated, isolated Linux runner with cgroup v2. The optional `docker compose -f backend/compose.piston.yaml up -d` configuration requires a privileged container. Keep it away from application secrets, block outbound access for submitted jobs, restrict API access to the backend and install the desired language packages with Piston’s CLI. Check `GET /api/v2/runtimes` before enabling the feature.
+Each assessment uses a fixed question version. Enter standard input, expected output and positive points for 1 to 4 visible samples and 1 to 6 hidden cases. Add one reference program per selected language. Every program must pass the entire suite at its configured version before the officer approves publication. Cohort assignment captures current members. Assign again to include new members without resetting results.
 
-For a local runner or a private tunnel, set the following backend values. Replace 42 with the actual blueprint question ID.
+Run samples before confirming the single final submission. Every test runs separately. Trailing whitespace is ignored. Weighted mode computes 100 times passed points divided by possible points. All-or-nothing mode requires every case. Both modes include samples. Only sample output and errors are visible. Use synthetic test data since the isolated program receives stdin. A transport failure leaves the final attempt available. Every suite consumes an execution operation.
 
-```dotenv
-PISTON_URL=http://127.0.0.1:2000
-INTERVIEW_CODE_TESTS='{"42":[{"stdin":"3","expected":"6"},{"stdin":"5","expected":"10"}]}'
-```
-
-After saving an answer and before requesting evaluation, POST authenticated JSON to `/interview-preparation/sessions/{id}/answers/{answer_id}/run-code`.
-
-```json
-{"language":"python","source_code":"print(int(input()) * 2)"}
-```
-
-The service runs 1–10 cases in isolation and ignores trailing whitespace when comparing output. Use non-sensitive test data because programs can echo stdin. The latest run supplies measured correctness and source for complexity and clarity feedback. There is no automatic scratchpad execution. Apply request quotas and concurrency limits at deployment.
+A candidate can attach their final to a personal analyzed resume for three AI questions. Question generation receives the problem, constraints, language, a bounded source excerpt, counts and sample verdicts. Grading uses saved execution evidence. Hidden inputs, expected outputs and reference programs stay out of AI requests. The interview score measures explanation separately from execution correctness. Institution staff see assigned scores. Personal interview answers are private.
 
 ## Per-answer speech
 

@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { ArrowUpRight, Building2, UserRound, ShieldCheck, Layers, Users, BookOpen, Mail, Briefcase, History, Activity, ChartNoAxesColumn } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { Code2, ArrowUpRight, Building2, UserRound, ShieldCheck, Layers, Users, BookOpen, Mail, Briefcase, History, Activity, ChartNoAxesColumn } from 'lucide-react'
 import { organizationRequest as request } from '../../services/api/organizations'
 import { myUsage } from '../../services/api/usage'
 import Institution from '../auth/Institution'
@@ -10,7 +10,9 @@ import Platform from './Platform'
 import Lens from './Lens'
 import './workspace.css'
 
+const Coding = lazy(() => import('./Coding'))
 const links = {
+  coding: ['Coding assessments', Code2],
   dashboard: ['Student progress', ChartNoAxesColumn], sharing: ['Progress sharing', ShieldCheck],
   structure: ['Departments', Layers], members: ['People', Users], invite: ['Invitations', Mail],
   campaigns: ['Company drives', Briefcase], opportunities: ['Opportunities', Briefcase],
@@ -18,9 +20,9 @@ const links = {
   directory: ['Institutions', Building2], operations: ['Operations', Activity], usage: ['Usage & plans', ChartNoAxesColumn],
 }
 const menus = {
-  organization_admin: ['dashboard','campaigns','members','structure','invite','reviews','drives','history'],
-  placement_officer: ['dashboard','campaigns','drives','members','invite','reviews'],
-  mentor: ['reviews','dashboard'], candidate: ['reviews','opportunities','drives','sharing'], platform: ['directory','operations','usage'],
+  organization_admin: ['dashboard','campaigns','coding','members','structure','invite','reviews','drives','history'],
+  placement_officer: ['dashboard','campaigns','coding','drives','members','invite','reviews'],
+  mentor: ['reviews','dashboard'], candidate: ['reviews','opportunities','coding','drives','sharing'], platform: ['directory','operations','usage','coding'],
 }
 const subscribe = notify => {
   window.addEventListener('popstate', notify)
@@ -84,6 +86,9 @@ function Session({ user, platform, id, view, onNavigate, reload }) {
   const role = platform ? 'platform' : space?.role
   const pages = menus[role] || []
   const selected = pages.includes(view) ? view : pages[0]
+  const lab = <Suspense fallback={<p role="status">Loading coding assessments...</p>}>
+    <Coding scope={space?.organization.id || 0} space={space} />
+  </Suspense>
   const Icon = platform ? ShieldCheck : space ? Building2 : UserRound
   const title = platform ? 'Platform administration' : space?.organization.name || user.name
   const label = platform ? 'Platform administrator' : roles[role] || 'Personal workspace'
@@ -127,7 +132,7 @@ function Session({ user, platform, id, view, onNavigate, reload }) {
         <button disabled={busy} onClick={reload}>Refresh</button>
       </nav>
       <div className="min-w-0">
-        {platform ? <Platform key={selected} view={selected}/> : <fieldset disabled={busy} className="min-w-0 space-y-4">
+        {selected === 'coding' ? lab : platform ? <Platform key={selected} view={selected}/> : <fieldset disabled={busy} className="min-w-0 space-y-4">
           {busy && <p role="status">Saving…</p>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
@@ -139,7 +144,8 @@ function Session({ user, platform, id, view, onNavigate, reload }) {
             <Institution key={selected+role} view={selected} space={space} run={run}/>}
         </fieldset>}
       </div>
-    </div> : <Personal onNavigate={onNavigate} reload={reload}/>}
+    </div> : view === 'coding' ? <><a className="account-link" href="/workspace">Back to personal workspace</a>{lab}</> :
+      <Personal onNavigate={onNavigate} reload={reload}/>}
   </div>
 }
 
@@ -160,6 +166,7 @@ function Personal({ onNavigate, reload }) {
           {['Review your skills','Compare opportunities','Plan your learning','Practice and review'][i]}
         </button>)}
     </nav>
+    <a className="account-panel flex items-center gap-3" href="/workspace?view=coding"><Code2/>Coding assessments<ArrowUpRight size={16}/></a>
     {error ? <p role="alert">{error} <button className="account-link" onClick={reload}>Retry</button></p>
       : usage ? <section className="account-panel"><h2 className="font-medium">Activity · {usage.period} UTC</h2>
         <div className="mt-4 flex flex-wrap gap-6">{[['analyses','Résumé analyses'],['interviews','AI interviews'],['discoveries','Job searches']].map(([key,label]) =>

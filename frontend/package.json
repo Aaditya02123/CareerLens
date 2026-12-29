@@ -11,7 +11,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-java": "^6.0.3",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-python": "^6.2.1",
     "@mediapipe/tasks-vision": "0.10.22-rc.20250304",
+    "@uiw/react-codemirror": "^4.25.18",
     "lucide-react": "^1.79.0",
     "motion": "^14.14.0",
     "react": "^19.2.8",

@@ -31,6 +31,14 @@ With `REDIS_URL` and `TASK_QUEUE_KEY`, API and worker share encrypted time-limit
 
 The backend temporarily reads selected file bodies. New private snapshots persist derived metadata including paths, function names, calls, framework tags and line ranges. These can themselves be sensitive. Private file bodies, route literals and README content are excluded. Public samples may include redacted excerpts. Redaction is best effort. Previous saved interviews and historical snapshots are unchanged. Disconnect does not erase saved evidence. Use personal data controls for deletion. Hosted inference remains subject to repository and external AI consent.
 
+## Coding assessment boundary
+
+The application host never executes a submission or reference program. Follow [the isolated runner procedure](deployment.md) before configuring languages. Empty runtime settings disable execution. Runtime version matching and reference tests are functional checks. The operator must verify VM isolation, firewall policy and resource enforcement separately.
+
+The signed-in candidate projection omits reference programs, hidden inputs and expected outputs. Only sample cases return stdout and stderr. A single final produces aggregate counts, timing and score. Such aggregates can still leak information through inference, so use generated test data without secrets or personal identifiers. Restrict production bank authoring to trusted users. A person with prior author access may already know a solution. Keep reviewer and examinee duties separate. A scope change does not erase information already viewed.
+
+Candidates elect to start a personal interview after submission. Hosted models receive excerpts and results under AI privacy checks. Avoid including secrets in source. Institutional scores and candidate code are tied to membership. A personal interview copy persists under the candidate's resume until they remove it.
+
 ## Verification and remaining work
 
 Run the commands in the README. Set `TEST_POSTGRES_URL` to a disposable PostgreSQL instance to include the migration and two-user integration test. It creates a temporary schema inside a rolled-back transaction. CI supplies this variable. Opt-in model tests use separate flags. Run `npm audit` against the frontend lockfile and use pip-audit against the resolved backend environment after dependency updates. Advisory results are specific to the versions and database at scan time.

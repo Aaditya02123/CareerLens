@@ -41,7 +41,7 @@ def personal_graph(uid, resume_id=None):
             table = tables[name]
             yield table, table.c[key].in_(parents)
     if resume_id is None:
-        for name in ("applications", "user_learning_preferences", "privacy_preferences"):
+        for name in ("applications", "user_learning_preferences", "privacy_preferences", "coding_work"):
             table = tables[name]
             yield table, table.c.user_id == uid
 

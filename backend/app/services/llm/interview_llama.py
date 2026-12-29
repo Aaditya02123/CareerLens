@@ -346,7 +346,8 @@ def grade_answer(provider, *, answer, question, competency, criteria, job, paren
     dimensions = []
     if runs:
         run = runs[-1]
-        data["code"] = {"language": run.language, "source": run.source_code,
+        data["code"] = {"language": run.language, "source": run.source_code[:5500],
+                        "source_truncated": len(run.source_code) > 5500,
                         "passed": run.passed_tests, "total": run.total_tests,
                         "pass_rate": run.passed_tests / run.total_tests, "runtime_ms": run.runtime_ms}
         dimensions = ["correctness", "time_complexity", "space_complexity", "clarity"]
@@ -367,7 +368,7 @@ def grade_answer(provider, *, answer, question, competency, criteria, job, paren
             context["evidence_limit"] = reference["evidence_limit"]
     if reference.get("documentation"):
         context["source"] = reference["documentation"][0]["passage"][:450]
-    refusal = not runs and is_non_answer(answer.answer)
+    refusal = is_non_answer(answer.answer)
     verdict = None
     if not refusal and not runs and any(c.criterion_id == "technical_correctness" for c in criteria):
         main_point = _sentence(context["model_solution"].split(": ", 1)[-1])
@@ -429,7 +430,9 @@ def grade_answer(provider, *, answer, question, competency, criteria, job, paren
     if verdict == "incorrect":
         for row in rows:
             row["score"] = min(row["score"], 1)
-    code_feedback = [f"{dim}: {ratings[dim]}" for dim in dimensions]
+    code_feedback = [f"{dim}: {ratings[dim]}" for dim in dimensions] if ratings else []
+    if runs:
+        code_feedback.insert(0, f"Execution: {run.passed_tests}/{run.total_tests} tests passed.")
     improvements = list(dict.fromkeys(row["improvement_suggestion"] for row in rows))
     strengths = []
     if not non_answer and any(row["score"] >= 3 for row in rows):

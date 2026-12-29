@@ -15,6 +15,7 @@ from app.api.github_integration import router as github_integration_router
 from app.api.health import router as health_router
 from app.api.campus import router as campus_router
 from app.api.placement import router as placement_router
+from app.api.coding import router as coding_router
 from app.api.organizations import router as organizations_router
 from app.api.hybrid_matching import router as hybrid_matching_router
 from app.api.interview_evaluation import (
@@ -141,6 +142,7 @@ app.include_router(health_router)
 app.include_router(auth_router)
 _authenticated = [Depends(consent_context)]
 app.include_router(usage_router, dependencies=_authenticated)
+app.include_router(coding_router, dependencies=_authenticated)
 app.include_router(organizations_router, dependencies=_authenticated)
 app.include_router(placement_router, dependencies=_authenticated)
 app.include_router(campus_router, dependencies=_authenticated)

@@ -2,6 +2,8 @@ import { apiFetch, getAuthHeaders, snapshot } from './session'
 import { API_BASE_URL } from './config'
 
 export const organizationRequest = (path = '', method, data) => request('/organizations' + path, method, data)
+export const codingRequest = (scope, path = '', data) =>
+  request('/coding/' + scope + path, data ? 'POST' : 'GET', data)
 export const directory = after => request('/admin/organizations' + (after ? '?after=' + after : ''))
 export const govern = (id, data) => request('/admin/organizations/' + id, 'PATCH', data)
 export const operations = () => request('/admin/operations')

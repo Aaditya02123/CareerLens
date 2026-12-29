@@ -63,10 +63,14 @@ def test_answer_evidence(monkeypatch):
     monkeypatch.setattr(speech, "post_json", lambda *args: {
         "results": {"channels": [{"alternatives": [alt]}]}
     })
-    monkeypatch.setenv("PISTON_URL", "http://localhost:2000")
-    monkeypatch.setenv("INTERVIEW_CODE_TESTS", '{"42":[{"expected":"1"},{"expected":"2"}]}')
+    monkeypatch.setenv("PISTON_URL", "https://runner.example")
+    monkeypatch.setenv("PISTON_TOKEN", "x"*32)
+    monkeypatch.setenv("PISTON_VERIFIED_RUNTIMES", '{"python":"3.12.0"}')
+    monkeypatch.setattr("app.repositories.coding.linked_suite", lambda *_: SimpleNamespace(
+        result=dict(language="python", source_code="print(1)", version="3.12.0"),
+        statement={"samples":[{"expected":"1"}]}, suite=[{"expected":"2"}]))
     monkeypatch.setattr(code, "post_json", lambda *args: {
-        "run": {"code": 0, "stdout": "1\n", "stderr": "", "wall_time": 12}
+        "version":"3.12.0", "run": {"code": 0, "stdout": "1\n", "stderr": "", "wall_time": 12}
     })
     with Session(engine) as db:
         session = InterviewExecutionSession(

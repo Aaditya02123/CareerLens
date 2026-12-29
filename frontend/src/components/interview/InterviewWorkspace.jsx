@@ -281,6 +281,25 @@ export default function InterviewWorkspace({
     }
   }, [loadScorecard])
 
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('codingSession')
+    if (!id || !isValidSessionId(id)) return
+    let active = true
+    fetchInterviewExecutionSession(Number(id)).then(record => {
+      if (!active || record.questions?.[0]?.code_context?.repo !== 'Final submission') return
+      setActiveSessionId(record.id)
+      if (record.status === 'completed') {
+        setWorkspaceTab('review')
+        void loadSession(record.id)
+      } else {
+        setWorkspaceTab('take')
+        setSession(record)
+        setInterviewStage('room')
+      }
+    }).catch(() => { if (active) setGenerateError('Could not load this coding interview.') })
+    return () => { active = false }
+  }, [loadSession])
+
   const selected = githubRepoUrlsText.split(/[\n,]+/).map(item => item.trim()).filter(Boolean)
   const credential = githubPrivateToken.trim() || githubConnection
   function selectRepos(text) {

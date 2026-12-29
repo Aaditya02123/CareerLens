@@ -108,7 +108,8 @@ export default function LiveInterviewRoom({
     activeStreamRef.current = activeStream
   }, [activeStream])
 
-  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0)
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(() =>
+    Math.max(0, session?.questions?.findIndex(q => q.id === session?.next_question?.id) ?? 0))
   const [candidateAnswer, setCandidateAnswer] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')

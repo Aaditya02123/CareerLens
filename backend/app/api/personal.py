@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 
 EXPENSIVE = {
+    "coding_attempt", "verify_solution", "coding_interview", "create_coding_version",
     "accessible_repositories", "analyze_campaign", "upload_resume", "replace", "read_resume_analysis", "read_resume_text", "read_parsed_resume",
     "read_resume_skills", "create_interview_blueprint", "quick_start_resume_interview",
     "analyze_resume_github_repos", "discover_resume_github_repos", "execute_answer_code",
@@ -35,7 +36,7 @@ async def consent_context(request: Request, user: User = Depends(get_current_use
         return
     if request.scope["endpoint"].__name__ in EXPENSIVE:
         await run_in_threadpool(usage.rate_limit, user.id, db.bind)
-    mixed = any(word in request.url.path for word in ("interview", "github", "roadmap"))
+    mixed = any(word in request.url.path for word in ("interview", "github", "roadmap", "coding"))
     token = privacy_service.identity.set((user.id, request.state.session_id, getattr(db, "bind", None), mixed))
     try:
         yield
