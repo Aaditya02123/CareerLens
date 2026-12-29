@@ -103,6 +103,16 @@ def generate_questions(provider, plan, job, config, retry=False, missing=()):
             if symbol:
                 data["identifier"] = symbol[1]
             instruction = "Name a real function or variable in the excerpt and ask about its behavior. Ignore redacted values."
+            if code.get("structural"):
+                data.pop("excerpt")
+                data["observed_structure"] = code["code"].split(" | signals ")[0].replace(" | calls ", " invokes ")
+                data["identifier"] = code["symbol"]
+                data["file"] = code["file_path"]
+                data.pop("difficulty", None)
+                data.pop("role_requirements", None)
+                data["interview_angle"] = data.pop("skill")
+                if item.get("linked_claim"):
+                    data["unverified_resume_claim"] = item["linked_claim"]
         elif item["category"] == "project_based":
             data["project"] = (item["supporting_resume_evidence"] or "")[:420]
             instruction = "Name a concrete project feature and ask how the candidate implemented it."
@@ -117,16 +127,33 @@ def generate_questions(provider, plan, job, config, retry=False, missing=()):
             " Avoid generic goals, architecture or challenges. Start with How or What. One sentence only. No answers. End with a question mark. Under 30 words."
             + (" Include specific names and details." if retry else "")
         )
+        if code and code.get("structural"):
+            prompt = ("Write a single direct question to the candidate. Address them as you. "
+                      "Under 25 words. Follow this task: " + code["focus_hint"] +
+                      " Do not mention prompts, outlines or missing information. Never assume behavior or authorship. "
+                      "Use this exact symbol in the question: " + code["symbol"] + ". End with a question mark.")
         active = provider
         if code or item["category"] == "project_based":
             defence = defence or _route(provider, "project_defence")
             active = defence
         for attempt in range(2):
+            if attempt and code and code.get("structural"):
+                data = {"task": code["focus_hint"], "required_identifier": code["symbol"]}
+                prompt = ("Ask the candidate one question in under 25 words. Follow the task. "
+                          "Include the required_identifier verbatim. Do not request line numbers.")
             result = _ask(active, prompt, data, {key: {"type": "string", "minLength": 12, "maxLength": 400}})
             text = _question_text(result[key])
-            symbol = data.get("identifier")
-            if symbol and symbol.casefold() not in text.casefold():
-                prompt = "Ask one question about the exact identifier in the supplied code. Name it verbatim."
+            symbol = data.get("identifier") or data.get("required_identifier")
+            if code and code.get("structural") and re.search(
+                    r"\bdifficulty level|\badaptive difficulty|specific lines of code|which line", text, re.I):
+                prompt += " Ask what you would do. Avoid requesting line numbers or discussing difficulty."
+                continue
+            if symbol and not re.search(r"(?<!\w)" + re.escape(symbol) + r"(?!\w)", text, re.I):
+                if attempt and code.get("structural") and text.endswith("?") and not _changes_scenario(text, data["task"]):
+                    # Keep the model's question intact and cite the selected source separately.
+                    text = f"[{symbol}] {text}"
+                    break
+                prompt += " Name the exact supplied identifier verbatim."
                 continue
             if not _changes_scenario(text, data["task"]):
                 break
@@ -152,7 +179,9 @@ def _project_example(provider, question, project):
     fields["verification"] = TEXT
     result = _ask(
         provider,
-        "First explain exactly what the shown code does for the question, tracing its operations. "
+        ("Explain what the outline shows. Clearly label proposed behavior as hypothetical. "
+         "Never infer function bodies or personal contributions. " if project.get("evidence_limit") else
+         "First explain exactly what the shown code does for the question, tracing its operations. ") +
         "Choose the relevant source if available. Give an example input and expected result. No lists. "
         "Explain the mechanism and how to verify the outcome, one sentence per field, under 20 words. "
         "Do not assume there is a bug. Only the code excerpt proves implementation. "
@@ -334,6 +363,8 @@ def grade_answer(provider, *, answer, question, competency, criteria, job, paren
         context["resume_claim"] = reference["resume_claim"]
     if reference.get("code_excerpts"):
         context["repository"] = reference["code_excerpts"]
+        if reference.get("evidence_limit"):
+            context["evidence_limit"] = reference["evidence_limit"]
     if reference.get("documentation"):
         context["source"] = reference["documentation"][0]["passage"][:450]
     refusal = not runs and is_non_answer(answer.answer)
@@ -412,18 +443,47 @@ def grade_answer(provider, *, answer, question, competency, criteria, job, paren
     ))
 
 
-def decide_follow_up(provider, question, answer):
+def decide_follow_up(provider, question, answer, reference=None):
+    evidence = reference or getattr(question,"code_context",None)
+    context = {"question": question.question, "answer": answer.answer[:3000]}
+    instruction = "Choose continue if the answer addresses the question. Otherwise ask one specific clarification question under 20 words. Give a brief reason."
+    if evidence:
+        context["reference"] = {k:evidence.get(k) for k in ("file_path","symbol","code","structural")}
+        instruction = ("If the candidate claims a contribution, ask them to connect it to the supplied reference. "
+                       "Name the exact symbol if provided. Probe one concrete decision or failure case based on the answer. "
+                       "Treat static links as possibilities. Do not judge ownership. Continue if fully addressed.")
+    claim = evidence and evidence.get("symbol") and re.search(
+        r"\b(?:I|we)\s+(?:(?:personally|also|have|mainly)\s+)*(?:implemented|built|designed|developed|wrote|added|created|worked on|integrated|owned|handled)\b",
+        answer.answer[:3000], re.I)
+    if claim:
+        original = getattr(question, "code_context", None) or {}
+        if original.get("symbol") != evidence["symbol"]:
+            # Do not imply a dependency between unrelated parts of this project.
+            context.pop("question")
+        context["reference"].pop("code")
+        instruction = ("Ask how the candidate implemented or verified the claimed feature in the named symbol. "
+                       "Under 25 words. Ask one question about the claimed contribution. Include the exact symbol from reference. "
+                       "Probe a decision or failure path, without assuming authorship. End with a question mark. "
+                       "Required symbol: " + evidence["symbol"])
     result = _ask(
         provider,
-        "Choose continue if the answer addresses the question. Otherwise ask one specific "
-        "clarification question under 20 words. Give a brief reason.",
-        {"question": question.question, "answer": answer.answer[:3000]},
-        {"outcome": {"type": "string", "enum": ["continue", "ask_follow_up"]},
+        instruction, context,
+        {"outcome": {"type": "string", "enum": ["ask_follow_up"] if claim else ["continue", "ask_follow_up"]},
          "rationale": TEXT, "follow_up_question": {"type": "string", "maxLength": 240}},
     )
     if result["outcome"] == "continue":
         result.pop("follow_up_question")
     else:
+        if evidence and evidence.get("symbol"):
+            name = evidence["symbol"]
+            pattern = r"(?<!\w)" + re.escape(name) + r"(?!\w)"
+            if not re.search(pattern, result["follow_up_question"], re.I):
+                retry = _ask(provider, "Rewrite this question to include the exact identifier. End with a question mark.",
+                             {"question": result["follow_up_question"], "identifier": name},
+                             {"question": {"type":"string", "minLength":12, "maxLength":240}})
+                result["follow_up_question"] = retry["question"]
+            if not re.search(pattern, result["follow_up_question"], re.I):
+                raise AIProviderError("Follow-up omitted the referenced symbol.")
         result.update(follow_up_type="technical_clarification",
                       competency_reference=question.target_competency)
     return json.dumps(result)

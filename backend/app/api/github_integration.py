@@ -51,6 +51,21 @@ def complete_oauth(payload: Callback, current_user: User = Depends(get_current_u
     return github_oauth.exchange(current_user.id, payload.state, payload.code)
 
 
+class RepositoryPage(BaseModel):
+    connection: str = Field(min_length=1, max_length=512, repr=False, pattern=r"^[!-~]+$")
+    page: int = Field(ge=1,le=100,default=1)
+
+
+@router.post("/github/repositories", response_model=list[GitHubRepoSummary])
+def accessible_repositories(payload: RepositoryPage, current_user: User = Depends(get_current_user),
+                            db: Session = Depends(get_db)):
+    token = github_oauth.resolve(current_user.id, payload.connection)
+    try:
+        return GitHubRepoService(db).accessible(token, payload.page)
+    except GitHubRepoError as error:
+        raise HTTPException(400, str(error)) from None
+
+
 class Connection(BaseModel):
     connection: str = Field(pattern=r"^oauth:[a-zA-Z0-9_-]{43}$", repr=False)
 
@@ -144,19 +159,8 @@ def analyze_resume_github_repos(
         token = github_oauth.resolve(current_user.id, payload.github_token)
         target_refs = list(payload.repo_urls)
 
-        if not target_refs and payload.github_username:
-            try:
-                top_repos = service.list_public_repos_for_username(
-                    payload.github_username,
-                    github_token=token,
-                    limit=3,
-                )
-                target_refs = [repo.html_url for repo in top_repos]
-            except GitHubRepoError as error:
-                raise HTTPException(400, str(error)) from error
-
-        if not target_refs and analysis is not None and analysis.structured_resume:
-            target_refs = extract_github_repos_from_text(str(analysis.structured_resume))[:3]
+        if not target_refs:
+            raise HTTPException(422, "Choose at least one repository to inspect.")
 
         dossiers = []
         warnings: list[str] = []

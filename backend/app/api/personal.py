@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 
 EXPENSIVE = {
-    "analyze_campaign", "upload_resume", "replace", "read_resume_analysis", "read_resume_text", "read_parsed_resume",
+    "accessible_repositories", "analyze_campaign", "upload_resume", "replace", "read_resume_analysis", "read_resume_text", "read_parsed_resume",
     "read_resume_skills", "create_interview_blueprint", "quick_start_resume_interview",
     "analyze_resume_github_repos", "discover_resume_github_repos", "execute_answer_code",
     "submit_audio_answer", "evaluate_interview_answer", "evaluate_interview_answer_with_llm",

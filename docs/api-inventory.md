@@ -1,6 +1,6 @@
 # API and frontend coverage
 
-The FastAPI schema exposes 139 operations. 109 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
+The FastAPI schema exposes 140 operations. 110 have a corresponding path in the active app's client flows, including conditional branches. See [implementation status](implementation-status.md) for data sources and limits.
 
 Health, registration, login and email link requests and confirmations are public. Refresh requires the session cookie and a custom header. The API also serves framework documentation. Use /docs locally for payload definitions. Review callers in frontend/src/services/api and their consuming components when updating this table. The inventory test checks only verb and path drift.
 
@@ -139,6 +139,7 @@ Health, registration, login and email link requests and confirmations are public
 | `GET /interview-preparation/sessions/{session_id}/proctoring-summary` | Integrity review |
 | `POST /interview-preparation/sessions/{session_id}/answers/{answer_id}/model-answer` | Request exemplar |
 | `POST /interview-preparation/sessions/{session_id}/sync-roadmap` | Sync gaps |
+| `POST /github/repositories` | Page through authorized repository choices |
 | `GET /github/oauth/status` | OAuth setup only |
 | `GET /github/oauth/authorize-url` | Start GitHub consent |
 | `POST /github/oauth/callback` | Complete GitHub consent |

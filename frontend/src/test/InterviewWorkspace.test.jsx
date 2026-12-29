@@ -285,7 +285,7 @@ describe('InterviewWorkspace', () => {
       screen.getByText('Resume Claims vs. GitHub Code vs. Verbal Defense'),
     ).toBeInTheDocument()
     expect(screen.getByText('octo/plugs')).toBeInTheDocument()
-    expect(screen.getByText('Strong Verbal Ownership')).toBeInTheDocument()
-    expect(screen.getByText(/Bulk upload pattern detected/i)).toBeInTheDocument()
+    expect(screen.getByText('Strong technical explanation')).toBeInTheDocument()
+    expect(screen.queryByText(/Bulk upload pattern detected/i)).not.toBeInTheDocument()
   })
 })

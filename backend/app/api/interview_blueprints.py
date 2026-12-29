@@ -189,13 +189,15 @@ def quick_start_resume_interview(
     require_owned_resume(resume_id, current_user, db)
     req = request or ResumeInterviewQuickStartRequest()
 
+    if req.interview_type=="project_based" and not req.github_repo_urls:
+        raise HTTPException(422, "Choose a repository for Project Defence.")
     # Generate grounded blueprint
     config = InterviewBlueprintConfig(
         interview_type=req.interview_type,
         difficulty=req.difficulty,
         duration_minutes=req.duration_minutes,
         question_count=req.question_count,
-        github_repo_urls=req.github_repo_urls,
+        github_repo_urls=req.github_repo_urls, github_commits=req.github_commits,
         github_username=req.github_username,
         github_token=resolve(current_user.id, req.github_token),
         fit_threshold_strong=req.fit_threshold_strong,

@@ -83,3 +83,11 @@ Run Alembic from backend. Revisions 0001 and 0002 use current model metadata and
 ## Operational boundaries
 
 Browser camera analysis produces client-reported events. Optional Deepgram uploads send audio to an external service and can return word timing and speaker labels. Piston receives source and test input on a separate runner. Repository analysis can read public code. Treat all returned content as untrusted. Keep secrets server-side, bound requests and avoid logging raw inputs. A process health response does not establish database, file, model or provider readiness.
+
+## Project Defence
+
+InterviewWorkspace discovers suggestions separately from selection. The signed-in repository picker uses POST to keep connection handles out of URLs. Inspection and quick start accept selected URLs only. The browser supplies the preview commit map. The API rechecks GitHub access, visibility and the default branch commit before using a versioned cache entry. A changed commit invalidates the launch. The existing dossier, blueprint and question JSON fields retain the evidence snapshot and references. No schema change is required.
+
+The static reader skips symlinks, sensitive paths and files above 120 KB. It ranks up to 16 files with a 24,000-character limit per file and a 160,000-character total budget. Tree-sitter indexes Python, JavaScript, JSX, TypeScript, TSX and Java. Each file is bounded to 18,000 visited nodes and 60 symbols. Tags are syntactic hints. Possible cross-file calls use unique name matches and can miss dynamic dispatch or confuse aliases. Inspect coverage before drawing conclusions. Repository code is never executed.
+
+The existing project_based flow rotates question angles and repositories. The project_defence model writes questions against named symbols. Follow-ups rank references within the parent commit using the answer and attach server-selected evidence. A personal contribution claim can trigger a deeper question within existing session limits. Grading consumes project claims and references. Commit counts and fork status are context only.

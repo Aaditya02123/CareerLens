@@ -20,10 +20,10 @@ POLICIES = {
     "skill_proof": Policy("fast", 20, 800, "skill-proof.v1", "JOB_FIT_MODEL"),
     "roadmap": Policy("reasoning", 45, 1800, "roadmap.v2", "JOB_DISCOVERY_MODEL"),
     "questions": Policy("fast", 90, 960, "questions.v2", "INTERVIEW_OLLAMA_MODEL"),
-    "project_defence": Policy("reasoning", 60, 960, "defence.v2", "INTERVIEW_ASSESSMENT_MODEL"),
-    "follow_up": Policy("fast", 25, 640, "follow-up.v1", "INTERVIEW_OLLAMA_MODEL"),
-    "evaluation": Policy("reasoning", 75, 1800, "rubric.v2", "INTERVIEW_ASSESSMENT_MODEL"),
-    "exemplar": Policy("reasoning", 45, 1200, "exemplar.v2", "INTERVIEW_ASSESSMENT_MODEL"),
+    "project_defence": Policy("reasoning", 60, 960, "defence.v3", "INTERVIEW_ASSESSMENT_MODEL"),
+    "follow_up": Policy("fast", 25, 640, "follow-up.v2", "INTERVIEW_OLLAMA_MODEL"),
+    "evaluation": Policy("reasoning", 75, 1800, "rubric.v3", "INTERVIEW_ASSESSMENT_MODEL"),
+    "exemplar": Policy("reasoning", 45, 1200, "exemplar.v3", "INTERVIEW_ASSESSMENT_MODEL"),
     "legacy_evaluation": Policy("reasoning", 45, 1200, "legacy-evaluation.v2", "INTERVIEW_ASSESSMENT_MODEL"),
 }
 

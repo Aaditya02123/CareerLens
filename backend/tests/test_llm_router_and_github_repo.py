@@ -408,7 +408,7 @@ def test_blueprint_adaptive_scorecard_and_roadmap_loop():
         evaluations=[{"answer_id": 600, "weighted_score": 4.0}],
     )
     assert auth_summary is not None
-    assert auth_summary["verbal_defense_verdict"] == "Strong Verbal Ownership"
+    assert auth_summary["verbal_defense_verdict"] == "Strong technical explanation"
 
     sync_res = InterviewRoadmapSyncService(db).sync_gaps_to_roadmap(50)
     assert any("Automated Testing" in s for s in sync_res["added_skills"])

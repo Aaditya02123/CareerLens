@@ -31,6 +31,7 @@ from app.services.interview_execution_service import (
 )
 from app.services.llm.generator import LLMGenerationProvider
 from app.services.llm.interview_llama import decide_follow_up
+from app.services.project_defence import related
 from app.services.llm.router_generator import get_generation_provider
 from app.services.llm.observability import (
     GenerationFailureCategory,
@@ -98,8 +99,7 @@ def build_adaptive_decision_prompt(
         "declared_competencies": competency_names,
         "github_summary": (
             {
-                "repositories": github_context.get("repositories", []),
-                "authenticity_flags": github_context.get("authenticity_flags", []),
+                "repositories": [row["repo_full_name"] for row in github_context.get("repositories", []) if "repo_full_name" in row],
             }
             if isinstance(github_context, dict)
             else None
@@ -317,6 +317,7 @@ class AdaptiveInterviewService:
         follow_up_count = sum(
             1 for question in record.questions if question.is_follow_up
         )
+        reference = None
         if follow_up_count >= MAX_FOLLOW_UPS_PER_SESSION:
             payload = AdaptiveDecisionPayload(
                 outcome="continue",
@@ -372,6 +373,7 @@ class AdaptiveInterviewService:
             if callable(rollback):
                 rollback()
 
+            reference = related(getattr(blueprint,"github_context",None), parent_question, answer.answer)
             active_provider = provider or get_generation_provider("follow_up")
             correlation_id = new_correlation_id()
             operation_started_at = time.perf_counter()
@@ -388,7 +390,7 @@ class AdaptiveInterviewService:
                 ):
                     provider_started_at = time.perf_counter()
                     if provider is None:
-                        raw = decide_follow_up(active_provider, parent_question, answer)
+                        raw = decide_follow_up(active_provider, parent_question, answer, reference)
                     else:
                         raw = active_provider.generate(
                             system_prompt=(
@@ -502,7 +504,7 @@ class AdaptiveInterviewService:
                 ),
                 "relevance_reason": "Adaptive depth escalation grounded in the candidate's response.",
                 "code_context": (
-                    payload.code_context
+                    reference
                     or getattr(parent_question, "code_context", None)
                 ),
             }

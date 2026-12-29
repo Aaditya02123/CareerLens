@@ -117,6 +117,7 @@ class InterviewBlueprintConfig(BaseModel):
 
     focus_competencies: list[str] = Field(default_factory=list, max_length=20)
     github_repo_urls: list[str] = Field(default_factory=list, max_length=5)
+    github_commits: dict[str,str] = Field(default_factory=dict, max_length=5)
     github_username: str | None = Field(None, max_length=40)
     github_token: str | None = Field(default=None, max_length=512, pattern=r"^[!-~]+$", exclude=True, repr=False)
 
@@ -302,7 +303,7 @@ class BlueprintRubricCriterion(Base):
 
 class ResumeInterviewQuickStartRequest(InterviewBlueprintConfig):
     target_role: str = Field(default="Full Stack Engineer", min_length=1, max_length=180, pattern=r"\S")
-    interview_type: Literal["mixed", "technical", "behavioral", "scenario_based", "problem_solving"] = "mixed"
+    interview_type: Literal["mixed", "technical", "behavioral", "scenario_based", "problem_solving", "project_based"] = "mixed"
     difficulty: Literal["easy", "medium", "hard", "adaptive"] = "adaptive"
     duration_minutes: int = Field(default=30, ge=5, le=180)
     question_count: int = Field(default=5, ge=1, le=15)

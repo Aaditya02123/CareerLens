@@ -24,6 +24,9 @@ class GitHubCodeSnippet(BaseModel):
     end_line: int = Field(ge=1)
     language: str = "text"
     code: str
+    symbol: str = ""
+    commit_sha: str = ""
+    structural: bool = False
     focus_hint: str = ""
 
 
@@ -49,6 +52,8 @@ class GitHubRepoDossierPayload(BaseModel):
     repo_url: str
     default_branch: str = "main"
     commit_sha: str
+    evidence_index: dict[str, Any] = Field(default_factory=dict)
+    private: bool = False
     primary_language: str | None = None
     detected_frameworks: list[str] = Field(default_factory=list)
     key_files: list[str] = Field(default_factory=list)

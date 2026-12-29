@@ -55,7 +55,7 @@ def test_cloud_only_routing_schema_fallback_and_monitor(monkeypatch, caplog):
     def send(req, timeout):
         assert 0 < timeout <= 3
         data = json.loads(req.data)
-        assert "rubric.v2" in data["messages"][0]["content"]
+        assert "rubric.v3" in data["messages"][0]["content"]
         assert "untrusted evidence" in data["messages"][0]["content"]
         assert data["messages"][1]["content"] == "private answer"
         calls.append((req.host, req.get_header("Authorization")))

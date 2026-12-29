@@ -405,11 +405,11 @@ def _build_authenticity_summary(
     if avg_verbal is None:
         verbal_verdict = "Pending Verbal Evaluation"
     elif avg_verbal >= 3.6:
-        verbal_verdict = "Strong Verbal Ownership"
+        verbal_verdict = "Strong technical explanation"
     elif avg_verbal >= 2.6:
         verbal_verdict = "Moderate Defense — Probe Deeper"
     else:
-        verbal_verdict = "Weak Ownership — Gap Between Claims & Explanation"
+        verbal_verdict = "More implementation detail needed"
 
     return {
         "repositories": github_context.get("repositories", []),

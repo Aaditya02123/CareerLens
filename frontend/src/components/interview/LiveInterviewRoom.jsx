@@ -1255,7 +1255,7 @@ export default function LiveInterviewRoom({
                     </span>
                     <span className="text-[#849D9F]">/</span>
                     <span className="truncate font-mono text-[#EFF6F5]">
-                      {currentQuestion.code_context.file_path}
+                      {currentQuestion.code_context.file_path} {currentQuestion.code_context.commit_sha?.slice(0, 10)}
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs">
@@ -1286,7 +1286,7 @@ export default function LiveInterviewRoom({
                           <span className="w-7 shrink-0 select-none text-right text-[#849D9F]">
                             {(currentQuestion.code_context.start_line || 1) + idx}
                           </span>
-                          <span className="whitespace-pre">{lineText}</span>
+                          <span className={currentQuestion.code_context.structural ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}>{lineText}</span>
                         </div>
                       ))}
                   </code>

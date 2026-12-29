@@ -1,6 +1,14 @@
 # Implementation and verification ledger
 
-Phase 13 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 139 operations with 109 client paths. Earlier results below are historical.
+Phase 14 is under review. [Security controls](security.md), [deployment and recovery](deployment.md), [organizations](organizations.md) and [API coverage](api-inventory.md) describe the current implementation. The API exposes 140 operations with 110 client paths. Earlier results below are historical.
+
+## Phase 14 verification
+
+GitHub App user authorization, explicit repository selection, commit-pinned syntax indexes and Project Defence use the existing interview and task pipelines. See [the static analysis limits](architecture.md#project-defence) and [GitHub setup](../README.md#project-defence). Historical snapshots are unchanged. No new database columns are required.
+
+780 backend tests passed with PostgreSQL. Hosted inference, Ollama and Cloudinary opt-in tests were skipped. All 121 frontend tests passed. Lint and the production build passed with the existing large chunk warning. Local HTTPS staging passed service readiness, migration, account, queue, document and privacy smoke checks. A temporary browser account passed the Project Defence launch guard and selection checks at widths of 375 and 1280 pixels with no page overflow. The API and worker shared and removed a synthetic Redis grant, with cross-account access denied.
+
+A separate warm local Llama 3.2 3B run generated five questions from synthetic multi-language fixtures in 4.3 seconds. Two required separate source citations after the model omitted the symbol on retry. Some wording remained broad. A JWT implementation claim triggered a follow-up about token validation in login_user. This measured generation only. No live GitHub App installation, real private repository or hosted end-to-end interview was tested.
 
 ## Phase 13 verification
 
@@ -74,7 +82,7 @@ In a separate live local check with synthetic Python, FastAPI and PostgreSQL evi
 | Practice setup | Quick-start requires ownership. It uses the linked job or a resume-only role. Local Llama generated and evaluated a role-only interview against PostgreSQL. | Only job-linked interviews support roadmap sync. Existing historical synthetic postings were not deleted. |
 | Interview and review | Answer submission, adaptive decisions, evaluation, scorecard, exemplar, history and roadmap sync have API paths. Tests exercise contracts and scoring. | A live provider smoke test only checks generation. It does not validate grading quality, response time or a complete practice run. Documentation can be unavailable. Technical answers need independent review. |
 | Media and integrity | Voice mode can use browser recognition or optional audio upload. Deepgram transcription supports word timing. Filler removal uses pattern matching. Camera and browser events can be persisted and summarized. | Text cleanup does not infer missing facts. Device permission, browser support and detector errors matter. Client reports cannot establish cheating. No live device trial in this review. |
-| Integrations | GitHub OAuth for public profiles, optional private repository tokens, dossier inspection and the Piston API exist. | GitHub consent needs configured credentials. Piston has no client control. Plugs and Outreach Assistant remain external. |
+| Integrations | Public OAuth, GitHub App user authorization, fine-grained tokens, static Project Defence inspection and the Piston API exist. | GitHub consent needs configured credentials. Piston has no client control. Plugs and Outreach Assistant remain external. |
 | Older APIs | Legacy interview routes and separate tables remain mounted. Individual match variants, blueprint management and raw extraction endpoints are available separately. | No active UI callers for these standalone operations. External callers and historical data cannot be ruled out. |
 
 ## Historical baseline verification before Phase 2

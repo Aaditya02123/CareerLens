@@ -105,6 +105,49 @@ describe('Frontend Design & Flow Overhaul', () => {
     expect(document.activeElement).toBe(triggerBtn)
   })
 
+  it('pins only explicitly inspected Project Defence repositories and resets stale previews', async () => {
+    const user = userEvent.setup()
+    const url = 'https://github.com/demo/project'
+    const sha = 'a'.repeat(40)
+    vi.spyOn(resumesApi, 'fetchUserResumes').mockResolvedValue([{ id: 18, original_filename: 'Example.pdf' }])
+    vi.spyOn(resumesApi, 'fetchResumeAnalysis').mockResolvedValue({})
+    vi.spyOn(interviewEvalApi, 'fetchResumeInterviewSessions').mockResolvedValue([])
+    const start = vi.spyOn(interviewEvalApi, 'quickStartResumeInterview').mockRejectedValue(new Error('Offline'))
+    vi.spyOn(interviewProctoringApi, 'discoverResumeGithubRepos').mockResolvedValue({
+      discovered_repos: [{ full_name: 'demo/project', html_url: url }],
+    })
+    const inspect = vi.spyOn(interviewProctoringApi, 'analyzeResumeGithubRepos').mockResolvedValue({
+      dossiers: [{
+        repo_full_name: 'demo/project', commit_sha: sha, detected_frameworks: [],
+        authenticity_signals: { analyzed_commit_count: 1, is_fork: true },
+        evidence_index: {
+          commit: sha, coverage: { 'main.py': 'parsed' }, eligible_files: 1, folders: ['.'],
+          symbols: [{ file: 'main.py', symbol: 'login', start: 2, end: 4, calls: [], topics: [], possible_links: [] }],
+        },
+      }],
+    })
+    render(<InterviewWorkspace defaultTab="take" />)
+    const option = await screen.findByRole('checkbox', { name: 'demo/project' })
+    expect(option).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Project Defence' }))
+    const begin = screen.getByRole('button', { name: /Start practice/i })
+    await user.click(begin)
+    expect(start).not.toHaveBeenCalled()
+    await user.click(option)
+    const preview = screen.getByRole('button', { name: 'Inspect selection' })
+    await user.click(preview)
+    expect(inspect).toHaveBeenCalledWith(18, { repoUrls: [url], githubToken: '' })
+    expect(await screen.findByRole('link', { name: /main.py/ })).toHaveAttribute('href', url + '/blob/' + sha + '/main.py#L2-L4')
+    await user.click(option)
+    expect(screen.queryByText('login')).not.toBeInTheDocument()
+    await user.click(option)
+    await user.click(preview)
+    await user.click(begin)
+    expect(start).toHaveBeenCalledWith(18, expect.objectContaining({
+      interview_type: 'project_based', github_repo_urls: [url], github_commits: { 'demo/project': sha },
+    }))
+  })
+
   it('lets candidates choose Type answers before requesting camera or mic permissions', async () => {
     const getUserMediaMock = vi.fn()
     navigator.mediaDevices = { getUserMedia: getUserMediaMock }

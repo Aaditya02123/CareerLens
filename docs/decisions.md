@@ -455,3 +455,7 @@ Use the existing PostgreSQL cluster for durable work instead of adding a broker 
 ## 2026-12-28 - Usage reservations and provider accounting
 
 Use PostgreSQL transaction-scoped advisory locks per account, shared by API processes and workers. Logical service credits settle once for completed queue tasks. Keep physical AI attempts separate so a retry remains visible in capacity and provider costs. Use finite configurable limits independent of billing. Leave costs unknown without explicit rates. Measure retained document versions from stored bytes and decode browser audio locally with PyAV before authorizing transcription. See [usage controls](usage.md).
+
+## Phase 14 · GitHub evidence
+
+Use selected-repository GitHub App user authorization and short-lived encrypted Redis handles across queue workers. Keep public OAuth compatible. Separate discovery, selection and analysis to avoid implicit reuse of unrelated projects. Pin the existing JSON dossier to a commit and index version. Use bounded Tree-sitter parsing without installing dependencies from candidate repositories. Retain structural references for private code and expose sampling limitations. Treat fork and commit metadata as contextual information only.

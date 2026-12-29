@@ -18,9 +18,6 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
   const unverifiedSkills = Array.isArray(authenticitySummary?.unverified_resume_skills)
     ? authenticitySummary.unverified_resume_skills
     : []
-  const flags = Array.isArray(authenticitySummary?.authenticity_flags)
-    ? authenticitySummary.authenticity_flags
-    : []
   const missingPractices = Array.isArray(authenticitySummary?.missing_engineering_practices)
     ? authenticitySummary.missing_engineering_practices
     : []
@@ -51,7 +48,7 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
           </div>
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--cl-accent)]">
-              Ownership &amp; Gap Loop
+              Project Defence
             </p>
             <h3 className="text-base font-medium text-[var(--cl-text)]">
               {authenticitySummary
@@ -119,9 +116,8 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
                     <span className="truncate">{repo.repo_full_name}</span>
                   </div>
                   <p className="text-[11px] text-[var(--cl-muted)]">
-                    {repo.analyzed_commit_count} commits •{' '}
-                    {repo.single_bulk_dump_suspected ? 'Bulk dump pattern' : 'Incremental'} •{' '}
-                    Tests: {repo.has_tests ? 'Yes' : 'Missing'}
+                    {repo.analyzed_commit_count} commits sampled{repo.is_fork && ' (fork)'}. History alone cannot establish authorship.
+                    {' '}Tests {repo.has_tests ? 'detected' : 'not detected in sample'}.
                   </p>
                 </div>
               ))}
@@ -138,7 +134,7 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
                 3. Defended Verbally in Interview
               </p>
               <p className="text-sm font-semibold text-[var(--cl-text)]">
-                {authenticitySummary.verbal_defense_verdict || 'Pending Evaluation'}
+                {authenticitySummary.verbal_defense_verdict?.replace(/verbal ownership/i, 'technical explanation') || 'Pending Evaluation'}
               </p>
               {authenticitySummary.verbal_defense_score !== null &&
                 authenticitySummary.verbal_defense_score !== undefined && (
@@ -149,18 +145,15 @@ export default function AuthenticityAuditCard({ sessionId, authenticitySummary }
             </div>
           </div>
 
-          {(flags.length > 0 || missingPractices.length > 0) && (
+          {(missingPractices.length > 0) && (
             <div className="rounded-xl border border-[var(--cl-warning)]/30 bg-[var(--cl-warning-soft)] p-3.5 space-y-1.5 text-xs">
               <p className="flex items-center gap-1.5 font-semibold text-[var(--cl-warning)] text-[11px] uppercase tracking-wider">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Authenticity &amp; Engineering Signals
+                Engineering practices to review
               </p>
               <ul className="list-disc pl-5 space-y-1 text-[var(--cl-warning)] text-[11px]">
-                {flags.map((flag, idx) => (
-                  <li key={`flag-${idx}`}>{flag}</li>
-                ))}
                 {missingPractices.map((practice, idx) => (
-                  <li key={`practice-${idx}`}>Missing practice: {practice}</li>
+                  <li key={`practice-${idx}`}>{practice}</li>
                 ))}
               </ul>
             </div>

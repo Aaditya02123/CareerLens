@@ -83,7 +83,11 @@ def enqueue(db, user, sid, spec):
             raise HTTPException(422, "Check the task settings.") from None
         spec.options = parsed.model_dump(mode="json")
         if getattr(parsed, "github_token", None):
-            spec.options["github_token"] = github_oauth.resolve(user.id, parsed.github_token)
+            if not github_oauth.shared.enabled():
+                raise HTTPException(503, "Authenticated GitHub tasks require shared connection storage.")
+            token = github_oauth.resolve(user.id, parsed.github_token)
+            spec.options["github_token"] = (parsed.github_token if parsed.github_token.startswith("oauth:")
+                                            else github_oauth.grant(user.id,token))
     payload = spec.model_dump()
     digest = hashlib.sha256(json.dumps([sid, payload], sort_keys=True).encode()).hexdigest()
     existing = tasks.duplicate(db, user.id, digest)

@@ -12,6 +12,7 @@ def project_claims(resume, repo_name):
 
 def project_evidence(question, blueprint=None):
     """Use the original question for follow-ups. Never mix unrelated repositories."""
+    follow_reference = getattr(question,"code_context",None) if getattr(question,"is_follow_up",False) else None
     if getattr(question, "is_follow_up", False):
         question = getattr(question, "parent_question", None) or question
     source = getattr(question, "blueprint_question", None) or question
@@ -20,11 +21,15 @@ def project_evidence(question, blueprint=None):
     snapshot = getattr(blueprint, "github_context", None) or {}
     claim = getattr(source, "supporting_resume_evidence", None) or ""
     code = getattr(source, "code_context", None) or {}
+    if follow_reference and follow_reference.get("repo")==code.get("repo") and follow_reference.get("commit_sha")==code.get("commit_sha"):
+        code=follow_reference
+    if code.get("structural"):
+        context_note = "Static outline only. No implementation bodies. Do not infer missing behavior or authorship."
     if not code and getattr(source, "category", "project_based") != "project_based":
         return {"topics": getattr(source, "expected_answer_topics", None) or []}
     links = extract_github_repos_from_text(claim)
     repo = code.get("repo") or (links[0] if len(links) == 1 else claim)
-    context = {}
+    context = {"evidence_limit":context_note} if code.get("structural") else {}
     if claim and claim != code.get("repo"):
         context["resume_claim"] = redact_secrets(claim)[:600]
     for dossier in snapshot.get("dossiers", []):

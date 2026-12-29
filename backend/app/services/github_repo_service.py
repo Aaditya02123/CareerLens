@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.services.usage import counted
+from app.services.repository_index import build_index, outline, SENSITIVE, LANGUAGES
 from app.core.outbound import open_provider, read_text
 from app.models.github_dossier import (
     GitHubAuthenticitySignals,
@@ -219,6 +220,9 @@ def extract_github_repos_from_text(text: str) -> list[str]:
 
 def is_sensitive_or_ignored_path(path: str) -> bool:
     """Return True for secrets, binaries, lockfiles, and vendor directories."""
+    if (not path or len(path)>240 or any(ord(c)<32 for c in path) or SENSITIVE.search(path)
+            or any(part in ("", ".", "..") for part in path.split("/"))):
+        return True
     parts = [part.lower() for part in path.split("/") if part]
     if any(part in _IGNORED_DIR_SEGMENTS for part in parts[:-1]):
         return True
@@ -272,6 +276,8 @@ def _default_github_get(path: str, token: str | None = None) -> Any:
 def _score_file_priority(path: str) -> int:
     lower = path.lower()
     name = lower.rsplit("/", 1)[-1]
+    if re.search(r"auth|login|security|middleware|permission", name):
+        return 105
     if name in {"package.json", "pyproject.toml", "requirements.txt", "go.mod", "dockerfile"}:
         return 100
     if name == "readme.md":
@@ -413,13 +419,13 @@ def _evaluate_authenticity(
 
     flags: list[str] = []
     if is_fork:
-        flags.append("Repository is forked; verify original candidate commits vs upstream template.")
+        flags.append("GitHub labels this project a fork. Ask which work was adapted or added.")
     if single_bulk_dump:
         flags.append(
-            f"Bulk upload pattern detected ({commit_count} commits across {len(non_empty_code_files)} source files); probe line-by-line authorship."
+            f"Only {commit_count} recent commits were returned. Imports and squash merges can limit history."
         )
     if not has_tests:
-        flags.append("No automated unit or integration test suite detected in repository.")
+        flags.append("No test suite identified in the inspected sample.")
     if not has_error_handling and len(non_empty_code_files) >= 3:
         flags.append("Limited explicit exception/error handling observed in sampled source files.")
     if len(unverified_skills) >= 3:
@@ -427,9 +433,7 @@ def _evaluate_authenticity(
             f"Resume lists {len(unverified_skills)} skills not observed in this repository; cross-check via scenario questions."
         )
 
-    if single_bulk_dump or is_fork:
-        verdict = "surface_or_template"
-    elif incremental_development and has_tests and len(detected_frameworks) >= 2:
+    if has_tests and has_error_handling and len(detected_frameworks) >= 2:
         verdict = "verified_depth"
     elif len(non_empty_code_files) >= 3 and len(detected_frameworks) >= 1:
         verdict = "moderate_evidence"
@@ -505,6 +509,20 @@ class GitHubRepoService:
             if isinstance(item, dict) and item.get("full_name") and item.get("html_url")
         ]
 
+    def accessible(self, token, page):
+        rows = self._http_get(f"/user/repos?sort=updated&per_page=20&page={page}", token)
+        if not isinstance(rows,list):
+            raise GitHubRepoError("Unable to load your authorized repositories.")
+        result=[]
+        for row in rows:
+            if not isinstance(row,dict) or not isinstance(row.get("full_name"),str):
+                continue
+            name="/".join(parse_github_repo_identifier(row["full_name"]))
+            result.append(GitHubRepoSummary(full_name=name,html_url="https://github.com/"+name,
+                private=row.get("private") is not False or row.get("visibility")=="internal",
+                language=row.get("language"),fork=bool(row.get("fork")),source="github_profile"))
+        return result
+
     @counted("repositories")
     def inspect_repository(
         self,
@@ -524,19 +542,19 @@ class GitHubRepoService:
 
         default_branch = str(repo_meta.get("default_branch") or "main")
         is_fork = bool(repo_meta.get("fork"))
-        is_private = bool(repo_meta.get("private"))
-        html_url = str(repo_meta.get("html_url") or f"https://github.com/{repo_full_name}")
+        is_private = repo_meta.get("private") is not False or repo_meta.get("visibility") in ("private","internal")
+        html_url = f"https://github.com/{repo_full_name}"
 
         commits = self._http_get(
             f"/repos/{owner}/{repo}/commits?sha={parse.quote(default_branch)}&per_page=15",
             github_token,
         )
-        if not isinstance(commits, list) or not commits:
-            commit_sha = default_branch
-            commits_list: list[dict[str, Any]] = []
-        else:
-            commit_sha = str(commits[0].get("sha") or default_branch)
-            commits_list = [c for c in commits if isinstance(c, dict)]
+        if not isinstance(commits, list) or not commits or not isinstance(commits[0],dict):
+            raise GitHubRepoError("No accessible commits on the default branch.")
+        commit_sha = str(commits[0].get("sha") or "")
+        if not re.fullmatch(r"[a-fA-F0-9]{7,64}", commit_sha):
+            raise GitHubRepoError("Missing GitHub commit reference.")
+        commits_list = [c for c in commits if isinstance(c, dict)]
 
         # Return cached dossier when commit SHA matches
         cached_row = None
@@ -554,10 +572,12 @@ class GitHubRepoService:
             _LOGGER.warning(
                 "Could not query GitHub dossier cache for %s: %s",
                 repo_full_name,
-                exc,
+                type(exc).__name__,
             )
             cached_row = None
-        if cached_row is not None and isinstance(cached_row.dossier_json, dict) and cached_row.dossier_json:
+        if (cached_row is not None and isinstance(cached_row.dossier_json, dict)
+                and cached_row.dossier_json.get("evidence_index", {}).get("version")==1
+                and cached_row.is_private == is_private):
             payload = GitHubRepoDossierPayload.model_validate(cached_row.dossier_json)
             if structured_resume is not None or categorized_skills is not None:
                 # Re-score only resume skill alignment while preserving structural signals from full tree
@@ -589,7 +609,7 @@ class GitHubRepoService:
             for entry in tree_entries
             if isinstance(entry, dict)
             and entry.get("type") == "blob"
-            and entry.get("path")
+            and entry.get("path") and entry.get('mode') not in ('120000','160000')
             and not is_sensitive_or_ignored_path(str(entry["path"]))
             and int(entry.get("size") or 0) <= 120_000
         ]
@@ -597,7 +617,16 @@ class GitHubRepoService:
         ranked_paths = sorted(
             all_blob_paths,
             key=lambda p: (-_score_file_priority(p), len(p), p),
-        )[:10]
+        )
+        # Reserve room for different layers before filling the rest by priority.
+        representatives = []
+        for pattern in (r"auth|login|security", r"routes?|controllers?|api", r"models?|schema|entity",
+                        r"tests?|spec", r"services?|client", r"algorithm|rank|sort|search", r"main|app|server"):
+            candidate = next((p for p in ranked_paths if os.path.splitext(p)[1].lower() in LANGUAGES
+                              and re.search(pattern, p, re.I)), None)
+            if candidate:
+                representatives.append(candidate)
+        ranked_paths = list(dict.fromkeys(representatives + ranked_paths))[:16]
 
         def fetch_file(path):
             try:
@@ -608,24 +637,34 @@ class GitHubRepoService:
                 encoded = response.get("content") if isinstance(response, dict) else None
                 if isinstance(encoded, str) and encoded.strip():
                     decoded = base64.b64decode(encoded).decode("utf-8", errors="ignore")
-                    return redact_secrets(decoded[:6000])
+                    return decoded[:24001]
             except (GitHubRepoError, ValueError):
                 pass
             return ""
 
         # Only network reads run concurrently. Keep ranking and database writes ordered.
         file_contents: dict[str, str] = {}
-        remaining = 40_000
+        clipped = set()
+        remaining = 160_000
         with ThreadPoolExecutor(max_workers=4) as pool:
             for path, text in zip(ranked_paths, pool.map(fetch_file, ranked_paths)):
                 if text and remaining:
-                    file_contents[path] = text[:remaining]
+                    limit = min(remaining, 24000)
+                    if len(text)>limit:
+                        clipped.add(path)
+                    file_contents[path] = text[:limit]
                     remaining -= len(file_contents[path])
 
+        index = build_index(file_contents, all_blob_paths, commit_sha, is_private,
+                            bool(tree_data.get("truncated")) if isinstance(tree_data, dict) else True)
+        for path in clipped:
+            index["coverage"][path] = "partial"
+        index["unavailable"] = [p for p in ranked_paths if p not in file_contents]
+        file_contents = {p:redact_secrets(t) for p,t in file_contents.items()}
         detected_frameworks = _detect_frameworks(all_blob_paths, file_contents)
         snippets: list[GitHubCodeSnippet] = []
         for path, text in file_contents.items():
-            if len(snippets) >= 4:
+            if is_private or len(snippets) >= 4:
                 break
             snippet = _extract_meaningful_snippet(
                 repo_full_name=repo_full_name,
@@ -633,7 +672,15 @@ class GitHubRepoService:
                 content=text,
             )
             if snippet is not None:
+                snippet.commit_sha=commit_sha
                 snippets.append(snippet)
+
+        if is_private:
+            for row in index["symbols"][:8]:
+                snippets.append(GitHubCodeSnippet(repo=repo_full_name, file_path=row["file"],
+                    start_line=row["start"], end_line=row["end"], symbol=row["symbol"], code=outline(row),
+                    language="structure", structural=True, commit_sha=commit_sha,
+                    focus_hint="Static structure only. Private file bodies are omitted."))
 
         signals, missing_practices = _evaluate_authenticity(
             repo_full_name=repo_full_name,
@@ -653,15 +700,15 @@ class GitHubRepoService:
         )
         readme_isolated = (
             isolate_untrusted_text(file_contents[readme_key][:900], source=f"{repo_full_name}/{readme_key}")
-            if readme_key
+            if readme_key and not is_private
             else None
         )
 
         arch_summary = (
             f"{repo_full_name} ({repo_meta.get('language') or 'Multi-language'}) implements "
             f"{', '.join(detected_frameworks[:6]) if detected_frameworks else 'custom source modules'} across "
-            f"{len(all_blob_paths)} inspected files on branch '{default_branch}' "
-            f"({signals.analyzed_commit_count} recent commits analyzed; tests={'yes' if signals.has_tests else 'no'})."
+            f"{len(file_contents)} sampled files out of {len(all_blob_paths)} eligible paths on branch '{default_branch}' "
+            f"(test files {'detected' if signals.has_tests else 'not observed'})."
         )
 
         dossier_payload = GitHubRepoDossierPayload(
@@ -669,6 +716,7 @@ class GitHubRepoService:
             repo_url=html_url,
             default_branch=default_branch,
             commit_sha=commit_sha,
+            private=is_private, evidence_index=index,
             primary_language=repo_meta.get("language"),
             detected_frameworks=detected_frameworks,
             key_files=ranked_paths,
@@ -692,7 +740,11 @@ class GitHubRepoService:
                 is_private=is_private,
                 dossier_json=dossier_payload.model_dump(mode="json"),
             )
-            self.db.add(row)
+            if cached_row is not None:
+                cached_row.dossier_json = row.dossier_json
+                cached_row.is_private = is_private
+            else:
+                self.db.add(row)
             self.db.commit()
         except Exception as exc:
             self.db.rollback()

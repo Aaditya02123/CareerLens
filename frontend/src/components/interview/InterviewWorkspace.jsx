@@ -15,7 +15,6 @@ import {
   ArrowRight,
   HelpCircle,
   GitBranch,
-  ShieldCheck,
   Code2,
   Lock,
 } from 'lucide-react'
@@ -33,7 +32,8 @@ import {
   syncInterviewGapsToRoadmap,
 } from '../../services/api/interviewProctoring'
 import { fetchUserResumes, fetchResumeAnalysis } from '../../services/api/resumes'
-import { connectGitHub, disconnectGitHub } from '../../services/api/githubOAuth'
+import RepositoryEvidence from './RepositoryEvidence'
+import { accessibleGitHub, connectGitHub, disconnectGitHub } from '../../services/api/githubOAuth'
 import { fetchJob } from '../../services/api/jobs'
 import InterviewScorecard from './scorecard/InterviewScorecard'
 import HardwareCheckScreen from './HardwareCheckScreen'
@@ -81,7 +81,9 @@ export default function InterviewWorkspace({
   const [generatingSession, setGeneratingSession] = useState(false)
   const [generateError, setGenerateError] = useState('')
 
-  // GitHub Code Deep-Dive & Authenticity Configuration
+  const [defence, setDefence] = useState(false)
+  const [page, setPage] = useState(1)
+  const [listed, setListed] = useState(null)
   const [githubUsername, setGithubUsername] = useState('')
   const [githubRepoUrlsText, setGithubRepoUrlsText] = useState('')
   const [githubConnection, setGithubConnection] = useState('')
@@ -214,9 +216,6 @@ export default function InterviewWorkspace({
           const repos = res?.discovered_repos || []
           setDiscoveredRepos(repos)
           setGithubOauthConfigured(Boolean(res?.oauth_configured))
-          if (repos.length > 0) {
-            setGithubRepoUrlsText((prev) => prev || repos.map((r) => r.html_url).join(', '))
-          }
         })
         .catch(() => {
           if (isMounted) setDiscoveredRepos([])
@@ -282,6 +281,29 @@ export default function InterviewWorkspace({
     }
   }, [loadScorecard])
 
+  const selected = githubRepoUrlsText.split(/[\n,]+/).map(item => item.trim()).filter(Boolean)
+  const credential = githubPrivateToken.trim() || githubConnection
+  function selectRepos(text) {
+    setGithubRepoUrlsText(text)
+    setGithubDossiers([])
+    setGithubWarnings([])
+    setGithubError('')
+  }
+  async function listRepos(next = 1, connection = credential) {
+    setGithubInspecting(true)
+    setGithubError('')
+    try {
+      const rows = connection ? await accessibleGitHub(connection, next)
+        : (await discoverResumeGithubRepos(selectedResumeId, githubUsername)).discovered_repos
+      setListed(rows)
+      setPage(next)
+    } catch (err) {
+      setGithubError(err.message)
+    } finally {
+      setGithubInspecting(false)
+    }
+  }
+
   async function handleGithubConnection() {
     setGithubError('')
     setGithubInspecting(true)
@@ -289,12 +311,18 @@ export default function InterviewWorkspace({
       if (githubConnection) {
         await disconnectGitHub(githubConnection)
         setGithubConnection('')
+        setGithubUsername('')
+        setListed(null)
+        selectRepos('')
         return
       }
       const { username, connection } = await connectGitHub()
       setGithubConnection(connection)
       setGithubUsername(username)
       setGithubPrivateToken('')
+      setShowPrivateTokenField(false)
+      selectRepos('')
+      await listRepos(1, connection)
     } catch (error) {
       setGithubError(error.message)
     } finally {
@@ -308,22 +336,14 @@ export default function InterviewWorkspace({
     setGithubError('')
     setGithubWarnings([])
 
-    const repoUrls = githubRepoUrlsText
-      .split(/[\n,]+/)
-      .map((item) => item.trim())
-      .filter(Boolean)
-
+    setGithubDossiers([])
     try {
       const result = await analyzeResumeGithubRepos(selectedResumeId, {
-        repoUrls,
-        githubUsername,
-        githubToken: githubPrivateToken.trim() || githubConnection,
+        repoUrls: selected,
+        githubToken: credential,
       })
       setGithubDossiers(result?.dossiers || [])
       setGithubWarnings(result?.warnings || [])
-      if ((result?.dossiers || []).length > 0 && !githubRepoUrlsText) {
-        setGithubRepoUrlsText(result.dossiers.map((d) => d.repo_url).join(', '))
-      }
     } catch (err) {
       setGithubError(err?.message || 'Could not inspect GitHub repositories.')
     } finally {
@@ -338,6 +358,11 @@ export default function InterviewWorkspace({
       return
     }
 
+    if (selected.length > 3 || (defence && (!selected.length || githubDossiers.length !== selected.length ||
+        githubDossiers.some(d => !d.evidence_index?.symbols?.length)))) {
+      setGenerateError('Select and inspect one to three repositories with indexed symbols before starting.')
+      return
+    }
     const finalRole = isCustomRole ? customRoleInput.trim() || 'Software Engineer' : targetRole
     const launch = ++launchId.current
     setGeneratingSession(true)
@@ -354,31 +379,27 @@ export default function InterviewWorkspace({
     }
     setGenerateError('')
 
-    const repoUrls = githubRepoUrlsText
-      .split(/[\n,]+/)
-      .map((item) => item.trim())
-      .filter(Boolean)
-
     const payload = {
       target_role: finalRole,
-      interview_type: 'mixed',
+      interview_type: defence ? 'project_based' : 'mixed',
       difficulty: 'adaptive',
       duration_minutes: durationMinutes,
       question_count: questionCount,
       job_id: linkedJobId || null,
     }
-    if (repoUrls.length > 0) {
-      payload.github_repo_urls = repoUrls
-    }
-    if (githubUsername.trim()) {
-      payload.github_username = githubUsername.trim()
-    }
-    if (githubPrivateToken.trim() || githubConnection) {
-      payload.github_token = githubPrivateToken.trim() || githubConnection
+    if (selected.length) {
+      payload.github_repo_urls = selected
+      if (credential) payload.github_token = credential
+      if (githubDossiers.length === selected.length) {
+        payload.github_commits = Object.fromEntries(githubDossiers.map(d => [d.repo_full_name, d.commit_sha]))
+      }
     }
 
     try {
       const startedSession = await quickStartResumeInterview(selectedResumeId, payload)
+      setGithubPrivateToken('')
+      setListed(null)
+      selectRepos('')
 
       if (launchId.current !== launch) return
       setSession(startedSession)
@@ -678,7 +699,8 @@ export default function InterviewWorkspace({
                           <button
                             key={r.id}
                             type="button"
-                            onClick={() => setSelectedResumeId(r.id)}
+                            disabled={githubInspecting || generatingSession}
+                            onClick={() => { selectRepos(''); setGithubPrivateToken(''); setListed(null); setSelectedResumeId(r.id) }}
                             className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-all ${
                               isSelected
                                 ? 'border-[var(--cl-accent)] bg-[var(--cl-accent)]/5 shadow-sm ring-1 ring-[var(--cl-accent)]/30'
@@ -775,141 +797,71 @@ export default function InterviewWorkspace({
                   </div>
                 )}
 
-                {/* Step 3: GitHub Repository Deep Inspection (Code + Authenticity) */}
                 {selectedResumeId && (
-                  <div className="rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)]/60 p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <GitBranch className="h-4 w-4 text-[var(--cl-accent)]" />
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cl-text)]">
-                          GitHub Code Cross-Examination &amp; Authenticity (Optional)
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)] px-2 py-0.5 text-[10px] text-[var(--cl-muted)]">
-                        <Lock className="h-2.5 w-2.5 text-[var(--cl-success)]" />
-                        Read-Only • Secret-Redacted
-                      </span>
-                    </div>
-
-                    <p className="text-[11px] text-[var(--cl-muted)] leading-relaxed">
-                      Attach your GitHub repo URL(s) or username so the interviewer inspects real code snippets alongside broad resume skill questions and verifies project ownership.
-                    </p>
-
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <div>
-                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)] mb-1">
-                          GitHub Repo URLs (comma-separated)
-                        </label>
-                        <input
-                          type="text"
-                          value={githubRepoUrlsText}
-                          onChange={(e) => setGithubRepoUrlsText(e.target.value)}
-                          placeholder="https://github.com/user/project"
-                          className="w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2 text-xs text-[var(--cl-text)] outline-none focus:border-[var(--cl-accent)]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--cl-muted)] mb-1">
-                          Or GitHub Username
-                        </label>
-                        <input
-                          type="text"
-                          value={githubUsername}
-                          onChange={(e) => setGithubUsername(e.target.value)}
-                          placeholder="e.g. Aaditya02123"
-                          className="w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2 text-xs text-[var(--cl-text)] outline-none focus:border-[var(--cl-accent)]"
-                        />
-                      </div>
-                    </div>
-
-                    {discoveredRepos.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="text-[var(--cl-muted)] font-semibold uppercase tracking-wider">
-                          Found in resume:
-                        </span>
-                        {discoveredRepos.map((repo) => (
-                          <button
-                            key={repo.full_name}
-                            type="button"
-                            onClick={() => setGithubRepoUrlsText(repo.html_url)}
-                            className="rounded-lg border border-[var(--cl-accent)]/30 bg-[var(--cl-accent)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--cl-accent)] hover:bg-[var(--cl-accent)]/20 transition"
-                          >
-                            {repo.full_name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setShowPrivateTokenField((prev) => !prev)}
-                        className="text-[11px] font-medium text-[var(--cl-muted)] hover:text-[var(--cl-text)] underline underline-offset-2"
-                      >
-                        {showPrivateTokenField
-                          ? 'Hide Private Repo Token'
-                          : 'Inspect Private Repo (Transient Read-Only Token)'}
-                      </button>
-
-                      {githubOauthConfigured && (
-                        <button type="button" disabled={githubInspecting}
-                          onClick={handleGithubConnection}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--cl-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--cl-accent)]/10 disabled:opacity-50">
-                          <GitBranch className="h-3.5 w-3.5" />
-                          {githubConnection ? 'Disconnect GitHub' : 'Connect public GitHub profile'}
+                  <fieldset disabled={githubInspecting || generatingSession} className="min-w-0 space-y-3 rounded-2xl border border-[var(--cl-border)] bg-[var(--cl-surface-muted)] p-4 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <GitBranch size={16} />
+                      {['Mixed interview', 'Project Defence'].map((label, i) => (
+                        <button key={label} type="button" aria-pressed={defence === Boolean(i)} onClick={() => { setDefence(Boolean(i)); setGenerateError('') }}
+                          className="rounded-full border border-[var(--cl-border)] px-4 py-2 font-semibold aria-pressed:bg-[var(--cl-accent)] aria-pressed:text-[var(--cl-accent-contrast)]">
+                          {label}
                         </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={handleInspectGithubRepos}
-                        disabled={githubInspecting}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--cl-accent)]/40 bg-[var(--cl-accent)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--cl-accent)] hover:bg-[var(--cl-accent)]/20 transition disabled:opacity-50"
-                      >
-                        <Code2 className="h-3.5 w-3.5" />
-                        <span>{githubInspecting ? 'Inspecting Repo...' : 'Verify & Preview Code'}</span>
-                      </button>
+                      ))}
                     </div>
-
-                    {showPrivateTokenField && (
-                      <input
-                        type="password"
-                        value={githubPrivateToken}
-                        onChange={(e) => setGithubPrivateToken(e.target.value)}
-                        placeholder="Optional read-only GitHub token (used once in memory, never saved)"
-                        className="w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2 text-xs text-[var(--cl-text)] outline-none focus:border-[var(--cl-accent)]"
-                      />
-                    )}
-
-                    {githubError && (
-                      <p className="text-xs text-[var(--cl-danger)]">{githubError}</p>
-                    )}
-                    {githubWarnings.length > 0 && (
-                      <p className="text-[11px] text-[var(--cl-warning)]">{githubWarnings.join(' • ')}</p>
-                    )}
-
-                    {githubDossiers.length > 0 && (
-                      <div className="space-y-2 rounded-xl border border-[var(--cl-success)]/30 bg-[var(--cl-success-soft)] p-3 text-xs">
-                        {githubDossiers.map((dossier) => (
-                          <div key={dossier.repo_full_name} className="space-y-1">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cl-success)]">
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                {dossier.repo_full_name} ({dossier.commit_sha.slice(0, 7)})
-                              </span>
-                              <span className="rounded-md border border-[var(--cl-border)] bg-[var(--cl-surface)] px-2 py-0.5 text-[10px] text-[var(--cl-text-soft)]">
-                                {dossier.code_snippets?.length || 0} snippets •{' '}
-                                {dossier.authenticity_signals?.analyzed_commit_count || 0} commits
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-[var(--cl-muted)]">
-                              {dossier.architectural_summary}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                    <p>{defence ? 'Inspect one to three repositories to practise explaining specific functions, design decisions and your contribution.' :
+                      'Practise across your skills. Optionally add repository evidence.'}</p>
+                    <p className="flex items-start gap-2 text-[var(--cl-muted)]"><Lock size={14} className="shrink-0" />
+                      Read-only static inspection. Private files stay out of prompts. Paths, symbol names and call relationships are saved and may be shared with your configured AI provider under your privacy preferences.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {githubOauthConfigured && <button type="button" className="rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)] px-4 py-2 font-semibold" onClick={handleGithubConnection}>
+                        {githubConnection ? 'Disconnect GitHub' : 'Connect GitHub'}
+                      </button>}
+                      {!githubConnection && <button type="button" className="underline underline-offset-4" onClick={() => {
+                        setShowPrivateTokenField(!showPrivateTokenField); setGithubPrivateToken(''); setListed(null); selectRepos('')
+                      }}>{showPrivateTokenField ? 'Clear and hide token' : 'Use fine-grained token'}</button>}
+                    </div>
+                    {showPrivateTokenField && <label className="block">Limit access to selected repositories with read-only Contents and Metadata
+                      <input type="password" autoComplete="off" value={githubPrivateToken} placeholder="github_pat_..."
+                        onChange={e => { setGithubPrivateToken(e.target.value); setListed(null); setGithubDossiers([]) }}
+                        className="mt-1 w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2" />
+                    </label>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!credential && <input aria-label="Public GitHub username" placeholder="Public GitHub username" value={githubUsername}
+                        onChange={e => { setGithubUsername(e.target.value); setListed(null) }}
+                        className="min-w-0 grow rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2" />}
+                      <button type="button" onClick={() => listRepos()} className="font-semibold underline underline-offset-4">
+                        {credential ? 'List authorized repositories' : 'Find public repositories'}
+                      </button>
+                      {listed && credential && <>
+                        <button type="button" disabled={page === 1} onClick={() => listRepos(page - 1)} className="disabled:opacity-40">Previous</button>
+                        <span>{page}</span>
+                        <button type="button" disabled={listed.length < 20 || page >= 100} onClick={() => listRepos(page + 1)} className="disabled:opacity-40">Next</button>
+                      </>}
+                    </div>
+                    {listed?.length === 0 && <p>No repositories found on this page.</p>}
+                    <div className="grid gap-2 sm:grid-cols-2 max-h-48 overflow-y-auto">
+                      {(listed ?? discoveredRepos).map(repo => {
+                        const checked = selected.includes(repo.html_url)
+                        return <label key={repo.full_name} className="flex items-center gap-2 rounded-xl border border-[var(--cl-border)] bg-[var(--cl-surface)] p-3">
+                          <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 3}
+                            onChange={() => selectRepos((checked ? selected.filter(url => url !== repo.html_url) : [...selected, repo.html_url]).join(', '))} />
+                          <span className="break-all">{repo.full_name}{repo.private && ' (private)'}</span>
+                        </label>
+                      })}
+                    </div>
+                    <label className="block">Selected GitHub URLs (comma-separated)
+                      <input value={githubRepoUrlsText} onChange={e => selectRepos(e.target.value)} placeholder="https://github.com/user/project"
+                        className="mt-1 w-full rounded-xl border border-[var(--cl-border)] bg-[var(--cl-input-bg)] px-3 py-2" />
+                    </label>
+                    <button type="button" onClick={handleInspectGithubRepos} disabled={!selected.length || selected.length > 3}
+                      className="inline-flex items-center gap-2 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)] px-4 py-2 font-semibold disabled:opacity-50">
+                      <Code2 size={16} /> {githubInspecting ? 'Loading GitHub evidence...' : 'Inspect selection'}
+                    </button>
+                    {githubError && <p role="alert" className="text-[var(--cl-danger)]">{githubError}</p>}
+                    {!!githubWarnings.length && <p role="status">{githubWarnings.join(' ')}</p>}
+                    {githubDossiers.map(d => <RepositoryEvidence key={d.repo_full_name} dossier={d} />)}
+                  </fieldset>
                 )}
 
                 {/* Step 3: Target Role Selection */}
@@ -1045,7 +997,7 @@ export default function InterviewWorkspace({
                 {/* Primary Launch CTA Button */}
                 <button
                   type="button"
-                  disabled={generatingSession || !selectedResumeId}
+                  disabled={generatingSession || githubInspecting || !selectedResumeId}
                   onClick={handleStartGroundedInterview}
                   className="flex w-full items-center justify-center gap-2 cv6-btn cv6-btn--dark bg-[var(--cl-accent)] py-3.5 text-sm font-semibold text-[var(--cl-accent-contrast)] transition hover:bg-[var(--cl-accent-hover)] disabled:opacity-50"
                 >

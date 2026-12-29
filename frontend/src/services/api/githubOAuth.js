@@ -52,3 +52,13 @@ export async function disconnectGitHub(connection) {
   })
   if (!response.ok) throw new Error('Could not disconnect GitHub. Please retry.')
 }
+
+export async function accessibleGitHub(connection, page = 1) {
+  const response = await apiFetch(API_BASE_URL + '/github/repositories', {
+    method: 'POST',
+    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ connection, page }),
+  })
+  if (!response.ok) throw new Error('Cannot list repositories. Reconnect or check GitHub permissions.')
+  return response.json()
+}

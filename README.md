@@ -71,7 +71,13 @@ Run migrations through `0010_private_documents` before starting the API. Existin
 
  Use `POST /auth/register` for account creation. The duplicate `POST /users` route was retired. Set `JOB_PUBLISHER_USER_IDS` to a comma-separated list of trusted existing account IDs if manual catalog publication is required. The empty default denies everyone. External job discovery is a separate provider-backed flow.
 
-For GitHub OAuth, register the exact frontend callback (for example `http://127.0.0.1:5173/github-callback.html`) and set `GITHUB_REDIRECT_URI`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on the server. Open the app at that same origin. In Interviews select a resume and choose **Connect public GitHub profile**. Allow the popup and return to verify the selected repositories. Private repository inspection requires a separate fine-grained read-only token. See [Security controls and verification](docs/security.md) for deployment limits.
+### Project Defence
+
+In Interviews select a resume, choose **Project Defence**, enter public GitHub URLs or connect GitHub, and select up to three repositories. Choose **Inspect selection** to review indexed files, symbols and commit links before starting. If the default branch changes, inspect again. Mixed interviews still work without GitHub.
+
+For private access create a [GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) with read-only [Metadata](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user) and [Contents](https://docs.github.com/en/rest/repos/contents#get-repository-content). Install on selected repositories only. Use user authorization and set `GITHUB_AUTH_MODE=app`. The default `oauth` mode connects an OAuth app for public access. Both modes need server-side `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_REDIRECT_URI`. Register the exact frontend callback such as `http://127.0.0.1:5173/github-callback.html`. Use the same origin in your browser. Keep credentials out of Vite.
+
+A fine-grained token restricted to selected repositories is also supported. Review [security and deployment limits](docs/security.md#github) before inspecting private work. Enable external AI and repository processing in Files & privacy if using a hosted model.
 
 Role-only practice uses the resume and entered role without creating a job. Start from a specific job to sync weaknesses to its roadmap.
 

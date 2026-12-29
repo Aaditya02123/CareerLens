@@ -156,18 +156,21 @@ def test_repository_references(value):
         assert not public_link(value)
 
 
-def test_oauth_state_and_grant(monkeypatch, owned_client):
+@pytest.mark.parametrize("mode", ["app", "oauth"])
+def test_oauth_state_and_grant(monkeypatch, owned_client, mode):
+    monkeypatch.setenv("GITHUB_AUTH_MODE", mode)
     callback = "https://career.example/github-callback.html"
     for key, value in [("CLIENT_ID", "client"), ("CLIENT_SECRET", "private"), ("REDIRECT_URI", callback)]:
         monkeypatch.setenv("GITHUB_" + key, value)
     assert owned_client.get("/github/oauth/authorize-url", params={"redirect_uri": callback + "?other"}).status_code == 400
     start = owned_client.get("/github/oauth/authorize-url", params={"redirect_uri": callback}).json()
+    assert ("scope=" in start["authorize_url"]) == (mode == "oauth")
     assert "code_challenge_method=S256" in start["authorize_url"]
     assert "private" not in str(start)
     with pytest.raises(oauth.OAuthError):
         oauth.exchange(9, start["state"], "code")
     http = Mock()
-    http.post.return_value.json.return_value = {"access_token": "provider-token", "scope": "read:user"}
+    http.post.return_value.json.return_value = {"access_token": "provider-token", "scope": "" if mode == "app" else "read:user"}
     http.get.return_value.json.return_value = {"login": "example"}
     fake = Mock()
     fake.return_value.__enter__ = Mock(return_value=http)

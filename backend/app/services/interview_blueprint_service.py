@@ -4,7 +4,6 @@ import json
 import random
 import re
 import time
-from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from pydantic import ValidationError
@@ -20,11 +19,11 @@ from app.models.interview_blueprint import (
     InterviewBlueprintResponse,
 )
 from app.models.github_dossier import (
-    GitHubRepoDossier,
     GitHubRepoDossierPayload,
 )
 from app.models.resume import StructuredResume
 from app.models.skills import CategorizedSkillResult
+from app.services.project_defence import plan as defence_plan
 from app.services.github_repo_service import (
     GitHubRepoError,
     GitHubRepoService,
@@ -164,68 +163,25 @@ def _resolve_repo_dossiers(
     categorized_skills: CategorizedSkillResult,
 ) -> list[GitHubRepoDossierPayload]:
     repo_urls = [u.strip() for u in (config.github_repo_urls or []) if u and u.strip()]
-    username = (config.github_username or "").strip()
-
-    if repo_urls or username:
-        try:
-            service = GitHubRepoService(session)
-            refs = list(repo_urls)
-            if not refs and username:
-                repos = service.list_public_repos_for_username(
-                    username,
-                    github_token=config.github_token,
-                    limit=2,
-                )
-                refs = [item.html_url for item in repos]
-            resolved: list[GitHubRepoDossierPayload] = []
-            for ref in refs[:3]:
-                try:
-                    name = "/".join(parse_github_repo_identifier(ref))
-                    cached = InterviewBlueprintRepository(session).recent_public_dossier(
-                        resume_id, name, datetime.now(timezone.utc) - timedelta(hours=1)
-                    ) if hasattr(session, "scalar") else None
-                    if cached:
-                        resolved.append(GitHubRepoDossierPayload.model_validate(cached.dossier_json))
-                        continue
-                    resolved.append(
-                        service.inspect_repository(
-                            ref,
-                            resume_id=resume_id,
-                            structured_resume=structured_resume,
-                            categorized_skills=categorized_skills,
-                            github_token=config.github_token,
-                        )
-                    )
-                except GitHubRepoError:
-                    continue
-            return resolved
-        except Limited:
-            raise
-        except Exception:
-            return []
-
-    # Otherwise check if cached dossiers were already analyzed for this resume
-    if not hasattr(session, "scalars"):
+    if not repo_urls:
         return []
+    service = GitHubRepoService(session)
+    resolved = []
     try:
-        from sqlalchemy import select
-
-        stmt = (
-            select(GitHubRepoDossier)
-            .where(GitHubRepoDossier.resume_id == resume_id)
-            .order_by(GitHubRepoDossier.updated_at.desc())
-            .limit(3)
-        )
-        rows = list(session.scalars(stmt).all())
-        return [
-            GitHubRepoDossierPayload.model_validate(row.dossier_json)
-            for row in rows
-            if isinstance(row.dossier_json, dict) and row.dossier_json
-        ]
-    except Limited:
-        raise
-    except Exception:
-        return []
+        names = list(dict.fromkeys("/".join(parse_github_repo_identifier(ref)) for ref in repo_urls))
+        if len(names)>3:
+            raise BlueprintJobDescriptionError("Choose up to three repositories.")
+        for name in names:
+            dossier = service.inspect_repository(name, resume_id=resume_id, structured_resume=structured_resume,
+                              categorized_skills=categorized_skills, github_token=config.github_token)
+            if config.github_commits and config.github_commits.get(dossier.repo_full_name)!=dossier.commit_sha:
+                raise BlueprintJobDescriptionError("Repository changed. Review the new commit before starting.")
+            if config.interview_type=="project_based" and not dossier.evidence_index.get("symbols"):
+                raise BlueprintJobDescriptionError("No supported symbols found in the sample. Choose another repository.")
+            resolved.append(dossier)
+        return resolved
+    except GitHubRepoError as error:
+        raise BlueprintJobDescriptionError(str(error)) from None
 
 
 def build_interview_blueprint_prompt(
@@ -245,7 +201,7 @@ def build_interview_blueprint_prompt(
                 "architectural_summary": dossier.architectural_summary,
                 "detected_frameworks": dossier.detected_frameworks,
                 "key_files": dossier.key_files,
-                "authenticity_signals": dossier.authenticity_signals.model_dump(mode="json"),
+                "evidence": dossier.evidence_index.get("symbols",[])[:8],
                 "code_snippets": [
                     snippet.model_dump(mode="json") for snippet in dossier.code_snippets
                 ],
@@ -567,6 +523,7 @@ def _llama_blueprint(provider, config, job, resume, dossiers, retry, categorized
     resume_text = _flatten_values(resume.model_dump(mode="json")).casefold()
     names, competencies, rubric = _blueprint_rubric(config, job)
     plan = []
+    defence = defence_plan(dossiers,config.question_count) if dossiers and config.interview_type=='project_based' else None
     project_index = skill_index = 0
     for index in range(config.question_count):
         category = config.interview_type
@@ -574,7 +531,9 @@ def _llama_blueprint(provider, config, job, resume, dossiers, retry, categorized
         requirement = job.title
         if category == "project_based" or (category == "mixed" and index % 5 == 0 and (snippets or evidence)):
             category = "project_based"
-            if project_index < len(snippets):
+            if defence is not None:
+                source, code, focus, objective = next(defence)
+            elif project_index < len(snippets):
                 source, code = snippets[project_index]
                 focus = code.get("file_path") or source
                 objective = f"Trace a named operation in {focus} and explain what happens on invalid input."
@@ -628,7 +587,13 @@ def _llama_blueprint(provider, config, job, resume, dossiers, retry, categorized
         _, competencies, rubric = _blueprint_rubric(config.model_copy(update={"focus_competencies": topics}), job)
         for competency in competencies:
             competency.category = next(slot["category"] for slot in plan if slot["target_competency"] == competency.name)
+    for item in plan:
+        code = item.get("code_context") or {}
+        if code.get("structural"):
+            item["linked_claim"] = project_claims(resume, code["repo"])
     texts = generate_questions(provider, plan, job, config, retry, missing)
+    for item in plan:
+        item.pop("linked_claim", None)
     if (len(set(text.casefold() for text in texts)) != len(plan)
             or any(len(text) < 12 or "?" not in text or re.search(
                 r"primary goal of the system architecture|key technical challenges|how does the developer|in the given project",
